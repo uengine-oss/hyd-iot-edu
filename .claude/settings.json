@@ -1,6 +1,7 @@
 {
   "env": {
-    "PYTHONUTF8": "1"
+    "PYTHONUTF8": "1",
+    "PYTHON_BASIC_REPL": "1"
   },
   "permissions": {
     "deny": [

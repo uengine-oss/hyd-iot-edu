@@ -9,6 +9,7 @@
 - 자기 편집: 고치기 전 판을 끝까지 읽은 문서를 Edit · Write로 고치면 고친 판을 다 읽은 것으로 옮긴다(덜 읽었으면 옮기지 않는다).
 - 작업 폴더는 이 PC에서 작업/<날짜>_<제목>/, 클라우드에서 workspace/강의제작/제작도구/근거/<날짜>_<제목>/이다(CLAUDE.md 7절) — 둘 다 같은 꼴로 세고, 상태 · 오래됨은 동기화.py `tasks` · `state` · `STALE_DAYS`와 같은 기준이다.
 - 막는 것: 산출물 · 제작 재료 편집, 직접 부른 덱 · 영상 빌드(`--dry` 등 읽기 전용 제외). 지침 문서 자체 편집 · 시스템 코드 · 셸 변수 · sed · 리다이렉션 쓰기는 막지 않는다.
+- 문서와 상관없이 막는 것 하나: 윈도우에서 끝나지 않는 `python -I - </dev/null`(`stuck_python`). 모든 셸 명령 앞에서 도는 훅이 이것 하나라 여기 둔다 — 따로 띄우면 명령마다 파이썬이 하나 더 뜬다.
 """
 import hashlib, json, os, re, subprocess, sys, tempfile, time, unicodedata
 from pathlib import Path
@@ -29,6 +30,9 @@ BUILD = [(re.compile(RUN + r"deck2pptx\.py"), [DECK]), (re.compile(RUN + r"(강�
 READ_ONLY = re.compile(r"(--dry|--check|--help|-h)(\s|$)")
 GUIDE_TOOL = re.compile(r"(학생가이드|build_student_guide|build_전체과정_학생가이드|apply_student_guide|사진)")
 DECK_OR_LINES = (DECK, LINES)   # PPTX 노트 · 구성은 대본 일도 고친다 — 둘 중 하나
+HEREDOC = re.compile(r"(?<!<)<<(-)?[ \t]*\\?(['\"]?)([\w.-]+)\2([^\n]*)\n(.*?)^(?(1)\t*)\3$", re.S | re.M)
+QUOTED = re.compile(r"(?<!\S)#[^\n]*|'[^']*'|\"(?:\\.|[^\"\\])*\"", re.S)   # 주석 · 따옴표 — 앞에서부터 한 번에 훑어 서로의 안을 세지 않는다
+EMPTY_PY = re.compile(r"(?:^|[\s;&|(])(?:(?:\S*[/\\])?(?:python[\d.]*|py)(?:\.exe)?|\$\{?\w+\}?)((?:\s+-[XW]\s+\S+|\s+-\w\S*)+)\s+-\s(?:[^\n;&|]|>&|&>)*<\s*/dev/null")
 
 
 def norm(path, root):
@@ -183,11 +187,24 @@ def on_read(root, ev):
     return 0
 
 
+def stuck_python(cmd):
+    """환경 변수를 무시하는(`-I` · `-E`) 파이썬에 빈 입력(`- </dev/null` · 본문 없는 heredoc)을 주는 명령인가 — 윈도우에서 끝나지 않고 코어 하나를 쓴다.
+    까닭: 윈도우의 파이썬은 빈 입력을 화면으로 알고 대화 화면을 열어 오류를 되풀이한다. 나머지 빈 입력은 settings.json의 PYTHON_BASIC_REPL이 풀지만 이 둘은 그 값을 읽지 않는다.
+    heredoc 본문 · 따옴표 · 주석에 적힌 글은 세지 않는다. 본문이 든 heredoc은 멀쩡히 끝나니 막지 않는다."""
+    cmd = HEREDOC.sub(lambda m: ("<글" if m[5] else "</dev/null") + m[4] + "\n", cmd.replace("\\\n", " "))
+    cmd = QUOTED.sub(lambda m: "" if m[0][0] == "#" else re.sub(r"[\s;&|()<>]", "_", m[0][1:-1]), cmd)
+    return any(re.search(r"\s-[bBdiOPqRsSuvx]*[IE]", m[1]) for m in EMPTY_PY.finditer(cmd))
+
+
 def on_gate(root, ev):
     tool, inp = ev.get("tool_name", ""), ev.get("tool_input") or {}
     if tool == "Agent":
         return 0      # 모델은 일의 무게로 고른다(CLAUDE.md 4절) — 훅은 모델을 막지 않는다
     if tool in ("Bash", "PowerShell"):
+        if os.name == "nt" and stuck_python(inp.get("command", "")):
+            print("빈 입력을 받는 `python -I -`(또는 `-E`)는 이 PC에서 끝나지 않고 코어 하나를 계속 쓴다. 아무 일도 하지 않는 줄이니 빼고 다시 보낸다"
+                  " — 코드를 돌리려던 것이면 heredoc에 본문을 넣거나 `-c` · 파일로 돌린다.", file=sys.stderr)
+            return 2
         need = [doc for part in re.split(r"[;&|\n]+", inp.get("command", "")) for rx, docs in BUILD if rx.search(part) and not READ_ONLY.search(part) for doc in docs]
         what = "이 빌드 명령"
     else:
@@ -215,6 +232,17 @@ def on_gate(root, ev):
 def selftest():
     """임시 저장소에서 실제 훅 호출로 막아야 할 때 막고 통과할 때 통과하는지 본다."""
     me = Path(__file__).resolve(); bad = []
+    for cmd in ("python -I - </dev/null", "python3 -E - </dev/null", "py -I - 2>&1 < /dev/null", '"$PY" -I - </dev/null', "$PY -X utf8 -I - 2>/dev/null </dev/null",
+                '"C:/x y/.venv314/Scripts/python.exe" -I -X utf8 - </dev/null', "cd a && PYTHONUTF8=1 ../.venv314/Scripts/python.exe -I - <<'E' >/dev/null 2>&1 &\nE\nsleep 0.1; kill %1",
+                "ls | head\npython -sE - <<EOF 2>/dev/null || true\nEOF\necho 끝", "timeout 5 python -I - <<-'E'\n\tE\nls", "cat > a.md <<'A'\n글\nA\npython -I - <<'E'\nE", "python -I \\\n  - </dev/null"):
+        if not stuck_python(cmd): bad.append(f"끝나지 않는 파이썬을 못 잡음: {cmd!r}")
+    for cmd in ("python - </dev/null", "python -W error -X importtime - </dev/null", "python -I - <<'E'\nprint(1)\nE", "python -I - <<< 'print(1)' 2>/dev/null", "echo 'print(1)' | python -I -",
+                "python -I - < a.py 2>/dev/null", "python -I a.py </dev/null", "python -I -c 'print(1)' - </dev/null", "python -I -m pkg - </dev/null", "python tool.py -I - </dev/null",
+                "grep -I - </dev/null", "cat - </dev/null; python -I a.py", 'echo "python -I - </dev/null"', "git commit -m '빈 입력 python -I - </dev/null 막기'", "# python -I - </dev/null\nls",
+                "cat > a.md <<'E'\npython -I - </dev/null\nE", "cat > t.sh <<'E'\npython -I - <<'X'\nX\nE"):
+        if stuck_python(cmd): bad.append(f"멀쩡한 명령을 막음: {cmd!r}")
+    if json.loads((me.parent.parent / "settings.json").read_text(encoding="utf-8"))["env"].get("PYTHON_BASIC_REPL") != "1":
+        bad.append("settings.json의 env에 PYTHON_BASIC_REPL=1이 없다 — 빈 입력을 받은 파이썬(`python - </dev/null`)이 윈도우에서 끝나지 않는다")
     S = "workspace/강의제작/산출물/통합반/"
     WAY, STD = BASE
     with tempfile.TemporaryDirectory() as tmp:
@@ -369,6 +397,8 @@ def selftest():
         call("gate", ed(pptx), 0, "요약 뒤 다 읽으면 통과(지운 폴더 기록은 요구 안 함)")
         call("gate", {"tool_name": "Agent", "tool_input": {"model": "fable", "prompt": "x"}}, 0, "fable 호출")
         call("gate", {"tool_name": "Agent", "tool_input": {"model": "opus", "prompt": "x"}}, 0, "opus 호출")
+        call("gate", sh("ls; python -I - </dev/null"), 2 if os.name == "nt" else 0, "끝나지 않는 파이썬은 윈도우에서만 막는다")
+        call("gate", sh("python -I - <<'E'\nprint(1)\nE"), 0, "글이 든 heredoc")
     print("\n".join(bad) if bad else "자가시험 통과")
     return 1 if bad else 0
 
