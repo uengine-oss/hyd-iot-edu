@@ -29,7 +29,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건 } = g.포털, U = 업무(g), 처리완료 = U.묶음머리('처리 완료'); await g.층.글상자끄기(); await 때('왼쪽에서 ‘처리 건’을'); await g.강조(g.포털.메뉴줄('instances')); await g.쉼(500); await g.포털.메뉴(null, 'instances');\n    await 때('아직 안 끝난 건이'); if (await g.포털.보이나(처리완료)) await 보며(g, 처리완료); else await g.강조({ css: '#instDetail' });      // 진행 중인 건이 없으면 목록은 「처리 완료」부터 시작한다\n  }"
+     "async (g, 때) => {\n    const { 건 } = g.포털, U = 업무(g), 처리완료 = U.묶음머리('처리 완료'); await g.층.글상자끄기(); await 때('왼쪽에서 ‘처리 건’을'); await 보며(g, g.포털.메뉴줄('instances')); await g.쉼(500); await g.포털.메뉴(null, 'instances'); await g.포털.될때까지(() => { const I = window.hydInstances?.I; return !!I && !I.loading && !!document.querySelector('#instList .rows-group, #instList .empty, #instList [data-empty]'); }, null, 15, '처리 건 목록이 다 나오기');\n    await 때('아직 안 끝난 건이'); if (await g.포털.보이나(처리완료)) { await 보며(g, 처리완료); await g.층.글상자(null, ['맨 위가 ‘처리 완료’면 안 끝난 건이 없는 거예요'], { x: 736, y: 186 }); } else await 보며(g, { css: '#instDetail' });      // 진행 중인 건이 없으면 목록은 「처리 완료」부터 시작한다\n  }"
     ]
    ]
   },
@@ -43,7 +43,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 설비 } = g.포털, U = 업무(g); await 때('‘유압 설비’를 펼치고'); await g.포털.누르기(g.포털.메뉴묶음('유압 설비')); await 때('‘결함 시뮬레이션’을 누르세요'); await g.포털.메뉴('유압 설비', 'scenario'); await g.포털.기다림(설비.단추('초기화', 이호기), 15);\n    await 때('가운데 있는 2호기'); await g.강조(설비.카드(이호기)); await 때('라는 단추가 있죠'); await g.강조(설비.단추('초기화', 이호기)); await 때('이걸 누르면'); await U.되돌리기열기(이호기); await g.강조(U.확인창()); await 때('한 번 더 눌러서'); await U.되돌리기(이호기);\n  }"
+     "async (g, 때) => {\n    const { 설비 } = g.포털, U = 업무(g); await 때('‘유압 설비’를 펼치고'); await g.층.글상자끄기(); await g.포털.누르기(g.포털.메뉴묶음('유압 설비')); await 때('‘결함 시뮬레이션’을 누르세요'); await g.포털.메뉴('유압 설비', 'scenario'); await g.포털.기다림(설비.단추('초기화', 이호기), 15);\n    await 때('가운데 있는 2호기'); await 보며(g, 설비.카드(이호기)); await 때('라는 단추가 있죠'); await 보며(g, 설비.단추('초기화', 이호기)); await 때('이걸 누르면'); await U.되돌리기열기(이호기); await 보며(g, U.확인창()); await 때('한 번 더 눌러서'); await U.되돌리기(이호기);\n  }"
     ]
    ]
   },
@@ -57,7 +57,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 설비 } = g.포털, U = 업무(g); await 때('3호기 카드에도'); await g.강조(설비.단추('초기화', 삼호기)); await 때('세 대가 한 창고에서'); await g.강조({ 줄들: ['HYD-01', 이호기, 삼호기].map(x => 설비.카드(x)) }, 'box', { 둘레: 3 }); await 때('여기서도 같은 단추를'); await U.되돌리기열기(삼호기); await 때('처음으로 돌려놓겠습니다'); await U.되돌리기(삼호기); }"
+     "async (g, 때) => { const { 설비 } = g.포털, U = 업무(g); await 때('3호기 카드에도'); await 보며(g, 설비.단추('초기화', 삼호기)); await 때('세 대가 한 창고에서'); await 보며(g, { 줄들: ['HYD-01', 이호기, 삼호기].map(x => 설비.카드(x)) }); await 때('여기서도 같은 단추를'); await U.되돌리기열기(삼호기); await 때('처음으로 돌려놓겠습니다'); await U.되돌리기(삼호기); }"
     ]
    ]
   },
@@ -71,7 +71,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const U = 업무(g), 칸 = 열 => U.표칸(씰, 열); await 때('‘지식’을 펼치고'); await g.포털.누르기(g.포털.메뉴묶음('지식')); await 때('‘데이터 원천’을 누르세요'); await g.포털.메뉴('지식', 'fabric'); await g.포털.기다림(U.원천줄(재고), 20);\n    await 때('‘예비품 재고’를 찾아서'); await 보며(g, U.원천줄(재고)); await g.쉼(400); await U.표열기(재고, 씰); await 때('오른쪽을 아래로 내려'); await g.포털.보이기(U.표줄(씰), .7, { 꼭: true }); await 때('맨 끝이 영어로 SEAL'); await g.강조(칸(1)); await 때('씰 키트가 나온 줄을'); await g.강조(U.표줄(씰));\n    await 때('현재고가 세 개고'); await g.강조({ 줄들: [U.표머리('현재고(개)'), 칸(2)] }); await 때('예정된 정비가 잡아 둔'); await g.강조({ 줄들: [U.표머리('예정된 정비가 잡아 둔 수량(개)'), 칸(3)] }); await 때('그러면 지금 새로 쓸'); await g.층.글상자(null, ['3개 − 2개 = 새로 쓸 수 있는 씰 키트 1개'], { x: 1040, y: 900 }); await 때('이 숫자 두 개를'); await g.강조({ 줄들: [칸(2), 칸(3)] });\n  }"
+     "async (g, 때) => {\n    const U = 업무(g), 칸 = 열 => U.표칸(씰, 열); await 때('‘지식’을 펼치고'); await g.포털.누르기(g.포털.메뉴묶음('지식')); await 때('‘데이터 원천’을 누르세요'); await g.포털.메뉴('지식', 'fabric'); await g.포털.기다림(U.원천줄(재고), 20);\n    await 때('‘예비품 재고’를 찾아서'); await 보며(g, U.원천줄(재고)); await g.쉼(400); await U.표열기(재고, 씰); await 때('오른쪽을 아래로 내려'); await g.포털.보이기(U.표줄(씰), .7, { 꼭: true }); await 때('맨 끝이 영어로 SEAL'); await 보며(g, 칸(1)); await 때('씰 키트가 나온 줄을'); await 보며(g, U.표줄(씰));\n    await 때('현재고가 세 개고'); await 보며(g, { 줄들: [U.표머리('현재고(개)'), 칸(2)] }); await 때('예정된 정비가 잡아 둔'); await 보며(g, { 줄들: [U.표머리('예정된 정비가 잡아 둔 수량(개)'), 칸(3)] }); await 때('그러면 지금 새로 쓸'); await g.층.글상자(null, ['3개 − 2개 = 새로 쓸 수 있는 씰 키트 1개'], { x: 780, y: 948 }); await 때('이 숫자 두 개를'); await 보며(g, { 줄들: [칸(2), 칸(3)] });\n  }"
     ]
    ]
   },
@@ -85,7 +85,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 설비 } = g.포털, U = 업무(g); await g.층.글상자끄기(); await 때('‘결함 시뮬레이션’을 열고'); await g.포털.메뉴('유압 설비', 'scenario'); await g.포털.기다림(U.알약(이호기), 15); await 때('2호기 카드를 보세요'); await g.강조(설비.카드(이호기)); await 때('‘정기 점검 도래’라고'); await g.강조(U.알약(이호기));\n    await 때('1,950시간을 돌렸고'); await g.강조(U.사실(이호기, '운전 1,950시간')); await 때('정비 주기인 2,000시간까지'); await g.강조(U.사실(이호기, '정비 주기 2,000시간')); await 때('이제 50시간'); await g.강조(U.사실(이호기, '기한까지 50시간')); await 때('이때 오는 알림을'); await g.강조(U.알약(이호기));\n  }"
+     "async (g, 때) => {\n    const { 설비 } = g.포털, U = 업무(g); await g.층.글상자끄기(); await 때('‘결함 시뮬레이션’을 열고'); await g.포털.메뉴('유압 설비', 'scenario'); await g.포털.기다림(U.알약(이호기), 15); await 때('2호기 카드를 보세요'); await 보며(g, 설비.카드(이호기)); await 때('‘정기 점검 도래’라고'); await 보며(g, U.알약(이호기));\n    await 때('1,950시간을 돌렸고'); await 보며(g, U.사실(이호기, '운전 1,950시간')); await 때('정비 주기인 2,000시간까지'); await 보며(g, U.사실(이호기, '정비 주기 2,000시간')); await 때('이제 50시간'); await 보며(g, U.사실(이호기, '기한까지 50시간')); await 때('이때 오는 알림을'); await 보며(g, U.알약(이호기));\n  }"
     ]
    ]
   },
@@ -113,7 +113,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 흐름 } = g.포털; await 때('단계 여섯 개와'); await 보며(g, 흐름.알림('단계 6개와 갈림 1개를 읽었습니다.')); await 때('그림 위에 있는 이름도'); await 보며(g, 흐름.이름(이름), 'box'); await 때('그림 밑에 있는'); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await g.강조(흐름.정할것()); await 때('9회차에 해 봤던'); g.강조끄기();\n  }"
+     "async (g, 때) => {\n    const { 흐름 } = g.포털; await 때('단계 여섯 개와'); await 보며(g, 흐름.알림('단계 6개와 갈림 1개를 읽었습니다.')); await 때('그림 위에 있는 이름도'); await 보며(g, 흐름.이름(이름), 'box'); await 때('그림 밑에 있는'); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await 보며(g, 흐름.정할것()); await 때('9회차에 해 봤던'); g.강조끄기();\n  }"
     ]
    ]
   },
@@ -127,7 +127,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 흐름, 창 } = g.포털, U = 업무(g), 경보 = U.경보('정기 정비 도래'); await 때('오른쪽 위에 있는 다음'); await 보며(g, 흐름.단추('다음')); await g.쉼(300); await 창.다음('언제 시작할지 정하기', '언제 시작하나'); await 때('이번에도 경보가 나면'); await 보며(g, 창.고른일('경보가 나면')); await 때('정비할 때가 됐다는 알림도'); await 보며(g, 창.물음('어떤 경보인가요?'));\n    await 때('‘정기 정비 도래’에'); await g.포털.누르기(경보); await g.강조(경보); await 때('‘다음’을 누릅니다'); await 창.다음(제안);\n  }"
+     "async (g, 때) => {\n    const { 흐름, 창 } = g.포털, U = 업무(g), 경보 = U.경보('정기 정비 도래'); await 때('오른쪽 위에 있는 다음'); await 보며(g, 흐름.단추('다음')); await g.쉼(300); await 창.다음('언제 시작할지 정하기', '언제 시작하나'); await 때('이번에도 경보가 나면'); await 보며(g, 창.고른일('경보가 나면')); await 때('정비할 때가 됐다는 알림도'); await 보며(g, 창.물음('어떤 경보인가요?'));\n    await 때('‘정기 정비 도래’에'); await g.포털.누르기(경보); await 보며(g, 경보); await 때('‘다음’을 누릅니다'); await 창.다음(제안);\n  }"
     ]
    ]
   },
@@ -141,7 +141,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털; await 때('‘정비 계획 제안’으로'); await g.강조(창.제목(제안)); await 때('누가 하는지는 AI를'); await 창.누가('AI'); await 때('‘판단 · 제안’을 고르세요'); await 창.하는일('판단 · 제안'); await 때('에이전트를 고를게요'); await 보며(g, 창.물음('누가 맡나요?')); await 때('‘정기 정비 계획 에이전트’입니다'); await 창.고르기('agent', '정기 정비 계획 에이전트'); await g.강조(창.칸('agent')); }"
+     "async (g, 때) => { const { 창 } = g.포털; await 때('‘정비 계획 제안’으로'); await 보며(g, 창.제목(제안)); await 때('누가 하는지는 AI를'); await 창.누가('AI'); await 때('‘판단 · 제안’을 고르세요'); await 창.하는일('판단 · 제안'); await 때('에이전트를 고를게요'); await 보며(g, 창.물음('누가 맡나요?')); await 때('‘정기 정비 계획 에이전트’입니다'); await 창.고르기('agent', '정기 정비 계획 에이전트'); await 보며(g, 창.칸('agent')); }"
     ]
    ]
   },
@@ -155,7 +155,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털; await 때('‘다음’을 누르면'); await 창.다음(승인); await 때('‘조치 후보 승인 · 반려’를'); await 창.하는일('조치 후보 승인 · 반려'); await 때('이 일을 맡을 역할은'); await 보며(g, 창.칸('role')); await 때('‘설비보전팀장’으로 정합니다'); await 창.고르기('role', '설비보전팀장'); await g.강조(창.칸('role')); }"
+     "async (g, 때) => { const { 창 } = g.포털; await 때('‘다음’을 누르면'); await 창.다음(승인); await 때('‘조치 후보 승인 · 반려’를'); await 창.하는일('조치 후보 승인 · 반려'); await 때('이 일을 맡을 역할은'); await 보며(g, 창.칸('role')); await 때('‘설비보전팀장’으로 정합니다'); await 창.고르기('role', '설비보전팀장'); await 보며(g, 창.칸('role')); }"
     ]
    ]
   },
@@ -169,7 +169,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 창 } = g.포털, U = 업무(g), 뒤 = '#flowStepBody .flow-then'; await 때('팀장 승인에 붙인'); await 창.다음('설비보전팀장 승인 기한', '「설비보전팀장 승인」이 늦으면'); await 때('‘반나절’이라고'); await g.강조(창.밑글('「반나절」'), 'band'); await 때('포털에서는 6이라고'); await U.기한(6, '시간'); await 때('6시간으로 정할게요'); await g.강조(U.기한칸()); await 때('오늘 밤에 세우자는'); g.강조끄기();\n    await 때('아래에 나온 안내도'); await 보며(g, 창.물음('시간이 지나면')); await 때('6시간이 지나면'); await 보며(g, { css: 뒤, 구절: '「생산관리자에게 지연 알림」으로 갑니다' }); await 때('설비보전팀장 승인은 계속'); await 보며(g, { css: 뒤, 구절: '「설비보전팀장 승인」은 계속 기다립니다' }); await 때('답이 늦어지는 건'); g.강조끄기();\n  }"
+     "async (g, 때) => {\n    const { 창 } = g.포털, U = 업무(g), 뒤 = '#flowStepBody .flow-then'; await 때('팀장 승인에 붙인'); await 창.다음('설비보전팀장 승인 기한', '「설비보전팀장 승인」이 늦으면'); await 때('‘반나절’이라고'); await 보며(g, 창.밑글('「반나절」'), 'band'); await 때('포털에서는 6이라고'); await U.기한(6, '시간'); await 때('6시간으로 정할게요'); await 보며(g, U.기한칸()); await 때('오늘 밤에 세우자는'); g.강조끄기();\n    await 때('아래에 나온 안내도'); await 보며(g, 창.물음('시간이 지나면')); await 때('6시간이 지나면'); await 보며(g, { css: 뒤, 구절: '「생산관리자에게 지연 알림」으로 갑니다' }); await 때('설비보전팀장 승인은 계속'); await 보며(g, { css: 뒤, 구절: '「설비보전팀장 승인」은 계속 기다립니다' }); await 때('답이 늦어지는 건'); g.강조끄기();\n  }"
     ]
    ]
   },
@@ -183,7 +183,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털; await 때('‘승인?’이라고 적어 둔'); await 창.다음('승인?'); await 때('무엇에 따라 길이'); await 보며(g, 창.물음('무엇에 따라 갈리나요?')); await 때('‘승인 결과’를 고르세요'); await 창.고르기('fork.var', '승인 결과'); await g.강조(창.칸('fork.var')); await 때('가는 길에는 ‘승인’을'); await 창.길고르기(등록, '「승인」일 때'); await 보며(g, 창.길(등록)); await 때('생산관리자에게 알림으로 가는'); await 보며(g, 창.길(알림)); }"
+     "async (g, 때) => { const { 창 } = g.포털; await 때('‘승인?’이라고 적어 둔'); await 창.다음('승인?'); await 때('무엇에 따라 길이'); await 보며(g, 창.물음('무엇에 따라 갈리나요?')); await 때('‘승인 결과’를 고르세요'); await 창.고르기('fork.var', '승인 결과'); await 보며(g, 창.칸('fork.var')); await 때('가는 길에는 ‘승인’을'); await 창.길고르기(등록, '「승인」일 때'); await 보며(g, 창.길(등록)); await 때('생산관리자에게 알림으로 가는'); await 보며(g, 창.길(알림)); }"
     ]
    ]
   },
@@ -197,7 +197,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털; await 때('‘다음’을 누르면'); await 창.다음(알림); await g.강조(창.제목(알림)); await 때('9회차처럼 창을 닫고'); await g.강조(창.닫기단추('위')); await 때('줄을 누르세요'); await g.강조(창.제목(알림)); await 때('하는 일은 ‘결과 보고’를'); await 창.하는일('결과 보고'); await 때('처리 결과는 ‘알림’으로'); await 창.고르기('cfg.outcome', '알림'); await g.강조(창.칸('cfg.outcome')); }"
+     "async (g, 때) => { const { 창 } = g.포털; await 때('‘다음’을 누르면'); await 창.다음(알림); await 보며(g, 창.제목(알림)); await 때('9회차처럼 창을 닫고'); await 보며(g, 창.닫기단추('위')); await 때('줄을 누르세요'); await g.강조(await 가린줄(g, 알림)); await 때('하는 일은 ‘결과 보고’를'); await 창.하는일('결과 보고'); await 때('처리 결과는 ‘알림’으로'); await 창.고르기('cfg.outcome', '알림'); await 보며(g, 창.칸('cfg.outcome')); }"
     ]
    ]
   },
@@ -211,7 +211,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g); await 때('보고 제목에는'); await 보며(g, 창.칸('cfg.title')); await 때('‘2호기 정기 정비’라고'); await g.포털.쓰기(창.칸('cfg.title'), '2호기 정기 정비'); await 때('‘이번에는 세우지'); await g.포털.쓰기(창.칸('cfg.summary'), '이번에는 세우지 않습니다. '); await 때('이어서 ‘까닭’하고'); await U.이어쓰기('까닭'); await 때('콜론을 하나'); await U.이어쓰기(': '); await 때('그런데 팀장이 왜'); await g.강조(창.칸('cfg.summary')); }"
+     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g); await 때('보고 제목에는'); await 보며(g, 창.칸('cfg.title')); await 때('‘2호기 정기 정비’라고'); await g.포털.쓰기(창.칸('cfg.title'), '2호기 정기 정비'); await 때('‘이번에는 세우지'); await g.포털.쓰기(창.칸('cfg.summary'), '이번에는 세우지 않습니다. '); await 때('이어서 ‘까닭’하고'); await U.이어쓰기('까닭'); await 때('콜론을 하나'); await U.이어쓰기(': '); await 때('그런데 팀장이 왜'); await 보며(g, 창.칸('cfg.summary')); }"
     ]
    ]
   },
@@ -225,7 +225,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g); await 때('‘넣을 값’이라고 적힌'); await 보며(g, U.넣을값줄()); await 때('‘승인 · 반려 사유’를'); await g.강조(U.넣을값('승인 · 반려 사유')); await g.쉼(400); await U.값넣기('승인 · 반려 사유'); await 때('중괄호로 묶인'); await g.강조(창.칸('cfg.summary')); await 때('조금 뒤에 우리가'); g.강조끄기(); if (await U.칸글('cfg.summary') !== '이번에는 세우지 않습니다. 까닭: {approval_reason}') throw Error('보고 내용이 대본과 다르다: ' + await U.칸글('cfg.summary')); }"
+     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g); await 때('‘넣을 값’이라고 적힌'); await 보며(g, U.넣을값줄()); await 때('‘승인 · 반려 사유’를'); await 보며(g, U.넣을값('승인 · 반려 사유')); await g.쉼(400); await U.값넣기('승인 · 반려 사유'); await 때('중괄호로 묶인'); await 보며(g, 창.칸('cfg.summary')); await 때('조금 뒤에 우리가'); g.강조끄기(); if (await U.칸글('cfg.summary') !== '이번에는 세우지 않습니다. 까닭: {approval_reason}') throw Error('보고 내용이 대본과 다르다: ' + await U.칸글('cfg.summary')); }"
     ]
    ]
   },
@@ -239,7 +239,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => { const { 창 } = g.포털, U = 업무(g); await 때('‘더 알릴 사람’이'); await 보며(g, U.칸이름('더 알릴 사람')); await 때('‘역할 더하기’를 누르고'); 둠.알릴칸 = `cfg.notify.${await 창.역할더하기()}.role`; await 때('‘생산관리자’를 고르세요'); await 창.고르기(둠.알릴칸, '생산관리자'); await g.강조(창.칸(둠.알릴칸)); await 때('방금 적은 말이'); await 보며(g, 창.칸('cfg.summary')); await g.강조(창.칸(둠.알릴칸), 'box', { 함께: true }); }"
+     "async (g, 때, 둠) => { const { 창 } = g.포털, U = 업무(g); await 때('‘더 알릴 사람’이'); await 보며(g, U.칸이름('더 알릴 사람')); await 때('‘역할 더하기’를 누르고'); 둠.알릴칸 = `cfg.notify.${await 창.역할더하기()}.role`; await 때('‘생산관리자’를 고르세요'); await 창.고르기(둠.알릴칸, '생산관리자'); await 보며(g, 창.칸(둠.알릴칸)); await 때('방금 적은 말이'); await 보며(g, 창.칸('cfg.summary')); await 보며(g, 창.칸(둠.알릴칸), 'box', { 함께: true }); }"
     ]
    ]
   },
@@ -253,7 +253,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털; await 때('그다음 네모는'); await 창.다음('반려 보고'); await g.강조(창.제목('반려 보고')); await 때('하는 일은 ‘결과 보고’'); await 창.하는일('결과 보고'); await 때('처리 결과는 ‘반려’를'); await 창.고르기('cfg.outcome', '반려'); await g.강조(창.칸('cfg.outcome')); }"
+     "async (g, 때) => { const { 창 } = g.포털; await 때('그다음 네모는'); await 창.다음('반려 보고'); await 보며(g, 창.제목('반려 보고')); await 때('하는 일은 ‘결과 보고’'); await 창.하는일('결과 보고'); await 때('처리 결과는 ‘반려’를'); await 창.고르기('cfg.outcome', '반려'); await 보며(g, 창.칸('cfg.outcome')); await g.층.글상자(null, ['보고 제목 · 보고 내용은 비워 둬도 됩니다'], { x: 640, y: 560 }); await 창.저장됨(); }"
     ]
    ]
   },
@@ -267,7 +267,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g); await 때('승인한 길로 가'); await 창.다음(등록); await g.강조(창.제목(등록)); await 때('하는 일에서 ‘정비 요청'); await 창.하는일('정비 요청 등록'); await 때('정비팀에는 할 일이'); await 보며(g, 창.고른일('정비 요청 등록')); await 때('생산팀에는 연락이'); await 보며(g, U.메일접기()); }"
+     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g); await 때('승인한 길로 가'); await g.층.글상자끄기(); await 창.다음(등록); await 보며(g, 창.제목(등록)); await 때('하는 일에서 ‘정비 요청'); await 창.하는일('정비 요청 등록'); await 때('정비팀에는 할 일이'); await 보며(g, 창.고른일('정비 요청 등록')); await 때('생산팀에는 연락이'); await 보며(g, U.메일접기()); }"
     ]
    ]
   },
@@ -281,7 +281,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 창 } = g.포털, U = 업무(g), 받을 = 창.칸('cfg.mail.to'); await 때('‘정비 시각이 담긴 값’은'); await 보며(g, U.칸이름('정비 시각이 담긴 값')); await 때('‘메일로도 알리기’를'); await U.메일펴기(); await 때('받는 사람에는'); await 보며(g, 받을); await 때('영어로 production을'); await g.포털.쓰기(받을, 'production'); await 때('골뱅이 하나'); await U.이어쓰기('@'); await 때('그 뒤에 hyd'); await U.이어쓰기('hyd'); await 때('점 하나'); await U.이어쓰기('.'); await 때('local을 이어서'); await U.이어쓰기('local');\n    await 때('생산팀 주소예요'); await g.강조(받을); await 때('이 PC 안에 있는'); await 보며(g, { css: '#flowStepBody .flow-mail p.muted', 구절: '이 PC의 시험 메일함으로만 갑니다.' });\n  }"
+     "async (g, 때) => {\n    const { 창 } = g.포털, U = 업무(g), 받을 = 창.칸('cfg.mail.to'); await 때('‘정비 시각이 담긴 값’은'); await 보며(g, U.칸이름('정비 시각이 담긴 값')); await 때('‘메일로도 알리기’를'); await U.메일펴기(); await 때('받는 사람에는'); await 보며(g, 받을); await 때('영어로 production을'); await g.포털.쓰기(받을, 'production'); await 때('골뱅이 하나'); await U.이어쓰기('@'); await 때('그 뒤에 hyd'); await U.이어쓰기('hyd'); await 때('점 하나'); await U.이어쓰기('.'); await 때('local을 이어서'); await U.이어쓰기('local');\n    await 때('생산팀 주소예요'); await 보며(g, 받을); // 받는 사람만 적은 동안에는 창 맨 위에 빨간 「고칠 것」이 떠서 아래가 밀린다. 뜬 것을 본 뒤에 짚는다\n    await g.포털.기다림(창.안내('받는 사람(to)과 제목(subject)이'), 10); await g.층.글상자(null, ['빨간 글은 제목까지 적으면 사라져요'], { x: 700, y: 214 }); await 때('이 PC 안에 있는'); await 보며(g, { css: '#flowStepBody .flow-mail p.muted', 구절: '이 PC의 시험 메일함으로만 갑니다.' });\n  }"
     ]
    ]
   },
@@ -295,7 +295,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const 칸 = g.포털.창.칸('cfg.mail.subject'); await 때('‘2호기 정기 정비 안내’라고'); await g.포털.쓰기(칸, '2호기 정기 정비 안내'); await g.강조(칸); }"
+     "async (g, 때) => { const 칸 = g.포털.창.칸('cfg.mail.subject'); await 때('‘2호기 정기 정비 안내’라고'); await g.포털.쓰기(칸, '2호기 정기 정비 안내'); await g.포털.사라짐(g.포털.창.안내('받는 사람(to)과 제목(subject)이'), 10); await g.층.글상자끄기(); await 보며(g, 칸); }"
     ]
    ]
   },
@@ -323,7 +323,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g); await g.층.글상자끄기(); await 때('내용 밑에 있는'); await 보며(g, U.넣을값줄()); await 때('‘언제 세우고 정비하는지’를'); await g.강조(U.넣을값('언제 세우고 정비하는지')); await g.쉼(300); await U.값넣기('언제 세우고 정비하는지'); await 때('이 자리에 2호기를'); await g.강조(창.칸('cfg.mail.body')); }"
+     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g); await g.층.글상자끄기(); await 때('내용 밑에 있는'); await 보며(g, U.넣을값줄()); await 때('‘언제 세우고 정비하는지’를'); await 보며(g, U.넣을값('언제 세우고 정비하는지')); await g.쉼(300); await U.값넣기('언제 세우고 정비하는지'); await 때('이 자리에 2호기를'); await 보며(g, 창.칸('cfg.mail.body')); }"
     ]
    ]
   },
@@ -337,7 +337,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g), 칸 = 창.칸('cfg.mail.body'); await 때('마침표를 하나'); await U.이어쓰기('. '); await 때('‘네 시간 세웁니다’라고'); await U.이어쓰기('네 시간 세웁니다.'); await 때('이번 정비는 네 시간'); await g.강조(칸); if (await U.칸글('cfg.mail.body') !== '{work_order.said.plan}. 네 시간 세웁니다.') throw Error('메일 내용이 대본과 다르다: ' + await U.칸글('cfg.mail.body')); }"
+     "async (g, 때) => { const { 창 } = g.포털, U = 업무(g), 칸 = 창.칸('cfg.mail.body'); await 때('마침표를 하나'); await U.이어쓰기('. '); await 때('‘네 시간 세웁니다’라고'); await U.이어쓰기('네 시간 세웁니다.'); await 때('이번 정비는 네 시간'); await 보며(g, 칸); if (await U.칸글('cfg.mail.body') !== '{work_order.said.plan}. 네 시간 세웁니다.') throw Error('메일 내용이 대본과 다르다: ' + await U.칸글('cfg.mail.body')); }"
     ]
    ]
   },
@@ -351,7 +351,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 흐름, 창 } = g.포털; await 때('‘생산관리자에게 지연 알림’이'); await 창.다음(지연); await g.강조(창.제목(지연)); await 때('하는 일은 ‘결과 보고’를'); await 창.하는일('결과 보고'); await 때('처리 결과는 ‘승인 지연’으로'); await 창.고르기('cfg.outcome', '승인 지연'); await 때('‘역할 더하기’를 눌러서'); const 칸 = `cfg.notify.${await 창.역할더하기()}.role`; await 때('‘생산관리자’를 넣어'); await 창.고르기(칸, '생산관리자'); await g.강조(창.칸(칸));\n    await 때('이제 창을 닫고'); await 창.닫기(); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await 때('정할 것 아홉 가지가'); await g.강조(흐름.정할것()); await 때('다 ‘정함’으로'); await g.강조({ 모두: '#flowPlan .row > .tag' });\n  }"
+     "async (g, 때) => {\n    const { 흐름, 창 } = g.포털; await 때('‘생산관리자에게 지연 알림’이'); await 창.다음(지연); await 보며(g, 창.제목(지연)); await 때('하는 일은 ‘결과 보고’를'); await 창.하는일('결과 보고'); await 때('처리 결과는 ‘승인 지연’으로'); await 창.고르기('cfg.outcome', '승인 지연'); await 때('‘역할 더하기’를 눌러서'); const 칸 = `cfg.notify.${await 창.역할더하기()}.role`; await 때('‘생산관리자’를 넣어'); await 창.고르기(칸, '생산관리자'); await 보며(g, 창.칸(칸));\n    await 때('이제 창을 닫고'); await 창.닫기(); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await 때('정할 것 아홉 가지가'); await 보며(g, 흐름.정할것()); await 때('다 ‘정함’으로'); await 보며(g, { 모두: '#flowPlan .row > .tag' });\n  }"
     ]
    ]
   },
@@ -365,7 +365,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 흐름 } = g.포털; await 때('‘판본 1 등록’을'); await 보며(g, 흐름.단추('등록')); await g.쉼(300); await 흐름.등록(); await 때('‘판본 1 배포’를'); await 보며(g, 흐름.단추('배포')); await g.쉼(300); await 흐름.배포창(); await 때('지금 ‘정기 정비’가 받는'); await g.강조(흐름.창글('지금 「정기 정비」가 받는 정기 정비 도래 경보를 이 흐름이 받습니다.'), 'band'); await 때('왜 바꾸는지도'); await g.강조(흐름.사유칸());\n    await 때('‘안 세울 때도'); await g.포털.쓰기(흐름.사유칸(), '안 세울 때도 생산관리자에게 알리려고'); await 때('‘배포’를 누르겠습니다'); await 흐름.배포();\n  }"
+     "async (g, 때) => {\n    const { 흐름 } = g.포털; await 때('‘판본 1 등록’을'); await 보며(g, 흐름.단추('등록')); await g.쉼(300); await 흐름.등록(); await 때('‘판본 1 배포’를'); await 보며(g, 흐름.단추('배포')); await g.쉼(300); await 흐름.배포창(); await 때('지금 ‘정기 정비’가 받는'); await 보며(g, 흐름.창글('지금 「정기 정비」가 받는 정기 정비 도래 경보를 이 흐름이 받습니다.'), 'band'); await 때('왜 바꾸는지도'); await 보며(g, 흐름.사유칸());\n    await 때('‘안 세울 때도'); await g.포털.쓰기(흐름.사유칸(), '안 세울 때도 생산관리자에게 알리려고'); await 때('‘배포’를 누르겠습니다'); await 흐름.배포(); await g.포털.기다림(흐름.상태('운영 중'), 15); await 보며(g, 흐름.상태());\n  }"
     ]
    ]
   },
@@ -379,7 +379,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 설비 } = g.포털, U = 업무(g); await 때('‘결함 시뮬레이션’을 다시'); await g.포털.메뉴('유압 설비', 'scenario'); await U.켜짐('시작', 이호기); await 때('2호기가 1,950시간을'); await g.강조(U.사실(이호기, '운전 1,950시간')); await 때('이제 정비할 때가'); await g.강조(U.알약(이호기)); await 때('2호기 카드에 있는'); await g.강조(설비.단추('시작', 이호기)); await 때('누르세요'); await U.시작(이호기); }"
+     "async (g, 때) => { const { 설비 } = g.포털, U = 업무(g); await 때('‘결함 시뮬레이션’을 다시'); await g.포털.메뉴('유압 설비', 'scenario'); await U.켜짐('시작', 이호기); await 때('2호기가 1,950시간을'); await 보며(g, U.사실(이호기, '운전 1,950시간')); await 때('이제 정비할 때가'); await 보며(g, U.알약(이호기)); await 때('2호기 카드에 있는'); await 보며(g, 설비.단추('시작', 이호기)); await 때('누르세요'); await U.시작(이호기); }"
     ]
    ]
   },
@@ -407,7 +407,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await 때('‘처리 건에서 보기’를'); await U.건열기(); await 때('‘내 정기 정비’ 옆으로'); await 보며(g, 건.이름(이름), 'box'); await 때('HYD-02가 붙어'); await 보며(g, 건.이름(이호기), 'box'); await 때('진행 상황에 있는'); await 건.진행으로(); await g.강조(건.보기단추('흐름 그림')); await 때('누르세요'); await 건.보기('흐름 그림'); await 때('맨 윗줄에'); await g.강조(await 그림.기호(제안));\n    await 때('이 네모에 ‘지금’이라고'); if (await 그림.상태(제안) === '지금') await g.강조(await 그림.지금표(제안)); await 건.할일기다림(90);\n  }"
+     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await 때('‘처리 건에서 보기’를'); await U.건열기(); await 때('‘내 정기 정비’ 옆으로'); await 보며(g, 건.이름(이름), 'box'); await 때('HYD-02가 붙어'); await 보며(g, 건.이름(이호기), 'box'); await 때('진행 상황에 있는'); await 건.진행으로(); await 보며(g, 건.보기단추('흐름 그림')); await 때('누르세요'); await 건.보기('흐름 그림'); await 때('맨 윗줄에'); await g.강조(await 그림.기호(제안));\n    await 때('이 네모에 ‘지금’이라고'); if (await 그림.상태(제안) === '지금') await g.강조(await 그림.지금표(제안)); await 건.할일기다림(90);\n  }"
     ]
    ]
   },
@@ -435,7 +435,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건 } = g.포털, U = 업무(g); await 때('위로 올라가'); await g.포털.맨위로(); await g.강조(건.할일()); await 때('어느 시간에 정비하면'); await 보며(g, 건.AI판단('「이번 예정된 정비 시간에 단독 시행」')); await 때('낮 시간으로 나올'); await 보며(g, 건.할일(await 정비시각(g, U))); await 때('다른 시간하고 어떻게'); g.강조끄기(); await 때('이 계획대로는'); await 보며(g, U.제목());\n  }"
+     "async (g, 때) => {\n    const { 건 } = g.포털, U = 업무(g); await 때('위로 올라가'); await g.포털.맨위로(); await 보며(g, 건.할일()); await 때('어느 시간에 정비하면'); await 보며(g, 건.AI판단('「이번 예정된 정비 시간에 단독 시행」')); await 때('낮 시간으로 나올'); await 보며(g, 건.할일(await 정비시각(g, U))); await 때('여기 나온 시간을'); await g.층.글상자(null, ['여기 나온 정비 시간 = 이론에서 얘기한 ‘오늘 밤’'], { x: 800, y: 846 }); await 때('다른 시간하고 어떻게'); await g.층.글상자끄기(); g.강조끄기(); await 때('이 계획대로는'); await 보며(g, U.제목());\n  }"
     ]
    ]
   },
@@ -449,7 +449,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const U = 업무(g); await 때('‘반려’를 누르세요'); await 보며(g, U.반려단추()); await g.쉼(250); await U.반려열기(); await 때('‘오늘 밤에는'); await g.포털.쓰기(U.사유칸(), '오늘 밤에는 정비팀 교육이 있어서 다음에 잡겠습니다'); await 때('‘반려 확정’을'); await U.넘김('반려'); }"
+     "async (g, 때) => { const U = 업무(g); await 때('‘반려’를 누르세요'); await 보며(g, U.반려단추()); await g.쉼(250); await U.반려열기(); await 보며(g, U.사유칸()); await 때('‘오늘 밤에는'); await g.포털.쓰기(U.사유칸(), '오늘 밤에는 정비팀 교육이 있어서 다음에 잡겠습니다'); await 때('‘반려 확정’을'); await 보며(g, U.반려확정()); await g.쉼(300); await U.넘김('반려'); }"
     ]
    ]
   },
@@ -463,7 +463,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await 건.끝나기(60); await 때('처리 결과가 ‘반려’로'); await 보며(g, 건.결과표()); await 때('‘흐름 그림’을 열어'); await 건.진행으로(); await 건.보기('흐름 그림'); await 때('‘전체 흐름’을 눌러서'); await g.강조(U.전체단추()); await g.쉼(400); await 그림.전체(); await 때('마름모에서 빗금이'); await g.강조(await 그림.화살표('승인?', 알림), 'band'); await 때('생산관리자에게 알림을 지나고'); await g.강조(await 그림.기호(알림));\n    await 때('반려 보고를 거쳐서'); await g.강조(await 그림.기호('반려 보고')); await 때('반려 종결까지'); await g.강조(await 그림.기호('반려 종결', { 밑이름: true })); await 때('위에 있는 정비 요청'); await g.강조(await 그림.기호(등록)); await 때('‘닫기’를 누르세요'); await g.강조(U.그림닫기()); await g.쉼(300); await 그림.전체닫기();\n  }"
+     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await 건.끝나기(60); await 때('처리 결과가 ‘반려’로'); await 보며(g, 건.결과표()); await 때('‘흐름 그림’을 열어'); await 건.진행으로(); await 건.보기('흐름 그림'); await 때('‘전체 흐름’을 눌러서'); await 보며(g, U.전체단추()); await g.쉼(400); await 그림.전체(); await 때('마름모에서 빗금이'); await g.강조(await 그림.화살표('승인?', 알림), 'band'); await 때('생산관리자에게 알림을 지나고'); await g.강조(await 그림.기호(알림));\n    await 때('반려 보고를 거쳐서'); await g.강조(await 그림.기호('반려 보고')); await 때('반려 종결까지'); await g.강조(await 그림.기호('반려 종결', { 밑이름: true })); await 때('위에 있는 정비 요청'); await g.강조(await 그림.기호(등록)); await 때('‘닫기’를 누르세요'); await 보며(g, U.그림닫기()); await g.쉼(300); await 그림.전체닫기();\n  }"
     ]
    ]
   },
@@ -505,7 +505,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 설비 } = g.포털, U = 업무(g); g.강조끄기(); await 때('‘결함 시뮬레이션’으로'); await g.포털.메뉴('유압 설비', 'scenario'); await U.켜짐('시작', 이호기); await 때('2호기 카드를 보세요'); await g.강조(설비.카드(이호기)); await 때('‘정기 점검 도래’가'); await g.강조(U.알약(이호기)); await 때('날을 안 잡기로'); g.강조끄기(); await 때('알림이 켜진 채로'); await g.강조(U.알약(이호기)); }"
+     "async (g, 때) => { const { 설비 } = g.포털, U = 업무(g); g.강조끄기(); await 때('‘결함 시뮬레이션’으로'); await g.포털.메뉴('유압 설비', 'scenario'); await U.켜짐('시작', 이호기); await 때('2호기 카드를 보세요'); await 보며(g, 설비.카드(이호기)); await 때('‘정기 점검 도래’가'); await 보며(g, U.알약(이호기)); await 때('날을 안 잡기로'); g.강조끄기(); await 때('알림이 켜진 채로'); await 보며(g, U.알약(이호기)); }"
     ]
    ]
   },
@@ -519,7 +519,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 설비, 건 } = g.포털, U = 업무(g); g.강조끄기(); await 때('2호기 카드에서'); await g.강조(설비.단추('시작', 이호기)); await 때('한 번 더 누르세요'); await U.시작(이호기); await 때('‘처리 건에서 보기’를'); await 보며(g, 설비.건으로()); await g.쉼(250); await U.건열기(); await 건.할일기다림(90); }"
+     "async (g, 때) => { const { 설비, 건 } = g.포털, U = 업무(g); g.강조끄기(); await 때('2호기 카드에서'); await 보며(g, 설비.단추('시작', 이호기)); await 때('한 번 더 누르세요'); await U.시작(이호기); await 때('‘처리 건에서 보기’를'); await 보며(g, 설비.건으로()); await g.쉼(250); await U.건열기(); await 건.할일기다림(90); }"
     ]
    ]
   },
@@ -533,7 +533,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const U = 업무(g); await g.포털.맨위로(); await 때('승인해 달라고 온'); await g.강조(U.제목()); await 때('‘이번 예정된 정비'); await g.강조(U.제목(추천안)); await 때('단독으로 한다는 건'); await g.강조(U.제목('단독 시행')); }"
+     "async (g, 때) => { const U = 업무(g); await g.포털.맨위로(); await 때('승인해 달라고 온'); await 보며(g, U.제목()); await 때('‘이번 예정된 정비'); await 보며(g, U.제목(추천안)); await 때('단독으로 한다는 건'); await 보며(g, U.제목('단독 시행')); }"
     ]
    ]
   },
@@ -561,7 +561,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 건 } = g.포털, 지금 = 건.값칸('마지막 정비 뒤 운전시간'), 그때 = 건.값칸('정비할 때의 운전시간'); await 때('왼쪽에 있는 두 개를'); await 보며(g, { 줄들: [지금, 그때] }, 'box', { 둘레: 0 }); await 때('지난번에 정비하고'); await g.강조(지금, 'box', { 둘레: 0 }); await 때('아홉 시간을 더'); await g.강조(그때, 'box', { 둘레: 0 }); await 때('정비 주기인 2,000시간이'); await g.강조({ css: '#todoPanel .fact-note', 구절: '정비 주기 2,000시간' }); }"
+     "async (g, 때) => { const { 건 } = g.포털, 지금 = 건.값칸('마지막 정비 뒤 운전시간'), 그때 = 건.값칸('정비할 때의 운전시간'); await 때('왼쪽에 있는 두 개를'); await 보며(g, { 줄들: [지금, 그때] }, 'box', { 둘레: 0 }); await 때('지난번에 정비하고'); await 보며(g, 지금, 'box', { 둘레: 0 }); await 때('아홉 시간을 더'); await 보며(g, 그때, 'box', { 둘레: 0 }); await 때('정비 주기인 2,000시간이'); await 보며(g, { css: '#todoPanel .fact-note', 구절: '정비 주기 2,000시간' }); }"
     ]
    ]
   },
@@ -575,7 +575,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {      // 펴자마자는 고른 안의 「이 안의 값」이 펴져 있어 네 안이 한 화면에 들어오지 않는다. 접고 나서 넷을 본다\n    const U = 업무(g); await 때('승인 단추 오른쪽에'); await 보며(g, U.다른안단추()); await 때('‘다른 안 고르기’를'); await U.다른안(); await 보며(g, U.안이름(추천안)); await 때('추천받은 안까지'); await g.층.글상자(null, ['‘이 안의 값’을 누르면 접혀서, 네 가지가 한눈에 보여요'], { x: 560, y: 960 }); await U.안접펴기(추천안, false); await 때('네 가지가 다 나와'); await U.여럿(네안.map(U.안이름)); await 때('나머지 세 가지는'); await g.층.글상자끄기(); await U.여럿(네안.slice(1).map(U.안이름));\n  }"
+     "async (g, 때) => {      // 펴자마자는 고른 안의 「이 안의 값」이 펴져 있어 네 안이 한 화면에 들어오지 않는다. 접고 나서 넷을 본다\n    const U = 업무(g); await 때('승인 단추 오른쪽에'); await 보며(g, U.다른안단추()); await 때('‘다른 안 고르기’를'); await U.다른안(); await 보며(g, U.안이름(추천안)); await 때('추천받은 안까지'); await g.층.글상자(null, ['‘이 안의 값’을 누르면 접혀서,', '네 가지가 한눈에 보여요'], { x: 340, y: 780 });      // 목록 밑의 빈 데 — 네 안을 가리지 않는다\n    await U.안접펴기(추천안, false); await 때('네 가지가 다 나와'); await U.여럿(네안.map(U.안이름)); await 때('나머지 세 가지는'); await g.층.글상자끄기(); await U.여럿(네안.slice(1).map(U.안이름));\n  }"
     ]
    ]
   },
@@ -603,7 +603,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const U = 업무(g), 그때 = U.안구절(미룸안, '그때 2,230시간'); await 때('‘그다음 예정된 정비'); await 보며(g, U.안이름(미룸안)); await 때('이건 아예 제외됐네요'); await 보며(g, U.안점수(미룸안)); await 때('2,230시간 돌리게'); if (await g.포털.보이나(그때)) await 보며(g, 그때); else { 주의('tb0507: 제외 까닭에 「그때 2,230시간」이 안 보인다 — 말이 읽는 수가 화면에 없다'); await 보며(g, U.안구절(미룸안, '그다음 예정된 정비 시간까지 미룰 때의 운전시간이')); }\n    await 때('2,200시간까지였어요'); await 보며(g, U.안구절(미룸안, '2,200 h를 넘으면 미루지 않는다'));\n  }"
+     "async (g, 때) => {\n    const U = 업무(g), 그때 = U.안구절(미룸안, '그때 2,230시간'); await 때('‘그다음 예정된 정비'); await 보며(g, U.안이름(미룸안)); await 때('이건 아예 제외됐네요'); await 보며(g, U.안점수(미룸안, '제외')); await 때('2,230시간 돌리게'); if (await g.포털.보이나(그때)) await 보며(g, 그때); else { 주의('tb0507: 제외 까닭에 「그때 2,230시간」이 안 보인다 — 말이 읽는 수가 화면에 없다'); await 보며(g, U.안구절(미룸안, '그다음 예정된 정비 시간까지 미룰 때의 운전시간이')); }\n    await 때('2,200시간까지였어요'); await 보며(g, U.안구절(미룸안, '2,200 h를 넘으면 미루지 않는다'));\n  }"
     ]
    ]
   },
@@ -617,7 +617,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const U = 업무(g); await 때('‘같은 기종 두 대'); await 보며(g, U.안이름(묶음안)); await 때('제외됐어요'); await 보며(g, U.안점수(묶음안)); await 때('씰 키트가 모자란다고'); await 보며(g, U.안구절(묶음안, '두 대를 묶어 시행하려면 씰 키트가 2개 이상 있어야 한다')); await 때('처음에 창고에서'); g.강조끄기(); }"
+     "async (g, 때) => { const U = 업무(g); await 때('‘같은 기종 두 대'); await 보며(g, U.안이름(묶음안)); await 때('제외됐어요'); await 보며(g, U.안점수(묶음안, '제외')); await 때('씰 키트가 모자란다고'); await 보며(g, U.안구절(묶음안, '두 대를 묶어 시행하려면 씰 키트가 2개 이상 있어야 한다')); await 때('처음에 창고에서'); g.강조끄기(); }"
     ]
    ]
   },
@@ -631,7 +631,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const U = 업무(g); await 때('이렇게 생산 계획표도'); await U.여럿(네안.map(U.안이름)); await 때('왜 이 시간을 골랐는지도'); await 보며(g, { css: '.opts-why', ...{ 안: '#todoPanel table.ap-choices tbody tr', 안제목: ['.opts-name label > b', 추천안] } }); await 때('지금 이걸 읽고'); await 보며(g, U.역할글()); }"
+     "async (g, 때) => { const U = 업무(g); await 때('이렇게 생산 계획표도'); await U.여럿(네안.map(U.안이름)); await 때('왜 이 시간을 골랐는지도'); await U.여럿(네안.slice(1).map(U.안까닭));      // 추천안 밑의 글은 고른 까닭이 아니라 재고 이야기다 — 까닭은 나머지 셋이 왜 안 되는지에 적혀 있다\n    await 때('지금 이걸 읽고'); await 보며(g, U.역할글()); }"
     ]
    ]
   },
@@ -659,7 +659,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await 건.끝나기(60); await 때('위에 ‘정비팀에 넘김’이라고'); await 보며(g, 건.결과표()); await 때('정비 요청을 등록했다고'); await 보며(g, 건.결과글('정비 요청을 등록했습니다')); await 때('‘흐름 그림’을 열고'); await 건.진행으로(); await 건.보기('흐름 그림'); await 때('‘전체 흐름’으로'); await 그림.전체(); await 때('위쪽 길로 가서'); await g.강조(await 그림.화살표('승인?', 등록), 'band');\n    await 때('시스템이 정비 요청을'); await g.강조(await 그림.기호(등록)); await 때('‘정비팀에 넘김’에서'); await g.강조(await 그림.기호('정비팀에 넘김', { 밑이름: true })); await 때('‘닫기’를 누르세요'); await g.강조(U.그림닫기()); await g.쉼(300); await 그림.전체닫기();\n  }"
+     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await 건.끝나기(60); await 때('위에 ‘정비팀에 넘김’이라고'); await 보며(g, 건.결과표()); await 때('정비 요청을 등록했다고'); await 보며(g, 건.결과글('정비 요청을 등록했습니다')); await 때('‘흐름 그림’을 열고'); await 건.진행으로(); await 건.보기('흐름 그림'); await 때('‘전체 흐름’으로'); await 그림.전체(); await 때('위쪽 길로 가서'); await g.강조(await 그림.화살표('승인?', 등록), 'band');\n    await 때('시스템이 정비 요청을'); await g.강조(await 그림.기호(등록)); await 때('‘정비팀에 넘김’에서'); await g.강조(await 그림.기호('정비팀에 넘김', { 밑이름: true })); await 때('‘닫기’를 누르세요'); await 보며(g, U.그림닫기()); await g.쉼(300); await 그림.전체닫기();\n  }"
     ]
    ]
   },
@@ -687,7 +687,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const U = 업무(g); await 때('정비팀에 넘겨준 요청이'); await g.포털.맨위로(); await 때('‘업무 시스템 기록에서 보기’를'); await 보며(g, U.기록으로()); await g.쉼(300); await g.포털.누르기(U.기록으로()); await g.포털.기다림({ css: '#bzTabs [data-bz-view=\"now\"]' }, 20); await 때('‘지금 기록’을 누릅니다'); await g.강조({ css: '#bzTabs [data-bz-view=\"now\"]' }); await g.쉼(250); await U.지금기록(); }"
+     "async (g, 때) => { const U = 업무(g); await 때('정비팀에 넘겨준 요청이'); await g.포털.맨위로(); await 때('‘업무 시스템 기록에서 보기’를'); await 보며(g, U.기록으로()); await g.쉼(300); await g.포털.누르기(U.기록으로()); await g.포털.기다림({ css: '#bzTabs [data-bz-view=\"now\"]' }, 20); await 때('‘지금 기록’을 누릅니다'); await 보며(g, { css: '#bzTabs [data-bz-view=\"now\"]' }); await g.쉼(250); await U.지금기록(); }"
     ]
    ]
   },
@@ -701,7 +701,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const U = 업무(g), 줄 = '정기 점검', 칸 = 열 => U.기록칸(줄, 열); await 때('‘정비 관리’ 표에서'); await 보며(g, U.기록판('정비 관리')); await 때('설비가 HYD-02인'); await 보며(g, U.기록줄(줄), 'box', { 둘레: 0 }); await 때('정비 시점에 조금'); await g.강조(칸(4)); await 때('상태가 뭐라고'); await g.강조(칸(5)); await 때('아직 부품을 갈고'); await g.강조(칸(5)); await 때('할 일에 4,000시간이라고'); await g.강조(칸(3)); await 때('씰 키트를 가는 건'); g.강조끄기();\n  }"
+     "async (g, 때) => {\n    const U = 업무(g), 줄 = '정기 점검', 칸 = 열 => U.기록칸(줄, 열); await 때('‘정비 관리’ 표에서'); await 보며(g, U.기록판('정비 관리')); await 때('설비가 HYD-02인'); await 보며(g, U.기록줄(줄), 'box', { 둘레: 0 }); await 때('정비 시점에 조금'); await 보며(g, 칸(4)); await 때('상태가 뭐라고'); await 보며(g, 칸(5)); await 때('아직 부품을 갈고'); await 보며(g, 칸(5)); await 때('할 일에 4,000시간이라고'); await 보며(g, 칸(3)); await 때('씰 키트를 가는 건'); g.강조끄기();\n  }"
     ]
    ]
   },
@@ -715,7 +715,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 건 } = g.포털, U = 업무(g), 완료 = U.묶음머리('처리 완료'); await 때('왼쪽 메뉴에서 ‘처리 건’을'); await g.포털.메뉴(null, 'instances'); await g.포털.기다림(건.목록줄(이름, 1), 15); await 때('‘처리 완료’ 밑에'); await 보며(g, { 묶음: [완료, 건.목록줄(이름, 0)] }); await 때('처음에 반려한 건도'); await g.강조({ 줄들: [건.목록줄(이름, 0), 건.목록줄(이름, 1)] }, 'box', { 둘레: 2 }); await 때('처리 완료라는 말만'); await g.강조(완료); await 때('우리가 그린 그림을'); await g.강조({ 줄들: [건.목록줄(이름, 0), 건.목록줄(이름, 1)] }, 'box', { 둘레: 2 }); }"
+     "async (g, 때) => { const { 건 } = g.포털, U = 업무(g), 완료 = U.묶음머리('처리 완료'); await 때('왼쪽 메뉴에서 ‘처리 건’을'); await g.포털.메뉴(null, 'instances'); await g.포털.기다림(건.목록줄(이름, 1), 15); await 때('‘처리 완료’ 밑에'); await 보며(g, { 묶음: [완료, 건.목록줄(이름, 0)] }); await 때('처음에 반려한 건도'); await 보며(g, { 줄들: [건.목록줄(이름, 0), 건.목록줄(이름, 1)] }); await 때('처리 완료라는 말만'); await 보며(g, 완료); await 때('우리가 그린 그림을'); await 보며(g, { 줄들: [건.목록줄(이름, 0), 건.목록줄(이름, 1)] }); }"
     ]
    ]
   },
@@ -743,7 +743,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const U = 업무(g), 칸 = 열 => U.표칸(씰, 열); await 때('‘데이터 원천’을 열고'); await g.포털.메뉴('지식', 'fabric'); await g.포털.기다림(U.원천줄(재고), 20); await 때('‘예비품 재고’를 다시'); await 보며(g, U.원천줄(재고)); await g.쉼(300); await U.표열기(재고, 씰); await 때('아래로 내려서'); await g.포털.보이기(U.표줄(씰), .7, { 꼭: true }); await 때('‘P-PMP-SEAL’입니다'); await g.강조(칸(1));\n    if (await U.글(칸(3)) !== '3' || await U.글(칸(2)) !== '3') throw Error(`창고가 말과 다르다: 현재고 ${await U.글(칸(2))} · 잡아 둔 수량 ${await U.글(칸(3))}(말은 3 · 3) — 1절의 초기화부터 다시 한다`);\n    await 때('아까 예정된 정비가'); await g.강조({ 줄들: [U.표머리('예정된 정비가 잡아 둔 수량(개)'), 칸(3)] }); await 때('현재고는 처음에'); await g.강조({ 줄들: [U.표머리('현재고(개)'), 칸(2)] });\n  }"
+     "async (g, 때) => {\n    const U = 업무(g), 칸 = 열 => U.표칸(씰, 열); await 때('‘데이터 원천’을 열고'); await g.포털.메뉴('지식', 'fabric'); await g.포털.기다림(U.원천줄(재고), 20); await 때('‘예비품 재고’를 다시'); await 보며(g, U.원천줄(재고)); await g.쉼(300); await U.표열기(재고, 씰); await 때('아래로 내려서'); await g.포털.보이기(U.표줄(씰), .7, { 꼭: true }); await 때('‘P-PMP-SEAL’입니다'); await 보며(g, 칸(1));\n    if (await U.글(칸(3)) !== '3' || await U.글(칸(2)) !== '3') throw Error(`창고가 말과 다르다: 현재고 ${await U.글(칸(2))} · 잡아 둔 수량 ${await U.글(칸(3))}(말은 3 · 3) — 1절의 초기화부터 다시 한다`);\n    await 때('아까 예정된 정비가'); await 보며(g, { 줄들: [U.표머리('예정된 정비가 잡아 둔 수량(개)'), 칸(3)] }); await 때('현재고는 처음에'); await 보며(g, { 줄들: [U.표머리('현재고(개)'), 칸(2)] });\n  }"
     ]
    ]
   },
@@ -757,7 +757,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const U = 업무(g); await 때('창고에 씰 키트가'); await g.강조(U.표칸(씰, 2)); await 때('세 개 다 쓸 데가'); await g.강조({ 줄들: [U.표칸(씰, 2), U.표칸(씰, 3)] }); await 때('한 개도 없어요'); await g.층.글상자(null, ['3개 − 3개 = 새로 쓸 수 있는 씰 키트 0개'], { x: 1040, y: 900 }); }"
+     "async (g, 때) => { const U = 업무(g); await 때('창고에 씰 키트가'); await 보며(g, U.표칸(씰, 2)); await 때('세 개 다 쓸 데가'); await 보며(g, { 줄들: [U.표칸(씰, 2), U.표칸(씰, 3)] }); await 때('한 개도 없어요'); await g.층.글상자(null, ['3개 − 3개 = 새로 쓸 수 있는 씰 키트 0개'], { x: 780, y: 948 }); }"
     ]
    ]
   },

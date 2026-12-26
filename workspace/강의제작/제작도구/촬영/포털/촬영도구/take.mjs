@@ -148,7 +148,7 @@ export async function take(opts){
   await ctx.installPointer(pos0);
   const mod=await import('file:///'+(/^[A-Za-z]:|^\//.test(opts.module)?opts.module:HERE+'segs/'+opts.module)+'?'+Date.now());
   for(const n of opts.segments){current='구간'+n+' 시작';await mod.seg(ctx,n);}
-  const tail=speechFree-Date.now();if(tail>0)await sleep(tail+400);
+  const tail=speechFree-Date.now();if(tail>0){await sleep(tail);hl.end('말이 끝남');await sleep(400);}   // 남은 강조는 말이 끝나면 걷는다 — 녹화 끝까지 두면 다음 구간의 첫 화면과 달라 합성의 이음새 검사가 멈춘다
  }catch(e){error=`${current}: ${e?.stack||e}`;}
  hl.end('녹화 끝');recording=false;done=true;await capture;
  const duration=start===null?0:Date.now()-start;await writeQueue;

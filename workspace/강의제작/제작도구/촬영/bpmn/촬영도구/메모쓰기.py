@@ -20,14 +20,25 @@ def 고르기(m, 이름):      # 메뉴의 그 줄을 누른다
     win32gui.PostMessage(m.h, win32con.WM_COMMAND, n[0], 0); time.sleep(.5)
 
 
+def 안그려진(im, 글, 점):
+    """글자 자리 가운데 먹이 없는 곳의 수. PC가 바쁘면 메모장이 글을 위에서부터 그리는 도중에 찍혀 아래쪽이 빈다(2026-12-26, 65장 가운데 있었다)."""
+    높 = sorted({p[1] for p in 점 if p}); h = min((b - a for a, b in zip(높, 높[1:])), default=28); 회 = im.convert('L')
+    return sum(회.crop((int(p[0]), int(p[1]) + 2, int(p[0] + h * .8), int(p[1] + h - 2))).getextrema()[0] > 170 for c, p in zip(글, 점) if p and not c.isspace())
+
+
 def 찍기(m, 글, 커서):
     """글을 넣고 커서를 그 자리에 둔 창 그림과, 글자마다의 창 안 자리 [x, y](줄바꿈은 None)."""
     온 = 글.replace('\n', '\r\n'); t = ctypes.create_unicode_buffer(온); 보내(m.글칸, win32con.WM_SETTEXT, None, ctypes.addressof(t)); n = len(글[:커서].replace('\n', '\r\n')); 보내(m.글칸, EM_SETSEL, n, n); time.sleep(.22)
-    im = 창.찍기(m); x0, y0 = win32gui.ClientToScreen(m.글칸, (0, 0)); r = ctypes.wintypes.RECT(); ctypes.windll.dwmapi.DwmGetWindowAttribute(m.h, 9, ctypes.byref(r), ctypes.sizeof(r)); 점, i = [], 0
+    x0, y0 = win32gui.ClientToScreen(m.글칸, (0, 0)); r = ctypes.wintypes.RECT(); ctypes.windll.dwmapi.DwmGetWindowAttribute(m.h, 9, ctypes.byref(r), ctypes.sizeof(r)); 점, i = [], 0
     for c in 글:
         if c == '\n': 점.append(None); i += 2; continue
         x, y = m._점(i); 점.append([x0 - r.left + x, y0 - r.top + y]); i += 1
-    return im, 점, [x0 - r.left, y0 - r.top]
+    앞 = None
+    for _ in range(20):      # 다 그려졌고 앞 그림과 같을 때까지
+        im = 창.찍기(m)
+        if 앞 is not None and im.tobytes() == 앞 and not 안그려진(im, 글, 점): return im, 점, [x0 - r.left, y0 - r.top]
+        앞 = im.tobytes(); time.sleep(.15)
+    raise SystemExit(f'메모장이 다 그려지지 않는다: 빈 글자 {안그려진(im, 글, 점)}개 — {글[-30:]!r}')
 
 
 def 글판(걸음들, 값):

@@ -5,7 +5,7 @@
 // 처리 건 화면은 2초마다 다시 그려지며 줄이 생겨 아래가 밀린다. 그래서 누르기는 화살표가 닿은 뒤 대상을 다시 재고, 그 자리에 정말 그 대상이 있는지 보고 누른다. 앞서 잰 자리를 말 사이에 들고 다니지 않는다.
 // 고르는 목록(select)과 파일 고르는 창은 윈도우의 창이라 녹화에 찍히지 않는다 — 누른 뒤 고른 결과만 보인다.
 import fs from 'node:fs'; import path from 'node:path'; import { 흐름화면, 단계창, 흐름그림, 처리건, 설비 } from './포털화면.mjs';
-export const 포털주소 = process.env.HYD_PORTAL || 'http://127.0.0.1:18088/';
+export const 포털주소 = process.env.HYD_PORTAL || 'http://127.0.0.1:18088/', 시험포털 = /:181[89]\d\//.test(포털주소);      // 시험포털 = 메모리포털 · 되감기 포털(지식 · 설비가 없다)
 export const 찾아재기 = t => {      // 페이지 안에서 돈다 → { x, y, w, h } 또는 { 탈 }
   const 보임 = e => { const b = e.getBoundingClientRect(); return b.width > 0 && b.height > 0 && e.checkVisibility({ checkVisibilityCSS: true }); }, 다듬 = e => (e.textContent || '').trim().replace(/\s+/g, ' '), 제목맞나 = (e, [css, 글]) => [...e.querySelectorAll(css)].some(x => 다듬(x).replace(/\s/g, '') === 글.replace(/\s/g, ''));
   let 뿌리 = [document]; if (t.안) { 뿌리 = [...document.querySelectorAll(t.안)].filter(보임).filter(e => (!t.안글 || 다듬(e).includes(t.안글)) && (!t.안제목 || 제목맞나(e, t.안제목))); 뿌리 = 뿌리.slice(t.안째 || 0, (t.안째 || 0) + 1); if (!뿌리.length) return { 탈: `칸이 없다 ${t.안} ${t.안글 || t.안제목?.[1] || ''}` }; }
@@ -25,6 +25,7 @@ export class 포털판 {
   async 열기(경로 = '', { 비움 = true } = {}) {
     const p = this.손.진짜, 가기 = 주소 => p.goto(주소, { waitUntil: 'domcontentloaded', timeout: 30000 }); if (비움) { await 가기(포털주소); await p.evaluate(() => { localStorage.clear(); sessionStorage.clear(); }); } await p.goto('about:blank');      // 빈 쪽을 거쳐야 #만 다른 주소도 새로 읽는다
     await 가기(포털주소 + 경로); await p.waitForFunction(() => { const m = /서비스\s*(\d+)\/(\d+)/.exec(document.body.innerText); return m && m[1] === m[2]; }, null, { timeout: 60000 }); await p.waitForTimeout(1500);
+    if (!경로 && !시험포털) await this.될때까지(() => { const t = document.querySelector('#mainStages')?.innerText || ''; return !t.includes('읽기 실패') && /\d\s*개 지식 항목/.test(t) && /\d\s*건 (진행 중|내가 할 일)/.test(t) && /\d\s*건 처리 완료/.test(t); }, null, 100, '홈의 카드에 숫자가 다 나오기(「읽기 실패」가 남아 있다)');      // 지식 수를 한 번 못 읽으면 빨간 「읽기 실패」가 30초 남는다 — 그대로 찍으면 편의 첫 화면이 실패로 보인다
   }
   // 처음부터 찍는 편의 1절 준비에서 부른다: 앞에 돌린 것이 남아 있으면 무엇을 되돌려야 하는지 말하고 멈춘다(되돌리기 어려운 것이라 도구가 지우지 않는다)
   async 비었나(흐름이름, 설비 = 'HYD-01') {
@@ -44,7 +45,8 @@ export class 포털판 {
         const e = window.__hydTarget; for (let a = e.parentElement; a; a = a.parentElement) {
           const s = getComputedStyle(a), 문서 = a === document.documentElement, 칸 = 문서 ? { top: 0, bottom: innerHeight } : a.getBoundingClientRect(); if (!문서 && !(/(auto|scroll)/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 2)) continue; if (문서 && (document.scrollingElement.scrollHeight <= innerHeight + 2 || e.closest('dialog:modal'))) continue;
           const 위 = Math.max(칸.top, 62), 밑 = Math.min(칸.bottom, innerHeight) - 18; if (!꼭 && r.y >= 위 + 4 && r.y + Math.min(r.h, (밑 - 위) * .8) <= 밑) continue;
-          const el = 문서 ? document.scrollingElement : a, dy = r.y - (위 + (밑 - 위 - Math.min(r.h, 밑 - 위)) * 높이), 갈 = Math.max(-el.scrollTop, Math.min(el.scrollHeight - el.clientHeight - el.scrollTop, dy)); if (Math.abs(갈) < 3) continue; window.__hydScroll = el; return { dy: 갈 }; }
+          const el = 문서 ? document.scrollingElement : a, dy = r.y - (위 + (밑 - 위 - Math.min(r.h, 밑 - 위)) * 높이); let 갈 = Math.max(-el.scrollTop, Math.min(el.scrollHeight - el.clientHeight - el.scrollTop, dy)); if (문서 && !꼭 && el.scrollTop + 갈 < 100 && r.y + el.scrollTop + r.h <= 밑) 갈 = -el.scrollTop;      // 조금만 남기고 올라가면 맨 위 제목이 반쯤 잘린다 — 맨 위까지 간다
+          if (Math.abs(갈) < 3) continue; window.__hydScroll = el; return { dy: 갈 }; }
         return null; }, [r, 높이, 꼭]);
       if (!일) return r; await this.#굴림(일.dy, '찾은칸'); 꼭 = false;
     }
@@ -65,9 +67,10 @@ export class 포털판 {
   }
   // 고르는 칸: 오른쪽 끝의 꺾쇠를 누른 뒤 그 글의 항목으로 바꾼다(펼친 목록은 녹화에 찍히지 않는다)
   async 고르기(대상, 글) {
-    const r = await this.보이기(대상); await this.누르기(대상, { dx: r.w / 2 - 20 }); await this.손.쉼(420); this.손.걷기('입력'); await this.자리(대상);
-    const ok = await this.손.진짜.evaluate(글 => { const s = window.__hydTarget, L = [...s.options], 맞 = L.filter(o => o.textContent.includes(글)), o = L.find(o => o.textContent.trim() === 글) || (맞.length === 1 ? 맞[0] : null); if (!o) return L.map(o => o.textContent.trim()); s.value = o.value; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); if (s.isConnected) s.blur(); return true; }, 글);
-    if (ok !== true) throw Error(`고를 것에 「${글}」이 하나로 없다: ${ok.join(' · ')}`); await this.쉼(300);
+    const r = await this.보이기(대상); await this.누르기(대상, { dx: r.w / 2 - 20 }); await this.손.쉼(420); this.손.걷기('입력'); let ok = '떨어짐';
+    // 포털이 답을 받아 창을 다시 그리는 순간이면 방금 찾은 칸이 화면에서 떨어진다 — 거기에 고르면 아무 일도 없이 지나가므로 다시 찾는다
+    for (let k = 0; k < 6 && ok === '떨어짐'; k++) { await this.자리(대상); ok = await this.손.진짜.evaluate(글 => { const s = window.__hydTarget; if (!s.isConnected) return '떨어짐'; const L = [...s.options], 맞 = L.filter(o => o.textContent.includes(글)), o = L.find(o => o.textContent.trim() === 글) || (맞.length === 1 ? 맞[0] : null); if (!o) return L.map(o => o.textContent.trim()); s.value = o.value; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); if (s.isConnected) s.blur(); return true; }, 글); }
+    if (ok === '떨어짐') throw Error(`「${글}」을 고르는 동안 창이 자꾸 다시 그려진다`); if (ok !== true) throw Error(`고를 것에 「${글}」이 하나로 없다: ${ok.join(' · ')}`); await this.쉼(300);
   }
   목록글(대상) { return this.자리(대상).then(() => this.손.진짜.evaluate(() => [...window.__hydTarget.options].filter(o => o.value).map(o => o.textContent.trim()))); }      // 고르는 칸에 든 것(펼친 목록 대신 글상자로 보일 때)
   // 글 칸: 누르고 글을 넣는다. 긴 글은 덩이로 붙여 넣는다

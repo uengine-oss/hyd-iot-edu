@@ -16,6 +16,7 @@
 //   - 시계 칸은 수를 먼저 적고 단위를 고른다. 단위만 먼저 고르면 기한이 아직 없어, 저장한 답이 돌아와 창을 다시 그릴 때 단위가 「분」으로 돌아간다(flows.js timer.u → refreshStep · spanOf).
 //   - [다른 안 고르기]를 펴면 고른 안의 「이 안의 값」이 펴진 채라 표가 화면보다 길다. 안을 견줄 때는 안접펴기(안, false)로 접는다.
 //   - 카드 도움말(U.도움말)은 마우스가 단추 위에 있을 때만 보인다. 짚을 때는 { 짚지않음: true }를 준다.
+import { 보며 } from './포털화면.mjs';
 const 표행 = '#todoPanel table.ap-choices tbody tr', 옆판 = 'dialog[data-cr-sheet-box][open]', 고른표 = '#view-fabric [aria-label="고른 표"]', 유닛 = 설비 => `#units .unit[data-asset="${설비}"]`;
 export function 업무(g) {
   const 포 = g.포털, p = g.손.진짜, 안 = 이름 => ({ 안: 표행, 안제목: ['.opts-name label > b', 이름] });
@@ -25,9 +26,10 @@ export function 업무(g) {
     글: async (대상, 꼴) => { await 포.자리({ 째: 0, ...대상 }); const t = await p.evaluate(() => window.__hydTarget.textContent.replace(/\s+/g, ' ').trim()); if (!꼴) return t; const m = 꼴.exec(t); if (!m) throw Error(`「${t.slice(0, 120)}」에 ${꼴}이 없다`); return m[1] ?? m[0]; },
 
     // ── 단계 창
-    기한칸: () => ({ css: '#flowStepBody .flow-span' }),
+    기한칸: () => ({ 묶음: [포.창.칸('timer.n'), 포.창.칸('timer.u')] }),      // 수와 단위만(줄 전체는 창 너비라 빈 데까지 두른다)
     기한: async (수, 단위) => {
-      const n = 포.창.칸('timer.n'), u = 포.창.칸('timer.u'); await 포.쓰기(n, String(수), { 지움: true }); await 포.고르기(u, 단위);
+      const n = 포.창.칸('timer.n'), u = 포.창.칸('timer.u'); await 포.쓰기(n, String(수), { 지움: true });
+      await 포.될때까지(수 => document.querySelector('#flowStepBody [data-f="timer.n"]')?.value === 수 && /^저장됨/.test(document.querySelector('#flowStepFoot [data-flow-saved]')?.textContent || ''), String(수), 10, `적은 수 ${수}가 저장되기`); await 포.고르기(u, 단위);      // 수를 저장한 답이 돌아와 창이 다시 그려진 뒤에 단위를 고른다
       await 포.될때까지(([수, 단위]) => { const b = document.querySelector('#flowStepBody'), n = b?.querySelector('[data-f="timer.n"]'), u = b?.querySelector('[data-f="timer.u"]'); return n?.value === 수 && u?.selectedOptions[0]?.textContent.trim() === 단위 && /^저장됨/.test(document.querySelector('#flowStepFoot [data-flow-saved]')?.textContent || ''); }, [String(수), 단위], 10, `기한이 ${수}${단위}로 저장되기`); await 포.쉼(200);
     },
     넣을값줄: () => ({ css: '#flowStepBody .flow-insert' }),
@@ -52,7 +54,7 @@ export function 업무(g) {
     새흐름으로: async () => { await 포.누르기({ css: '#flowAsNew' }); await 포.될때까지(() => !document.querySelector('#flowImport') && !!document.querySelector('#flowNote .alert') && !!document.querySelector('#flowPlan .row'), null, 30, '새 흐름으로 들어오기'); await 포.그림.그려짐(); },
 
     // ── 결함 시뮬레이션의 업무 사건 카드(2호기 정기 정비 · 3호기 예비품 구매)
-    알약: 설비 => ({ css: `${유닛(설비)} .biz-alert > *` }),      // 「정기 점검 도래」 · 「재고 보충 필요」
+    알약: 설비 => ({ css: `${유닛(설비)} .biz-alert > *`, 좌우: 1 }),      // 「정기 점검 도래」 · 「재고 보충 필요」
     사실: (설비, 구절) => ({ css: `${유닛(설비)} .lab-fact`, ...(구절 ? { 구절 } : {}) }),
     도움말: 설비 => ({ css: `${유닛(설비)} .lab-hint` }),
     누른말: 구절 => ({ css: '#scenarioMsg', ...(구절 ? { 구절 } : {}) }),
@@ -73,8 +75,9 @@ export function 업무(g) {
     다른안단추: () => ({ css: '#tdMore' }), 사유칸: () => ({ css: '#tdReason' }), 반려단추: () => ({ css: '#tdRejectOpen' }), 반려확정: () => ({ css: '#tdRejectCard' }),
     다른안: async () => { await 포.누르기(U.다른안단추()); await 포.될때까지(s => document.querySelectorAll(s).length > 1, 표행, 5, '다른 안들이 펴지기'); await 포.쉼(200); },
     안이름: 이름 => ({ css: '.opts-name label', ...안(이름) }),
-    안구절: (이름, 구절) => ({ css: '.opts-name *', 구절, ...안(이름) }),
-    안점수: 이름 => ({ css: 'td.num', 째: 0, ...안(이름) }),      // 오른쪽 끝 칸: 점수 · 「제외」 · 비교 총비용
+    안까닭: 이름 => ({ css: '.opts-why', ...안(이름) }),      // 안 이름 밑의 설명 — 점수가 낮은 까닭 · 「제외 — …」
+    안구절: (이름, 구절) => ({ css: '.opts-name :not(details)', 구절, ...안(이름) }),      // 접힌 원문(JSON)에도 같은 글이 들어 있어, 접힌 칸(details)은 세지 않는다
+    안점수: (이름, 구절) => ({ css: 'td.num', 째: 0, ...안(이름), ...(구절 ? { 구절 } : {}) }),      // 오른쪽 칸: 점수 · 「제외」 · 비교 총비용. 칸이 줄 높이만큼 길어, 짚을 때는 그 글을 구절로 준다
     안머리: 글 => ({ css: '#todoPanel table.ap-choices thead th', 꼭: 글 }),
     안고름: 이름 => ({ css: 'input[name=hopt]', ...안(이름) }),
     안접기: 이름 => ({ css: 'details.ap-detail > summary', ...안(이름) }),
@@ -82,7 +85,7 @@ export function 업무(g) {
     안칸: (이름, 값이름) => 짝({ css: 'details.ap-detail[open] dt', 꼭: 값이름, ...안(이름) }, 값이름),
     안고르기: async 이름 => { await 포.누르기(U.안고름(이름)); await 포.될때까지(이름 => { const r = document.querySelector('#todoPanel input[name=hopt]:checked')?.closest('tr'); return r?.querySelector('.opts-name label > b')?.textContent.trim() === 이름 && !document.querySelector('#tdGo')?.disabled; }, 이름, 10, `「${이름}」이 골라지기`); await 포.쉼(200); },
     // 여러 곳이 한 화면에 다 들어오면 한꺼번에, 넘치면 위에서부터 하나씩 두른다
-    여럿: async 대상들 => { await 포.보이기(대상들.at(-1)); await 포.보이기(대상들[0]); const L = await Promise.all(대상들.map(x => 포.자리(x))), 위 = Math.min(...L.map(r => r.y)), 밑 = Math.max(...L.map(r => r.y + r.h)), 높이 = await p.evaluate(() => innerHeight); if (위 > 60 && 밑 < 높이 - 8) { await g.강조({ 줄들: 대상들 }); return; } for (const x of 대상들) { await 포.보이기(x); await g.강조(x); await g.쉼(700); } },
+    여럿: async 대상들 => { await 포.보이기(대상들.at(-1)); await 포.보이기(대상들[0]); const L = await Promise.all(대상들.map(x => 포.자리(x))), 위 = Math.min(...L.map(r => r.y)), 밑 = Math.max(...L.map(r => r.y + r.h)), 높이 = await p.evaluate(() => innerHeight); if (위 > 60 && 밑 < 높이 - 8) { await 보며(g, { 줄들: 대상들 }); return; } for (const x of 대상들) { await 보며(g, x); await g.쉼(700); } },
     반려열기: async () => { await 포.누르기(U.반려단추()); await 포.기다림(U.반려확정(), 5); await 포.쉼(200); },
     넘김: async (무엇 = '승인') => {
       const 단계 = await p.evaluate(() => window.hydInstances.I.taskView?.id || ''); if (!단계) throw Error('지금 내가 할 일이 없다'); await 포.누르기(무엇 === '승인' ? 포.건.승인단추() : U.반려확정());
@@ -97,7 +100,7 @@ export function 업무(g) {
     줄표: 단계 => ({ css: '.step-head .tag', 안: '#instRecord .step', 안제목: ['.step-title', 단계] }),
     단계판: async 단계 => { await 포.누르기({ css: '.step-row', 안: '#instRecord .step', 안제목: ['.step-title', 단계] }); await 포.될때까지(단계 => document.querySelector('dialog[data-cr-sheet-box][open] .sheet-head h2')?.textContent.trim() === 단계, 단계, 5, `「${단계}」의 옆 판이 열리기`); await 포.쉼(300); },
     판내리기: async () => { const 남은 = await p.evaluate(s => { const b = document.querySelector(s + ' .sheet-body'); return b.scrollHeight - b.clientHeight - b.scrollTop; }, 옆판); if (남은 > 3) await 포.굴리기(남은, 옆판 + ' .sheet-body'); },
-    판제목: 글 => ({ css: `${옆판} .cr-h`, 꼭: 글 }),
+    판제목: 글 => ({ css: `${옆판} .cr-h`, 꼭: 글, 구절: 글 }),
     판말: (구절, 든글) => ({ css: `${옆판} [data-cr-sheet-body] dd`, 구절, ...(든글 ? { 글: 든글 } : {}) }),
     판닫기: async () => { await 포.누르기({ css: `${옆판} [data-cr-sheet-close]` }); await 포.될때까지(s => !document.querySelector(s), 옆판, 5, '옆 판이 닫히기'); await 포.쉼(200); },
     묶음머리: 글 => ({ css: '#instList .rows-group', 글 }),      // 처리 건 목록의 「내가 할 일」 · 「처리 완료」

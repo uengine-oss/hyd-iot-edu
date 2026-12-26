@@ -160,3 +160,10 @@ def signs2():
                f'<path d="M{x(0) - 50} 14H{x(0) + 50}V74H{x(0) - 50}zM{x(0) - 38} 14V74M{x(0) - 38} 34H{x(0) + 50}M{x(0) - 38} 54H{x(0) + 50}" fill="#ffffff" stroke="{INK}" stroke-width="2"/>', letter(x(1), 44, 22),
                task(x(2) - 42, 18, 84, 52), person(x(2) - 42, 18), task(x(3) - 42, 18, 84, 52), gear(x(3) - 42, 18), task(x(4) - 42, 10, 84, 48), clock(x(4), 58),
                *(words(x(i), 106, a, 16.5, True, '#141b26') + words(x(i), 130, b, 14) + words(x(i), 149, c, 14) for i, (a, b, c) in enumerate(cols)))
+
+
+# ───────────── 포털에 그림을 넣는 편(9-7 · 9-8) — 창 이름은 11회차와 같은 말로 부른다 ─────────────
+SITE = DRAW.removesuffix('9-3')
+MENU, FLOWS, STEP, DEPLOY = '포털 왼쪽 메뉴', '포털 · 흐름', '포털 · 단계를 정하는 창', '포털 · 배포 창'
+SIM, CASES, CARD, PROGRESS = '포털 · 결함 시뮬레이션', '포털 · 처리 건', '포털 · 처리 건의 내가 할 일', '포털 · 처리 건의 진행 상황'
+COOLING = '완성본 · 9-5 실습 · 쿨러 경보 그리기.bpmn'      # 9-5를 못 끝낸 학생이 클래스룸 9-7 · 9-8에서 받는 그림

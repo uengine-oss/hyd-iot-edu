@@ -8,7 +8,7 @@
 //   6절부터          등록한 판본은 하나만 지울 수 없다. 지우고 2절부터, 아니면 말의 「판본 1」이 「판본 2」가 된다
 //   7 · 8 · 9절부터   끝낼 건은 [승인]이나 [반려]로 끝내고 → 결함 시뮬레이션 1호기 [쿨러 복구] → 쿨러 성능 100 % · 「운전 중」(설비.복구됨). 앞에 끝난 건은 목록에 남는다(09_08이 「내 쿨러 경보」 세 건을 세므로, 녹화에 쓰지 않은 건이 남았으면 흐름을 지우고 다시 만든다)
 //   8 · 9절은 7절이 연 건에서 이어진다. 승인은 되돌릴 수 없으니 7~9절은 한 번에 이어 찍는다
-import { 보며 } from './촬영도구/포털화면.mjs'; import { 선길 } from './촬영도구/선길.mjs';
+import { 보며, 미리, 뒤누르기, 뒤굴리기, 뒤진행으로, 뒤찍기, 얹기 } from './촬영도구/포털화면.mjs'; import { 선길 } from './촬영도구/선길.mjs';
 export const 대본 = '09회차/대본/07_실습_내그림으로돌리기.md', 사진 = '통합_09_07';
 export const 나눔 = { nd0502: 51, nd0504: 52 };      // 5절은 포털 → bpmn.io → 포털을 오간다
 export const 쉼 = { nd0203: '결과 뒤', nd0312: '결과 뒤', nd0410: '결과 뒤', nd0505: '결과 뒤', nd0601: '결과 뒤', nd0605: '결과 뒤', nd0703: '잇기', nd0802: '잇기', nd0803: '잇기', nd0804: '잇기', nd0805: '결과 뒤' };      // 7 · 8절의 「잇기」는 화면이 저 혼자 넘어가는 자리라 덜 쉰다(진단 6~18초 · 명령 뒤 1분 안에 경보가 꺼진다)
@@ -16,8 +16,23 @@ const 이름 = '내 쿨러 경보', 파일 = '쿨러경보.bpmn', 건너뜀 = '�
 const 프 = (x, y, w, h) => ({ 프레임: { x, y, w, h } }), 폴더줄 = k => 프(452, 408 + 37 * k, 752, 36);      // 폴더 사진 속 k번째 줄(폴더창을 (410, 200)에 놓은 자리)
 const 옆 = 이름 => ({ css: `.djs-context-pad .entry[data-action="${이름}"]` }), 폴더 = { css: '[title="open BPMN diagram from local file system"]' }, 받기 = { css: '[title="Download as BPMN 2.0 file"]' };
 const 할일 = (g, n, 새줄 = null) => g.층.글상자('이번 시간에 할 일', ['1. 내가 그린 그림을 포털에 넣기', '2. 1호기에 고장을 내서 경보 울리기', '3. 경보 한 건을 끝까지 따라가기'].slice(0, n), { x: 1040, y: 640, 새줄 });
-const 볼것 = (g, n) => g.층.글상자('기다리는 동안 볼 것', ['① 내가 그린 그림이 정말 나오나?', '② 그림의 어디에서 우리를 기다리나?', '③ 1분이 지나면 정말 알림이 나가나?'].slice(0, n), { x: 1090, y: 700, 새줄: n > 1 ? n - 1 : null });
+const 볼것 = (g, n) => g.층.글상자('처리 건이 열리면 볼 것', ['① 내가 그린 그림이 정말 나오나?', '② 그림의 어디에서 우리를 기다리나?', '③ 1분이 지나면 정말 알림이 나가나?'].slice(0, n), { x: 1090, y: 700, 새줄: n > 1 ? n - 1 : null });
 const 주의 = 글 => console.warn('[주의] ' + 글);      // 화면이 말보다 먼저 지나간 자리 — 기록에 남겨 편집에서 본다
+
+// 진단은 처리 건이 열리고 6~19초면 끝나는데, 말이 흐름 그림에 닿는 것은 10초 뒤다. 처리 건이 열리자마자 그 화면을 붙들고, 뒤에서 처리 건 → 진행 상황 → [흐름 그림]을 먼저 열어 「지금」이 진단에 붙은 화면까지 셋을 찍어 둔다(3초쯤)
+const 그림먼저 = async g => {
+  const { 설비, 건, 그림 } = g.포털, 줄 = await 미리(g, 설비.과정줄('처리 건이 열렸습니다')), 보기 = await g.상자(설비.건으로()), 장 = []; await g.층.글상자끄기(); await g.멈춘화면(); await 뒤누르기(g, 설비.건으로().css);
+  await g.포털.될때까지(() => !!document.querySelector('#view-instances.active #instDetail #casePath') && document.querySelectorAll('#instRecord .step').length > 0, null, 15, '처리 건 화면이 열리기'); await 뒤굴리기(g, 0); 장.push(await 뒤찍기(g, 'nd0704_1'));
+  await 뒤진행으로(g); const 그림단추 = await g.상자(건.보기단추('흐름 그림')); 장.push(await 뒤찍기(g, 'nd0704_2')); await 뒤누르기(g, '#instDetail [data-case-view="flow"]'); await 그림.그려짐();
+  const r = await 그림.재기({ 이름: 진단 }); if (!r.지금표) 주의('nd0704: 진단이 먼저 끝나 「지금」 표시를 보이지 못했다'); 장.push(await 뒤찍기(g, 'nd0704_3')); return { 줄: 줄.잰, 보기, 그림단추, 장, 네모: r.상자, 표: r.지금표 && { x: r.지금표.x, y: r.지금표.y, w: r.지금표.w, h: r.지금표.h } };
+};
+// 붙든 화면 뒤에서 처리가 끝나는 대로 맨 위 결과 카드를 찍고, 진짜 화면은 보던 자리로 돌려놓는다
+const 결과먼저 = async (g, 둠) => {
+  const { 건, 그림 } = g.포털; await 건.끝나기(60); await 그림.상태기다림('처리 완료', ['끝남']); await g.포털.될때까지(() => { const L = [...document.querySelectorAll('#instList .row[aria-current="true"]')]; return L.length === 1 && !L[0].textContent.includes('진행 중'); }, null, 10, '왼쪽 목록에서 끝난 건으로 옮겨 가기');      // 막 끝난 순간에는 같은 건이 「진행 중」과 「처리 완료」에 함께 보인다
+  const 앞 = await 뒤굴리기(g, 0), 지금 = await g.포털.보이나(건.지금값()); if (!지금) 주의('nd0805: 「지금 HYD-01의 유온은 …」 줄이 없다(경보가 벌써 꺼졌다)');
+  둠.결과 = { 사진: await 뒤찍기(g, 'nd0805'), 표: (await 미리(g, 건.결과표())).잰, 글: (await 미리(g, 건.결과글('설비 명령은 실행됐지만 효과는 확인하지 않고 끝났습니다'))).잰, 값: 지금 ? (await 미리(g, 건.지금값())).잰 : null };
+  await 뒤굴리기(g, 앞); await 뒤진행으로(g); await 그림.뒤들이기('결과 보고', '처리 완료', '반려 보고');      // 다음 큐가 0.5초 만에 결과 보고를 짚는다
+};
 
 // 녹화 밖에서 화면을 만든다. 페이지를 바꾸는 구간은 앞 구간의 끝 화면으로 덮어 이어 보이게 한다
 export const 준비 = {
@@ -30,132 +45,139 @@ export const 큐 = {
   // ── 1. 지금 쿨러 경보를 받고 있는 흐름을 본다
   nd0101: async (g, 때) => { await 때('그 그림을 포털에'); await 할일(g, 1); await 때('1호기에 직접'); await 할일(g, 2, 1); await 때('경보 한 건을 끝까지'); await 할일(g, 3, 2); },
   nd0102: async (g, 때) => {
-    const { 그림 } = g.포털; await g.층.글상자끄기(); await 때('홈 화면 왼쪽에서'); await g.강조(g.포털.메뉴줄('flows')); await 때('눌러 주세요'); await g.포털.메뉴(null, 'flows'); await 그림.그려짐();
-    await 때('흐름이라고 불러요'); await g.강조({ css: '#view-flows .page-head h1', 구절: '흐름' }); await 때('그림에 있는 작업은'); await g.강조(await 그림.기호(승인));
+    const { 그림 } = g.포털; await g.층.글상자끄기(); await 때('홈 화면 왼쪽에서'); await 보며(g, g.포털.메뉴줄('flows')); await 때('눌러 주세요'); await g.포털.메뉴(null, 'flows'); await 그림.그려짐();
+    await 때('흐름이라고 불러요'); await 보며(g, { css: '#view-flows .page-head h1', 구절: '흐름' }, 'box'); await 때('그림에 있는 작업은'); await 보며(g, await 그림.기호(승인));
   },
-  nd0103: async (g, 때) => { const { 흐름 } = g.포털; await 때('흐름 이름이 쭉'); await g.강조({ css: '#flowList' }); await 때('‘냉각 긴급 대응’을 찾아'); await 보며(g, 흐름.줄('냉각 긴급 대응')); await 때('그때도 여기 정해져'); await g.강조({ css: '#flowPicture .flow-canvas' }); },
-  nd0104: async (g, 때) => { const { 흐름 } = g.포털; await 때('‘운영 중’이라고'); await 보며(g, 흐름.줄표('냉각 긴급 대응')); await 때('쿨러 성능 저하 경보가'); await g.강조({ css: '#flowHead .pane-title p', 구절: '경보가 나면 처리 건이 열립니다' }, 'band'); await 때('이건 누가 미리'); g.강조끄기(); await 때('우리가 그린 그림을 포털에'); await 보며(g, 흐름.단추('가져오기')); },
+  nd0103: async (g, 때) => { const { 흐름 } = g.포털; await 때('흐름 이름이 쭉'); await 보며(g, { css: '#flowList' }); await 때('‘냉각 긴급 대응’을 찾아'); await 보며(g, 흐름.줄('냉각 긴급 대응')); await 때('그때도 여기 정해져'); await 보며(g, { css: '#flowPicture .flow-canvas' }); },
+  nd0104: async (g, 때) => { const { 흐름 } = g.포털; await 때('‘운영 중’이라고'); await 보며(g, 흐름.줄표('냉각 긴급 대응')); await 때('쿨러 성능 저하 경보가'); await 보며(g, { css: '#flowHead .pane-title p', 구절: '경보가 나면 처리 건이 열립니다' }, 'band'); await 때('이건 누가 미리'); g.강조끄기(); await 때('우리가 그린 그림을 포털에'); await 보며(g, 흐름.단추('가져오기')); },
 
   // ── 2. 그림을 가져온다
   nd0201: async (g, 때) => { const { 흐름 } = g.포털; await 때('화면 오른쪽 맨 위에'); await 보며(g, 흐름.단추('가져오기')); await 때('누르세요'); await g.포털.누르기(흐름.단추('가져오기')); await g.포털.기다림(흐름.파일칸(), 5); },
-  nd0202: async (g, 때) => { const { 흐름 } = g.포털; await 때('파일을 고르는 칸을'); await 보며(g, 흐름.파일칸()); await 때('찾아서 엽니다'); await 흐름.파일고르기(g.파일(파일)); await g.강조(흐름.파일칸()); await 때('누를게요'); await 흐름.가져오기(); },
+  nd0202: async (g, 때) => { const { 흐름 } = g.포털; await 때('파일을 고르는 칸을'); await 보며(g, 흐름.파일칸()); await 때('찾아서 엽니다'); await 흐름.파일고르기(g.파일(파일)); await 보며(g, 흐름.파일칸()); await 때('누를게요'); await 흐름.가져오기(); },
   nd0203: async (g, 때) => {
     const { 흐름, 그림 } = g.포털; await 때('그림을 가져왔다고'); await 보며(g, 흐름.알림('그림을 가져왔습니다')); await 때('단계 여섯 개와'); await 보며(g, 흐름.알림('단계 6개와 갈림 1개를 읽었습니다.'));
-    await 때('네모가 여섯 개'); const 네모 = []; for (const n of [진단, 승인, 알림, '냉각 명령', '결과 보고', '반려 보고']) 네모.push(await 그림.기호(n)); await g.강조({ 줄들: 네모 }, 'box', { 둘레: 3 }); await 때('마름모는 한 개'); await g.강조(await 그림.기호('승인?', { 밑이름: true }));
+    await 때('네모가 여섯 개'); const 네모 = []; for (const n of [진단, 승인, 알림, '냉각 명령', '결과 보고', '반려 보고']) 네모.push(await 그림.기호(n)); await 보며(g, { 줄들: 네모 }, 'box', { 둘레: 3 }); await 때('마름모는 한 개'); await 보며(g, await 그림.기호('승인?', { 밑이름: true }));
   },
-  nd0204: async (g, 때) => { await 때('빠진 기호가 있는지'); await g.강조({ css: '#flowPicture .flow-canvas' }); await 때('빨간 글씨로'); const b = await g.상자({ css: '#flowPicture .flow-canvas' }); g.강조끄기(); await g.손.가기(b.x + 40, b.y - 10); await g.손.가기(b.x + 520, b.y - 10, { ms: 1100 }); },      // 그림 바로 위 — 고칠 곳이 생기면 빨간 상자가 여기에 나온다
-  nd0205: async (g, 때) => { const { 그림 } = g.포털; await 때('우리가 그린 그림이'); await g.강조({ css: '#flowPicture .flow-canvas' }); await 때('맨 위에 AI 에이전트가'); await g.강조(await 그림.기호('AI 에이전트')); await 때('담당자하고'); await g.강조(await 그림.기호('담당자')); await 때('시스템이 있죠'); await g.강조(await 그림.기호('시스템')); await 때('포털이 쿨러경보'); g.강조끄기(); },
-  nd0206: async (g, 때) => { const { 흐름, 그림 } = g.포털; await 때('그림 위에 있는'); await 보며(g, 흐름.이름(이름), 'box'); await 때('큰 상자 왼쪽에'); const b = await 그림.기호(이름); await g.강조({ x: b.x, y: b.y, w: 19, h: b.h }); await 때('그대로 흐름 이름이'); await 보며(g, 흐름.이름(이름), 'box'); await 때('‘등록 전’이라고'); await g.강조(흐름.상태()); },
+  nd0204: async (g, 때) => { await 때('빠진 기호가 있는지'); await 보며(g, { css: '#flowPicture .flow-canvas' }); await 때('빨간 글씨로'); const b = await g.상자({ css: '#flowPicture .flow-canvas' }); g.강조끄기(); await g.손.가기(b.x + 40, b.y - 10); await g.손.가기(b.x + 520, b.y - 10, { ms: 1100 }); },      // 그림 바로 위 — 고칠 곳이 생기면 빨간 상자가 여기에 나온다
+  nd0205: async (g, 때) => { const { 그림 } = g.포털; await 때('우리가 그린 그림이'); await 보며(g, { css: '#flowPicture .flow-canvas' }); await 때('맨 위에 AI 에이전트가'); await 보며(g, await 그림.기호('AI 에이전트')); await 때('담당자하고'); await 보며(g, await 그림.기호('담당자')); await 때('시스템이 있죠'); await 보며(g, await 그림.기호('시스템')); await 때('포털이 쿨러경보'); g.강조끄기(); },
+  nd0206: async (g, 때) => { const { 흐름, 그림 } = g.포털; await 때('그림 위에 있는'); await 보며(g, 흐름.이름(이름), 'box'); await 때('큰 상자 왼쪽에'); const b = await 그림.기호(이름); await 보며(g, { x: b.x, y: b.y, w: 19, h: b.h }); await 때('그대로 흐름 이름이'); await 보며(g, 흐름.이름(이름), 'box'); await 때('‘등록 전’이라고'); await 보며(g, 흐름.상태()); },
   nd0207: async (g, 때) => {
-    const { 흐름 } = g.포털; await 때('그림 밑에 ‘정할 것’'); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await g.강조(흐름.정할것()); await 때('‘운전원 승인’이라고'); await 보며(g, 흐름.정할줄(승인)); await 때('엔진이 그 일을'); await 보며(g, 흐름.정할표(승인)); await 때('위에서부터 하나씩'); await 보며(g, 흐름.정할줄('언제 시작하나'));
+    const { 흐름 } = g.포털; await 때('그림 밑에 ‘정할 것’'); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await 보며(g, 흐름.정할것()); await 때('‘운전원 승인’이라고'); await 보며(g, 흐름.정할줄(승인)); await 때('엔진이 그 일을'); await 보며(g, 흐름.정할표(승인)); await 때('위에서부터 하나씩'); await 보며(g, 흐름.정할줄('언제 시작하나'));
   },
 
   // ── 3. 언제 시작하고, 누가 하고, 늦으면 어떻게 할지 정한다
   nd0301: async (g, 때) => { const { 흐름, 창 } = g.포털; await 때('오른쪽 위에 있는 단추를'); await g.포털.맨위로(); await 보며(g, 흐름.단추('다음')); await 때('눌러 볼게요'); await 창.다음('언제 시작할지 정하기', '언제 시작하나'); },
-  nd0302: async (g, 때) => { const { 창, 그림 } = g.포털; await 때('경보가 나면 시작하는'); await 보며(g, 창.고른일('경보가 나면')); await 때('시작 이벤트 안에'); await g.강조(await 그림.기호('쿨러 성능 저하 경보', { 그대로: true })); await 때('포털이 그 표시를'); await g.강조(창.고른일('경보가 나면')); },
+  nd0302: async (g, 때) => { const { 창, 그림 } = g.포털; await 때('경보가 나면 시작하는'); await 보며(g, 창.고른일('경보가 나면')); await 때('시작 이벤트 안에'); await 보며(g, await 그림.기호('쿨러 성능 저하 경보', { 그대로: true })); await 때('포털이 그 표시를'); await 보며(g, 창.고른일('경보가 나면')); },
   nd0303: async (g, 때) => {
     const { 창 } = g.포털, 경보 = 글 => ({ css: '#flowStepBody .pane-opt', 글 }); await 때('팬이 떨릴 때'); await 보며(g, 경보('팬 진동 상승')); await 때('부품이 모자랄 때'); await 보며(g, 경보('예비품 재고 기준 이탈')); await 때('어떤 경보가 들어오면'); await 보며(g, 창.물음('어떤 경보인가요?'));
-    await 때('‘쿨러 성능 저하’에'); await g.포털.누르기(경보('쿨러 성능 저하')); await g.강조(경보('쿨러 성능 저하')); await 때('아래에 있는 ‘다음’을'); await 창.다음(진단);
+    await 때('‘쿨러 성능 저하’에'); await g.포털.누르기(경보('쿨러 성능 저하')); await 창.저장됨(); await 보며(g, 경보('쿨러 성능 저하')); await 때('아래에 있는 ‘다음’을'); await 창.다음(진단);
   },
-  nd0304: async (g, 때) => { const { 창 } = g.포털; await 때('첫 번째 네모인'); await g.강조(창.제목(진단)); await 때('누가 이 일을 하냐고'); await 보며(g, 창.물음('누가 하나요?')); await 때('여기서는 AI를'); await 창.누가('AI'); await g.강조({ css: '#flowStepBody [data-who][aria-checked="true"]' }); },
-  nd0305: async (g, 때) => { const { 창 } = g.포털; await 때('‘판단 · 제안’을 고르세요'); await 창.하는일('판단 · 제안'); await 때('밑에 설명이'); await 보며(g, { ...창.고른일('판단 · 제안'), 구절: '경보의 원인을 진단하고 조치 후보를 비교해 추천안을 냅니다.' }); await 때('첫 번째 네모에 써 놓은'); await g.강조(창.제목(진단)); },
-  nd0306: async (g, 때) => { const { 창 } = g.포털; await 때('어느 에이전트한테'); await 보며(g, 창.물음('누가 맡나요?')); await 때('‘냉각 긴급 대응 에이전트’를'); await 창.고르기('agent', '냉각 긴급 대응 에이전트'); await g.강조(창.칸('agent')); },
-  nd0307: async (g, 때) => { const { 창, 그림 } = g.포털; await 때('전부터 쓰던 에이전트를'); await g.강조(창.칸('agent')); await 때('원인을 찾아서 추천안을'); await 보며(g, 창.고른일('판단 · 제안')); await 때('그다음에 누구한테'); await g.강조(await 그림.화살표(진단, 승인, { 그대로: true }), 'band'); },
-  nd0308: async (g, 때) => { const { 창 } = g.포털; await 때('눌러서 운전원 승인으로'); await 창.다음(승인); await 때('따로 안 물어보네요'); await 보며(g, 창.물음('이 단계에서 무엇을 하나요?')); await 때('사람 모양을 보고'); await g.강조(창.밑글('사람이 하는 단계'), 'band'); },
-  nd0309: async (g, 때) => { const { 창 } = g.포털; await 때('‘조치 후보 승인 · 반려’를'); await 창.하는일('조치 후보 승인 · 반려'); await 때('이 일을 맡을 역할은'); await 보며(g, 창.칸('role')); await 때('‘운전원’으로 정합니다'); await 창.고르기('role', '운전원'); await g.강조(창.칸('role')); },
-  nd0310: async (g, 때) => { const { 창 } = g.포털; await 때('이름을 적을 필요가'); await 보며(g, 창.칸('role')); },
+  nd0304: async (g, 때) => { const { 창 } = g.포털; await 때('첫 번째 네모인'); await 보며(g, 창.제목(진단), 'box'); await 때('누가 이 일을 하냐고'); await 보며(g, 창.물음('누가 하나요?')); await 때('여기서는 AI를'); await 창.누가('AI'); await 보며(g, { css: '#flowStepBody [data-who][aria-checked="true"]' }); },
+  nd0305: async (g, 때) => { const { 창 } = g.포털; await 때('‘판단 · 제안’을 고르세요'); await 창.하는일('판단 · 제안'); await 때('밑에 설명이'); await 보며(g, { ...창.고른일('판단 · 제안'), 구절: '경보의 원인을 진단하고 조치 후보를 비교해 추천안을 냅니다.' }); await 때('첫 번째 네모에 써 놓은'); await 보며(g, 창.제목(진단), 'box'); },
+  nd0306: async (g, 때) => { const { 창 } = g.포털; await 때('어느 에이전트한테'); await 보며(g, 창.물음('누가 맡나요?')); await 때('‘냉각 긴급 대응 에이전트’를'); await 창.고르기('agent', '냉각 긴급 대응 에이전트'); await 보며(g, 창.칸('agent')); },
+  nd0307: async (g, 때) => { const { 창, 그림 } = g.포털; await 때('전부터 쓰던 에이전트를'); await 보며(g, 창.칸('agent')); await 때('원인을 찾아서 추천안을'); await 보며(g, 창.고른일('판단 · 제안')); await 때('그다음에 누구한테'); await 보며(g, await 그림.화살표(진단, 승인, { 그대로: true }), 'band'); },
+  nd0308: async (g, 때) => { const { 창 } = g.포털; await 때('눌러서 운전원 승인으로'); await 창.다음(승인); await 때('따로 안 물어보네요'); await 보며(g, 창.물음('이 단계에서 무엇을 하나요?')); await 때('사람 모양을 보고'); await 보며(g, 창.밑글('사람이 하는 단계'), 'band'); },
+  nd0309: async (g, 때) => { const { 창 } = g.포털; await 때('‘조치 후보 승인 · 반려’를'); await 창.하는일('조치 후보 승인 · 반려'); await 때('이 일을 맡을 역할은'); await 보며(g, 창.칸('role')); await 때('‘운전원’으로 정합니다'); await 창.고르기('role', '운전원'); await 보며(g, 창.칸('role')); },
+  nd0310: async (g, 때) => { const { 창 } = g.포털; await 때('이름을 적을 필요가'); await 보며(g, 창.칸('role')); await 때('승인 요청이 갑니다'); await 보며(g, 창.다음단추()); },
   nd0311: async (g, 때) => {
-    const { 창 } = g.포털; await 때('다음은 운전원이'); await 창.다음('운전원 승인 기한', '「운전원 승인」이 늦으면'); await 때('얼마 동안 기다렸다가'); await 보며(g, 창.물음('얼마나 기다릴까요?')); await 때('시계에는 10분이라고'); await g.강조(창.밑글('「10분」'), 'band');
-    await 때('1분으로 하겠습니다'); await g.포털.쓰기(창.칸('timer.n'), '1', { 지움: true }); await g.포털.기다림(창.안내('그림의 시계에는'), 15); await g.강조({ css: '#flowStepBody .flow-span' });      // 안내가 맨 위에 끼어들며 칸이 밀린다 — 그 뒤에 두른다
+    const { 창 } = g.포털; await 때('다음은 운전원이'); await 창.다음('운전원 승인 기한', '「운전원 승인」이 늦으면'); await 때('얼마 동안 기다렸다가'); await 보며(g, 창.물음('얼마나 기다릴까요?')); await 때('시계에는 10분이라고'); await 보며(g, 창.밑글('「10분」'), 'band');
+    await 때('1분으로 하겠습니다'); await g.포털.쓰기(창.칸('timer.n'), '1', { 지움: true }); await g.포털.기다림(창.안내('그림의 시계에는'), 15); await 보며(g, { 묶음: [창.칸('timer.n'), 창.칸('timer.u')] });      // 안내가 맨 위에 끼어들며 칸이 밀린다 — 그 뒤에 두른다
   },
   nd0312: async (g, 때) => { const { 창 } = g.포털; await 때('안내가 하나'); await 보며(g, { css: '#flowStepBody [data-step-alert] .alert' }); await 때('그림의 시계에는'); await 보며(g, 창.안내('그림의 시계에는 「10분」이라고 적혀 있지만')); await 때('여기서 정한 1분을'); await 보며(g, 창.안내('여기서 정한 1분이 지나면 울립니다')); },
   nd0313: async (g, 때) => {
-    const { 창 } = g.포털; await 때('‘다음’을 누르면'); await 창.다음('승인?'); await 때('무엇에 따라 길이'); await 보며(g, 창.물음('무엇에 따라 갈리나요?')); await 때('‘승인 결과’를 고르세요'); await 창.고르기('fork.var', '승인 결과'); await g.강조(창.칸('fork.var'));
+    const { 창 } = g.포털; await 때('‘다음’을 누르면'); await 창.다음('승인?'); await 보며(g, 창.제목('승인?'), 'box'); await 때('무엇에 따라 길이'); await 보며(g, 창.물음('무엇에 따라 갈리나요?')); await 때('‘승인 결과’를 고르세요'); await 창.고르기('fork.var', '승인 결과'); await 보며(g, 창.칸('fork.var'));
   },
   nd0314: async (g, 때) => { const { 창 } = g.포털; await 때('어떤 답이 왔을 때'); await 보며(g, 창.길('냉각 명령')); await 때('‘승인’을 고릅니다'); await 창.길고르기('냉각 명령', '「승인」일 때'); await 보며(g, 창.길('냉각 명령')); },
   nd0315: async (g, 때) => { const { 창 } = g.포털; await 때('반려 보고로 가는'); await 보며(g, 창.길('반려 보고')); await 때('빗금을 그어서'); await 보며(g, { css: '#flowStepBody .flow-road small', 구절: '그림에서 빗금 그은 길' }); },
 
   // ── 4. 시스템이 할 일과 보고할 말을 정한다
-  nd0401: async (g, 때) => { const { 창, 흐름 } = g.포털; await 때('‘다음’을 누르면'); await 창.다음('반려 보고'); await g.강조(창.제목('반려 보고')); await 때('그럴 때는 창을 닫고'); await g.강조(창.닫기단추('위')); await 때('그림 밑에 있는'); await g.강조({ ...흐름.정할것(), 구절: '정할 것' }); await 때('그 뒤에도 저하고'); await g.강조(창.제목('반려 보고')); },
+  nd0401: async (g, 때) => { const { 창, 흐름 } = g.포털; await 때('‘다음’을 누르면'); await 창.다음('반려 보고'); await 보며(g, 창.제목('반려 보고'), 'box'); await 때('그럴 때는 창을 닫고'); await 보며(g, 창.닫기단추('위')); await 때('그림 밑에 있는'); await 보며(g, { ...흐름.정할것(), 구절: '정할 것' }, 'box'); await 때('그 뒤에도 저하고'); await 보며(g, 창.제목('반려 보고'), 'box'); },
   nd0402: async (g, 때) => {
     const { 창 } = g.포털, 칸 = 창.칸('cfg.outcome'); await 때('‘결과 보고’를 고르세요'); await 창.하는일('결과 보고'); await 때('밑에 처리 결과를'); await 보며(g, 칸);
-    await 때('정상, 미달, 반려'); const L = await g.포털.목록글(칸); await g.층.글상자('「처리 결과」에서 고를 수 있는 것', L, { x: 740, y: 330, 크기: 24 }); await 때('여기서는 ‘반려’로'); await g.층.글상자끄기(); await 창.고르기('cfg.outcome', '반려'); await g.강조(칸);
+    await 때('정상, 미달, 반려'); const L = await g.포털.목록글(칸); await g.층.글상자('「처리 결과」에서 고를 수 있는 것', L, { x: 740, y: 330, 크기: 24 }); await 때('여기서는 ‘반려’로'); await g.층.글상자끄기(); await 창.고르기('cfg.outcome', '반려'); await 보며(g, 칸);      // 그 밑의 빈칸을 채워야 하는지 묻게 된다 — 뒤의 결과 보고 셋도 이것을 따라간다
+    await g.쉼(900); await g.층.글상자('', ['보고 제목 · 보고 내용은 비워 둬도 됩니다'], { x: 640, y: 420 }); await g.쉼(900); await 보며(g, 창.다음단추());
   },
-  nd0403: async (g, 때) => { const { 창 } = g.포털; await 때('다음은 냉각 명령'); await 창.다음('냉각 명령'); await 때('‘설비에 명령’을'); await 창.하는일('설비에 명령'); await 때('운전원이 승인한 안을'); await 보며(g, { ...창.고른일('설비에 명령'), 구절: '승인한 안의 명령을 설비에 보냅니다.' }); },
-  nd0404: async (g, 때) => { const { 창 } = g.포털; await g.포털.기다림(창.안내('이 단계에서 멈춥니다'), 15); await 때('맨 위를 보시면'); await 보며(g, 창.안내('이 단계에서 멈춥니다')); await 때('어떤 안에는'); await 보며(g, 창.안내('승인한 안에 설비 명령이 없으면(정비 요청만 있는 안)')); await 때('이번에는 팬을'); g.강조끄기(); },
-  nd0405: async (g, 때) => { const { 창 } = g.포털; await 때('이번에는 결과 보고예요'); await 창.다음('결과 보고'); await g.강조(창.제목('결과 보고')); await 때('똑같이 ‘결과 보고’를'); await 창.하는일('결과 보고'); await 때('이름을 다르게 붙여'); await g.강조(창.제목('결과 보고')); },
-  nd0406: async (g, 때) => { const { 창 } = g.포털, 칸 = 창.칸('cfg.outcome'); await 때('지금 보고 있는 건'); await g.강조(창.제목('결과 보고')); await 때('우선 ‘정상’을'); await 창.고르기('cfg.outcome', '정상'); await g.강조(칸); await 때('그런데 우리 그림에는'); g.강조끄기(); await 때('이렇게 ‘정상’이라고'); await g.강조(칸); },
-  nd0407: async (g, 때) => { const { 창 } = g.포털; await 때('마지막 네모는'); await 창.다음(알림); await g.강조(창.제목(알림)); await 때('하는 일은 ‘결과 보고’로'); await 창.하는일('결과 보고'); await 때('처리 결과는 ‘승인 지연’'); await 창.고르기('cfg.outcome', '승인 지연'); await g.강조(창.칸('cfg.outcome')); },
-  nd0408: async (g, 때, 둠) => { const { 창 } = g.포털; await 때('‘더 알릴 사람’이'); await 보며(g, { css: '#flowStepBody .flow-config .field > label', 꼭: '더 알릴 사람' }); await 때('‘역할 더하기’를 누르고'); 둠.알릴칸 = `cfg.notify.${await 창.역할더하기()}.role`; await 때('‘생산관리자’를 고르세요'); await 창.고르기(둠.알릴칸, '생산관리자'); await g.강조(창.칸(둠.알릴칸)); },
-  nd0409: async (g, 때, 둠) => { const { 창 } = g.포털; await 때('이걸 빼놓으면'); await 보며(g, 창.칸(둠.알릴칸)); await 때('네모에 ‘생산관리자에게'); await g.강조(창.제목(알림)); await 때('엔진은 방금 여기서'); await 보며(g, 창.칸(둠.알릴칸)); },
+  nd0403: async (g, 때) => { const { 창 } = g.포털; await 때('다음은 냉각 명령'); await g.쉼(700); await g.층.글상자끄기(); await 창.다음('냉각 명령'); await 때('‘설비에 명령’을'); await 창.하는일('설비에 명령'); await 때('운전원이 승인한 안을'); await 보며(g, { ...창.고른일('설비에 명령'), 구절: '승인한 안의 명령을 설비에 보냅니다.' }); },
+  nd0404: async (g, 때) => { const { 창 } = g.포털; await g.포털.기다림(창.안내('이 단계에서 멈춥니다'), 15); await 때('맨 위를 보시면'); await 보며(g, 창.안내('이 단계에서 멈춥니다')); await 때('어떤 안에는'); await 보며(g, 창.안내('승인한 안에 설비 명령이 없으면(정비 요청만 있는 안)')); await 때('이번에는 팬을'); g.강조끄기(); await 때('그대로 넘어가겠습니다'); await 보며(g, 창.다음단추()); },
+  nd0405: async (g, 때) => { const { 창 } = g.포털; await 때('이번에는 결과 보고예요'); await 창.다음('결과 보고'); await 보며(g, 창.제목('결과 보고'), 'box'); await 때('똑같이 ‘결과 보고’를'); await 창.하는일('결과 보고'); await 때('이름을 다르게 붙여'); await 보며(g, 창.제목('결과 보고'), 'box'); },
+  nd0406: async (g, 때) => { const { 창 } = g.포털, 칸 = 창.칸('cfg.outcome'); await 때('지금 보고 있는 건'); await 보며(g, 창.제목('결과 보고'), 'box'); await 때('우선 ‘정상’을'); await 창.고르기('cfg.outcome', '정상'); await 보며(g, 칸); await 때('그런데 우리 그림에는'); g.강조끄기(); await 때('이렇게 ‘정상’이라고'); await 보며(g, 칸); await 때('같이 보죠'); await 보며(g, 창.다음단추()); },
+  nd0407: async (g, 때) => { const { 창 } = g.포털; await 때('마지막 네모는'); await 창.다음(알림); await 보며(g, 창.제목(알림), 'box'); await 때('하는 일은 ‘결과 보고’로'); await 창.하는일('결과 보고'); await 때('처리 결과는 ‘승인 지연’'); await 창.고르기('cfg.outcome', '승인 지연'); await 보며(g, 창.칸('cfg.outcome')); },
+  nd0408: async (g, 때, 둠) => { const { 창 } = g.포털; await 때('‘더 알릴 사람’이'); await 보며(g, { css: '#flowStepBody .flow-config .field > label', 꼭: '더 알릴 사람' }); await 때('‘역할 더하기’를 누르고'); 둠.알릴칸 = `cfg.notify.${await 창.역할더하기()}.role`; await 때('‘생산관리자’를 고르세요'); await 창.고르기(둠.알릴칸, '생산관리자'); await 보며(g, 창.칸(둠.알릴칸)); },
+  nd0409: async (g, 때, 둠) => { const { 창 } = g.포털; await 때('이걸 빼놓으면'); await 보며(g, 창.칸(둠.알릴칸)); await 때('네모에 ‘생산관리자에게'); await 보며(g, 창.제목(알림), 'box'); await 때('엔진은 방금 여기서'); await 보며(g, 창.칸(둠.알릴칸)); },
   nd0410: async (g, 때) => {
-    const { 흐름, 창 } = g.포털; await 때('‘닫기’를 누르세요'); await 창.닫기(); await 때('그림 밑에 ‘정할 것’을'); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await g.강조(흐름.정할것()); await 때('다 ‘정함’으로'); await g.강조({ 모두: '#flowPlan .row > .tag' });
-    await 때('언제 시작할지, '); await 보며(g, 흐름.정할줄('언제 시작하나')); await 때('얼마나 기다릴지'); await 보며(g, 흐름.정할줄('「운전원 승인」이 늦으면')); await 때('마름모에서 어느'); await 보며(g, 흐름.정할줄('승인?')); await 때('오른쪽 위에는 이제'); await 보며(g, 흐름.단추('등록'));
+    const { 흐름, 창 } = g.포털; await 때('‘닫기’를 누르세요'); await 창.닫기(); await 때('그림 밑에 ‘정할 것’을'); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await 보며(g, 흐름.정할것()); await 때('다 ‘정함’으로'); await 보며(g, { 모두: '#flowPlan .row > .tag' });
+    await 때('작업 여섯 개에다'); await 보며(g, { 줄들: [진단, 승인, '반려 보고', '냉각 명령', '결과 보고', 알림].map(n => 흐름.정할줄(n)) }, 'box', { 둘레: 0 }); await 때('언제 시작할지, '); await 보며(g, 흐름.정할줄('언제 시작하나')); await 때('얼마나 기다릴지'); await 보며(g, 흐름.정할줄('「운전원 승인」이 늦으면')); await 때('마름모에서 어느'); await 보며(g, 흐름.정할줄('승인?')); await 때('오른쪽 위에는 이제'); await 보며(g, 흐름.단추('등록'));
   },
 
   // ── 5. 승인을 건너뛰는 길을 내 본다
-  nd0501: async (g, 때) => { const { 그림 } = g.포털; await 때('한 가지 시험해'); await g.포털.맨위로(); await 때('사람의 승인을 거치지'); await g.강조(await 그림.기호(승인)); await 때('포털이 등록을 막아'); await 보며(g, g.포털.흐름.단추('등록')); await 때('화살표를 하나 더'); await g.강조({ 줄들: [await 그림.기호(진단), await 그림.기호('냉각 명령')] }); },
+  nd0501: async (g, 때) => { const { 그림 } = g.포털; await 때('한 가지 시험해'); await g.포털.맨위로(); await 때('사람의 승인을 거치지'); await 보며(g, await 그림.기호(승인)); await 때('포털이 등록을 막아'); await 보며(g, g.포털.흐름.단추('등록')); await 때('화살표를 하나 더'); await 보며(g, { 줄들: [await 그림.기호(진단), await 그림.기호('냉각 명령')] }); },
   nd0502: async (g, 때, 둠) => {      // bpmn.io
     await 때('bpmn.io에서'); await g.층.사진끄기(); await g.강조(폴더, 'box', { 둘레: 7 }); await 때('파일을 열어 주세요'); await g.판.파일열기(g.파일(파일)); 둠.t = await g.판.찾기(진단); 둠.c = await g.판.찾기('냉각 명령');
     await 때('맨 위에 있는'); await g.강조(둠.t); await 때('을 누르고, 옆에'); await g.판.누르고(둠.t); await 때('비스듬한 화살표를'); await g.강조(옆('connect')); await 때('그다음에 시스템 줄에'); await g.판.옆누르기('잇기'); await 때('냉각 명령을 누릅니다'); 둠.건너 = await g.판.이을곳(둠.c); await 때('운전원을 거치지 않고'); await g.강조({ 줄들: await 선길(g, 둠.건너) }, 'band');
   },
-  nd0503: async (g, 때) => { await 때('지금 고친 그림을'); await g.강조(받기, 'box', { 둘레: 7 }); await 때('내려받으면'); await g.판.내려받기(g.파일(건너뜀)); await 때('숫자가 붙은 파일이'); await g.층.사진('폴더_숫자', { 녹임: 200 }); await g.강조(폴더줄(0)); await 때('‘쿨러경보 건너뜀’으로'); await g.층.사진('폴더_건너뜀'); await g.강조(폴더줄(0)); await 때('원래 있던 쿨러경보'); await g.강조(폴더줄(1)); },
+  nd0503: async (g, 때) => { await 때('지금 고친 그림을'); await g.강조(받기, 'box', { 둘레: 7 }); await 때('내려받으면'); await g.판.내려받기(g.파일(건너뜀)); await 때('숫자가 붙은 파일이'); await g.층.사진('폴더_숫자', { 녹임: 200 }); await g.강조(폴더줄(0), 'box', { 둘레: -3 }); await 때('‘쿨러경보 건너뜀’으로'); await g.층.사진('폴더_건너뜀'); await g.강조(폴더줄(0), 'box', { 둘레: -3 }); await 때('원래 있던 쿨러경보'); await g.강조(폴더줄(1), 'box', { 둘레: -3 }); },
   nd0504: async (g, 때) => {      // 다시 포털
-    const { 흐름 } = g.포털; await 때('포털로 돌아오세요'); await g.층.사진끄기(); await 때('화면 맨 위에 있는'); await 보며(g, 흐름.단추('가져오기')); await 때('그 아래 ‘판본 1 등록’'); await g.강조(흐름.단추('등록')); await 때('점 세 개를 눌러'); await 흐름.메뉴열기('점셋', '고친 그림 가져오기'); await 때('가 있죠'); await g.강조(흐름.메뉴줄('점셋', '고친 그림 가져오기'));
+    const { 흐름 } = g.포털; await 때('포털로 돌아오세요'); await g.층.사진끄기(); await 때('화면 맨 위에 있는'); await 보며(g, 흐름.단추('가져오기')); await 때('그 아래 ‘판본 1 등록’'); await 보며(g, 흐름.단추('등록')); await 때('바로 옆에 있는'); await 보며(g, 흐름.단추('점셋')); await 때('점 세 개를 눌러'); await 흐름.메뉴열기('점셋', '고친 그림 가져오기'); await 때('가 있죠'); await 보며(g, 흐름.메뉴줄('점셋', '고친 그림 가져오기'));
     await 때('이걸로'); await 흐름.메뉴고르기('점셋', '고친 그림 가져오기'); await g.포털.기다림(흐름.파일칸(), 5); await 흐름.파일고르기(g.파일(건너뜀)); await 때('넣겠습니다'); await 흐름.가져오기(); await 때('앞에서 정해 둔'); await 보며(g, 흐름.알림('단계 6개는 앞서 정한 그대로입니다.'));
   },
   nd0505: async (g, 때) => { const { 흐름 } = g.포털; await 때('고칠 곳이 두 군데'); await 보며(g, 흐름.고칠곳('그림에서 고칠 곳 2건')); await 때('이 있던 자리도'); await 보며(g, 흐름.단추('고친그림')); },
-  nd0506: async (g, 때) => { const { 흐름 } = g.포털; await 때('첫 번째는'); await 보며(g, 흐름.고칠곳('진단 · 조치 제안 화살표가 2개로 바로 갈라집니다.')); await 때('마름모를 놓으라고'); await 보며(g, 흐름.고칠곳('하나만 고르면 X 마름모')); await 때('두 번째로 나온'); await 보며(g, 흐름.고칠곳('냉각 명령 사람 승인을'), 'box'); },
-  nd0507: async (g, 때) => { const { 흐름, 그림 } = g.포털; await 때('사람 승인을 거치지'); await 보며(g, 흐름.고칠곳('사람 승인을 거치지 않고 여기로 오는 길이 있습니다.')); await 때('승인 없이 설비나'); await 보며(g, 흐름.고칠곳('승인 없이 설비나 업무 시스템을 움직이는 흐름은 등록할 수 없습니다.')); await 때('우리가 방금 그어'); await g.강조(await 그림.화살표(진단, '냉각 명령'), 'band'); },
-  nd0508: async (g, 때) => { const { 그림 } = g.포털; await 때('원래 있던 운전원 승인도'); await g.강조(await 그림.기호(승인)); await 때('승인을 거쳐서 냉각'); await g.강조(await 그림.화살표('승인?', '냉각 명령'), 'band'); await 때('승인을 안 거치고'); await g.강조(await 그림.화살표(진단, '냉각 명령'), 'band'); },
+  nd0506: async (g, 때) => { const { 흐름 } = g.포털; await 때('첫 번째는'); await 보며(g, 흐름.고칠곳('진단 · 조치 제안 화살표가 2개로 바로 갈라집니다.')); await 때('마름모를 놓으라고'); await 보며(g, 흐름.고칠곳('하나만 고르면 X 마름모')); await 때('두 번째로 나온'); await 보며(g, 흐름.고칠곳('냉각 명령')); },
+  nd0507: async (g, 때) => { const { 흐름, 그림 } = g.포털; await 때('사람 승인을 거치지'); await 보며(g, 흐름.고칠곳('사람 승인을 거치지 않고 여기로 오는 길이 있습니다.')); await 때('승인 없이 설비나'); await 보며(g, 흐름.고칠곳('승인 없이 설비나 업무 시스템을 움직이는 흐름은 등록할 수 없습니다.')); await 때('우리가 방금 그어'); await 보며(g, await 그림.화살표(진단, '냉각 명령'), 'band'); },
+  nd0508: async (g, 때) => { const { 그림 } = g.포털; await 때('원래 있던 운전원 승인도'); await 보며(g, await 그림.기호(승인)); await 때('승인을 거쳐서 냉각'); await 보며(g, await 그림.화살표('승인?', '냉각 명령'), 'band'); await 때('승인을 안 거치고'); await 보며(g, await 그림.화살표(진단, '냉각 명령'), 'band'); },
   nd0509: async (g, 때) => { g.강조끄기(); await 때('승인을 건너뛸 수 있는'); await 보며(g, g.포털.흐름.고칠곳()); },
   nd0510: async (g, 때) => { const { 흐름 } = g.포털; await 때('오른쪽 위에'); await 보며(g, 흐름.단추('고친그림')); await 때('누르세요'); await g.포털.누르기(흐름.단추('고친그림')); await g.포털.기다림(흐름.파일칸(), 5); await 때('쿨러경보 파일을'); await 흐름.파일고르기(g.파일(파일)); await 흐름.가져오기(); await g.포털.사라짐(흐름.고칠곳(), 5); await 때('‘판본 1 등록’이 다시'); await 보며(g, 흐름.단추('등록')); },
 
   // ── 6. 등록하고, 배포한다
-  nd0601: async (g, 때) => { const { 흐름 } = g.포털; await 때('누르세요'); await 흐름.등록(); await 때('판본 1을 등록했다고'); await 보며(g, 흐름.알림('판본 1을 등록했습니다')); await 때('우리가 그린 순서하고'); await g.강조({ css: '#flowPicture .flow-canvas' }); },
+  nd0601: async (g, 때) => { const { 흐름 } = g.포털; await 때('누르세요'); await 흐름.등록(); await 때('판본 1을 등록했다고'); await 보며(g, 흐름.알림('판본 1을 등록했습니다')); await 때('우리가 그린 순서하고'); await 보며(g, { css: '#flowPicture .flow-canvas' }); },
   nd0602: async (g, 때) => { const { 흐름 } = g.포털; await 때('바로 밑에 뭐라고'); await 보며(g, 흐름.알림('아직 경보를 받지 않습니다.')); await 때('여전히 원래 쓰던'); await 보며(g, 흐름.줄('냉각 긴급 대응')); },
-  nd0603: async (g, 때) => { const { 흐름 } = g.포털; await 때('오른쪽 위에 있는'); await 보며(g, 흐름.단추('배포')); await 때('눌러 보세요'); await 흐름.배포창(); await 때('무엇이 달라지는지'); await g.강조({ css: '#deployEffects' }); },
-  nd0604: async (g, 때) => { const { 흐름 } = g.포털; await 때('지금 냉각 긴급'); await g.강조(흐름.창글('지금 「냉각 긴급 대응」이 받는 쿨러 성능 저하 경보를 이 흐름이 받습니다.'), 'band'); await 때('이미 열려 있는'); await g.강조(흐름.창글('이미 열린 처리 건은 열릴 때의 흐름과 판본으로 끝납니다.'), 'band'); },
-  nd0605: async (g, 때) => { const { 흐름 } = g.포털; await 때('왜 배포하는지'); await g.강조(흐름.사유칸()); await 때('‘승인이 늦어지면'); await g.포털.쓰기(흐름.사유칸(), '승인이 늦어지면 생산관리자에게 알리려고'); await 때('배포를 누르겠습니다'); await 흐름.배포(); },
-  nd0606: async (g, 때) => { const { 흐름 } = g.포털; await 때('이번에는 화면 맨 위에'); await 보며(g, 흐름.단추('화면점셋')); await 때('점 세 개를'); await 흐름.메뉴열기('화면점셋', '경보별 운영 흐름'); await 때('‘경보별 운영 흐름’을'); await 흐름.메뉴고르기('화면점셋', '경보별 운영 흐름'); await g.포털.기다림(흐름.경보줄('쿨러 성능 저하'), 10); },
-  nd0607: async (g, 때) => { const { 흐름 } = g.포털; await 때('경보 이름마다'); await g.강조({ css: '#deployRoutes table' }); await 때('‘쿨러 성능 저하’라고'); await g.강조(흐름.경보줄('쿨러 성능 저하')); await 때('‘내 쿨러 경보’, 판본'); await g.강조({ ...흐름.경보줄('쿨러 성능 저하'), 구절: 이름 }, 'band'); await 때('그럼 이제 1호기에서'); g.강조끄기(); },
+  nd0603: async (g, 때) => { const { 흐름 } = g.포털; await 때('오른쪽 위에 있는'); await 보며(g, 흐름.단추('배포')); await 때('눌러 보세요'); await 흐름.배포창(); await 때('무엇이 달라지는지'); await 보며(g, { css: '#deployEffects' }); },
+  nd0604: async (g, 때) => { const { 흐름 } = g.포털; await 때('지금 냉각 긴급'); await 보며(g, 흐름.창글('지금 「냉각 긴급 대응」이 받는 쿨러 성능 저하 경보를 이 흐름이 받습니다.'), 'band'); await 때('이미 열려 있는'); await 보며(g, 흐름.창글('이미 열린 처리 건은 열릴 때의 흐름과 판본으로 끝납니다.'), 'band'); },
+  nd0605: async (g, 때) => { const { 흐름 } = g.포털; await 때('왜 배포하는지'); await 보며(g, 흐름.사유칸()); await 때('‘승인이 늦어지면'); await g.포털.쓰기(흐름.사유칸(), '승인이 늦어지면 생산관리자에게 알리려고'); await 때('배포를 누르겠습니다'); await 흐름.배포(); await g.포털.기다림(흐름.상태('운영 중'), 15); await 보며(g, 흐름.상태()); },      // 이름 옆의 표시가 바뀐 것까지 보인다
+  nd0606: async (g, 때) => { const { 흐름 } = g.포털; await 때('이번에는 화면 맨 위에'); await 보며(g, 흐름.단추('가져오기')); await 때('점 세 개를'); await 보며(g, 흐름.단추('화면점셋')); await 때('누르세요'); await 흐름.메뉴열기('화면점셋', '경보별 운영 흐름'); await 때('‘경보별 운영 흐름’을'); await 흐름.메뉴고르기('화면점셋', '경보별 운영 흐름'); await g.포털.기다림(흐름.경보줄('쿨러 성능 저하'), 10); },
+  nd0607: async (g, 때) => { const { 흐름 } = g.포털; await 때('경보 이름마다'); await 보며(g, { css: '#deployRoutes table' }); await 때('‘쿨러 성능 저하’라고'); await 보며(g, 흐름.경보줄('쿨러 성능 저하')); await 때('‘내 쿨러 경보’, 판본'); await 보며(g, { 줄들: [{ ...흐름.경보줄('쿨러 성능 저하'), 구절: 이름 }, { css: 'td:last-child', 안: '#deployRoutes tbody tr', 안글: '쿨러 성능 저하', 구절: '1' }] }, 'band'); await 때('그럼 이제 1호기에서'); g.강조끄기(); },
 
   // ── 7. 고장을 내고, 내 그림 위에서 따라간다
-  nd0701: async (g, 때) => { const { 흐름 } = g.포털; await 때('위에 있는 엑스를'); await g.강조({ css: '#deployRoutesBox [data-routes-close]' }); await 때('눌러서 닫아'); await 흐름.경보판닫기(); await 때('왼쪽 메뉴에서'); await g.강조({ css: '#menuList' }); await 때('‘유압 설비’를 펼치고'); await g.포털.누르기(g.포털.메뉴묶음('유압 설비')); await 때('‘결함 시뮬레이션’을'); await g.포털.메뉴('유압 설비', 'scenario'); await g.포털.기다림(g.포털.설비.단추('고장'), 15); },
-  nd0702: async (g, 때) => { const { 설비 } = g.포털; await 때('1호기 카드에서'); await g.강조(설비.카드()); await 때('‘쿨러 열화 주입’을'); await 설비.고장넣기(); await 때('쿨러 성능이 조금씩'); await 보며(g, 설비.값줄()); },
-  nd0703: async (g, 때) => { const { 설비 } = g.포털; await 때('경보가 울릴 때까지'); await 보며(g, 설비.과정()); await 때('첫 번째, 처리 건을'); g.강조끄기(); await 볼것(g, 1); await 때('두 번째, 그 그림'); await 볼것(g, 2); await 때('세 번째, 기다린'); await 볼것(g, 3); await 설비.건열림(); },
-  nd0704: async (g, 때, 둠) => {      // 진단은 6~18초면 끝난다. 「지금」이 진단에 있을 때 그 화면을 붙들어 두고 말한다
-    const { 설비, 건, 그림 } = g.포털; await g.층.글상자끄기(); await 때('‘처리 건이 열렸습니다’라고'); await 보며(g, 설비.과정줄('처리 건이 열렸습니다')); await 때('‘처리 건에서 보기’를'); await 설비.건보기(); await 때('아래로 조금 내려서'); await 건.진행으로(); await 때('‘흐름 그림’을 눌러'); await 건.보기('흐름 그림');
-    둠.진단 = await 그림.상태기다림(진단, ['지금', '끝남']); const 네모 = await 그림.기호(진단), 표 = 둠.진단 === '지금' ? await 그림.지금표(진단) : null; if (표) await g.멈춘화면(); else 주의('nd0704: 진단이 먼저 끝나 「지금」 표시를 보이지 못했다');
-    await 때('우리 그림이 나왔죠'); if (!표) await g.강조({ css: '#casePath .flow-canvas' }); await 때('‘진단 · 조치 제안’을 보세요'); await g.강조(네모); await 때('‘지금’이라고 붙은'); if (표) await g.강조(표);
+  nd0701: async (g, 때) => { const { 흐름 } = g.포털; await 때('위에 있는 엑스를'); await 보며(g, { css: '#deployRoutesBox [data-routes-close]' }); await 때('눌러서 닫아'); await 흐름.경보판닫기(); await 때('왼쪽 메뉴에서'); await 보며(g, { css: '#menuList' }); await 때('‘유압 설비’를 펼치고'); await g.포털.누르기(g.포털.메뉴묶음('유압 설비')); await 때('‘결함 시뮬레이션’을'); await g.포털.메뉴('유압 설비', 'scenario'); await g.포털.기다림(g.포털.설비.단추('고장'), 15); },
+  nd0702: async (g, 때) => { const { 설비 } = g.포털; await 때('1호기 카드에서'); await 보며(g, 설비.카드()); await 때('‘쿨러 열화 주입’을'); await 설비.고장넣기(); await 때('쿨러 성능이 조금씩'); await 보며(g, 설비.값줄()); },
+  nd0703: async (g, 때, 둠) => { const { 설비 } = g.포털; await 때('경보가 울릴 때까지'); await 보며(g, 설비.과정()); await 때('첫 번째, 처리 건을'); g.강조끄기(); await 볼것(g, 1); await 때('두 번째, 그 그림'); await 볼것(g, 2); await 때('세 번째, 기다린'); await 볼것(g, 3); await 설비.건열림(); 둠.먼저 = await 그림먼저(g); },
+  nd0704: async (g, 때, 둠) => {      // 앞 큐 끝에서 그림먼저가 찍어 둔 화면 셋을 말에 맞춰 넘긴다. 진짜 화면은 그 뒤에서 벌써 흐름 그림을 보고 있다
+    const 앞 = 둠.먼저, 누른척 = b => g.손.누른척(b.x + b.w / 2, b.y + b.h / 2); await 때('‘처리 건이 열렸습니다’라고'); await g.강조(...앞.줄); await 때('‘처리 건에서 보기’를'); await 누른척(앞.보기); await 얹기(g, 앞.장[0]); await 때('아래로 조금 내려서'); await 얹기(g, 앞.장[1], 260); await 때('‘흐름 그림’을 눌러'); await 누른척(앞.그림단추); await 얹기(g, 앞.장[2]);
+    await 때('‘진단 · 조치 제안’을 보세요'); await 보며(g, 앞.네모); await 때('‘지금’이라고 붙은'); if (앞.표) await 보며(g, 앞.표);
+    const { 건, 그림 } = g.포털; await 그림.상태기다림(승인, ['지금'], 90); await 건.할일기다림(); await 뒤진행으로(g);      // 다음 큐가 1초 만에 진짜 화면을 보인다 — 진단이 끝나 승인 카드가 끼어든 뒤의 자리를 붙든 화면 뒤에서 맞춰 둔다
   },
   nd0705: async (g, 때) => {
-    const { 건, 그림 } = g.포털; await 때('진단을 마치니까'); await 그림.상태기다림(승인, ['지금'], 90); await 건.할일기다림(); await 건.진행으로(); await g.층.사진끄기(); await g.강조(await 그림.기호(진단)); await 때('운전원 승인으로 내려왔어요'); await g.강조(await 그림.지금표(승인));
-    await 때('토큰을 움직여 볼'); g.강조끄기(); await 때('엔진이 다 해'); await g.강조(await 그림.화살표(진단, 승인), 'band');
+    const { 건, 그림 } = g.포털; await 때('진단을 마치니까'); await 그림.상태기다림(승인, ['지금'], 90); await 건.할일기다림(); await 건.진행으로(); await g.층.사진끄기(); await 보며(g, await 그림.기호(진단)); await 때('운전원 승인으로 내려왔어요'); await 보며(g, await 그림.지금표(승인));
+    await 때('토큰을 움직여 볼'); g.강조끄기(); await 때('엔진이 다 해'); await 보며(g, await 그림.화살표(진단, 승인), 'band');
   },
-  nd0706: async (g, 때) => { const { 건, 그림 } = g.포털, 남은 = { css: '#todoPanel .turn-eyebrow', 구절: '지연 알림까지' }; await 때('더 안 가네요'); await g.강조(await 그림.기호(승인)); await 때('위에 승인 단추가'); await 보며(g, 건.승인단추()); await 때('아까 1분으로'); if (await g.포털.보이나(남은)) await 보며(g, 남은); else 주의('nd0706: 1분이 이미 지났다'); },
-  nd0707: async (g, 때) => { const { 건, 그림 } = g.포털; await 때('맨 위에 적힌 이름도'); await g.포털.맨위로(); await 보며(g, 건.이름(이름), 'box'); await 때('HYD-01이 붙어'); await 보며(g, 건.이름('HYD-01'), 'box'); await 때('경보 한 건이 열린'); await 보며(g, { css: '#instDetail .case-title' }); await 그림.상태기다림(알림, ['끝남'], 150); },      // 말이 끝나도 1분이 안 됐으면 여기서 기다린다(편집에서 줄인다)
-  nd0708: async (g, 때) => { const { 건, 그림 } = g.포털; await 때('흐름 그림에서 운전원'); await 건.진행으로(); await 때('밑에 붙은 시계를'); await g.강조(await 그림.기호('10분')); await 때('알림으로 가는 길이'); await g.강조(await 그림.화살표('10분', 알림), 'band'); await 때('알림을 보내는 일까지'); await g.강조(await 그림.기호(알림)); },
-  nd0709: async (g, 때) => { const { 그림 } = g.포털; await 때('‘지금’이라는 표시는'); await g.강조(await 그림.지금표(승인)); await 때('토큰이 하나 더'); await g.강조(await 그림.기호(알림)); await 때('처음에 와 있던'); await g.강조(await 그림.기호(승인)); },
+  nd0706: async (g, 때) => {      // 진단이 빨리 끝난 날에는 말하는 사이 1분이 지난다. 승인 카드 머리의 「지연 알림까지 …」와 그림의 운전원 승인이 함께 보이게 굴린 뒤 붙들고 말한다
+    const { 건, 그림 } = g.포털, 남은 = { css: '#todoPanel .turn-eyebrow', 구절: '지연 알림까지' }, 아직 = await g.포털.보이나(남은); if (!아직) 주의('nd0706: 1분이 이미 지났다'); await g.포털.보이기(아직 ? 남은 : { css: '#todoPanel .turn-eyebrow' }, .03, { 꼭: true });
+    const 기한 = 아직 ? await 미리(g, 남은) : null, 네모 = await 미리(g, await 그림.기호(승인, { 그대로: true })), 단추 = await 미리(g, 건.승인단추()); await g.멈춘화면(); await 때('더 안 가네요'); await 네모(); await 때('위에 승인 단추가'); await 단추(); await 때('아까 1분으로'); if (기한) await 기한();
+  },
+  nd0707: async (g, 때) => { const { 건, 그림 } = g.포털; await 때('맨 위에 적힌 이름도'); await g.층.사진끄기(); await g.포털.맨위로(); await 보며(g, 건.이름(이름), 'box'); await 때('HYD-01이 붙어'); await 보며(g, 건.이름('HYD-01'), 'box'); await 때('경보 한 건이 열린'); await 보며(g, { 묶음: [건.이름(이름), 건.이름('HYD-01')] }); await 그림.상태기다림(알림, ['끝남'], 150); },      // 말이 끝나도 1분이 안 됐으면 여기서 기다린다(편집에서 줄인다)
+  nd0708: async (g, 때) => { const { 건, 그림 } = g.포털; await 때('흐름 그림에서 운전원'); await 건.진행으로(); await 때('밑에 붙은 시계를'); await 보며(g, await 그림.기호('10분')); await 때('알림으로 가는 길이'); await 보며(g, await 그림.화살표('10분', 알림), 'band'); await 때('알림을 보내는 일까지'); await 보며(g, await 그림.기호(알림)); },
+  nd0709: async (g, 때) => { const { 그림 } = g.포털; await 때('‘지금’이라는 표시는'); await 보며(g, await 그림.지금표(승인)); await 때('토큰이 하나 더'); await 보며(g, await 그림.기호(알림)); await 때('처음에 와 있던'); await 보며(g, await 그림.기호(승인)); },
   nd0710: async (g, 때) => { const { 건 } = g.포털; await 때('‘목록’으로 바꿔'); await 건.보기('목록'); await 때('‘운전원 승인 지연’이라는'); await 보며(g, 건.줄('운전원 승인 지연')); await 때('‘생산관리자에게 알림’도'); await 보며(g, 건.줄(알림)); await 때('1분 안에 답이'); await 보며(g, 건.줄글('운전원 승인 지연', '기한 1분 안에 끝나지 않아')); await 때('계속 기다린다는'); await 보며(g, 건.줄글('운전원 승인 지연', '계속 기다립니다')); },
 
   // ── 8. 승인하고, 끝날 때까지 본다
-  nd0801: async (g, 때) => { const { 건 } = g.포털; await 때('위로 올라가서'); await g.포털.맨위로(); await g.강조(건.할일()); await 때('‘AI 판단’이라고'); await 보며(g, 건.AI판단()); await 때('원인을 쿨러 핀'); await 보며(g, 건.AI판단('원인은 쿨러 핀 오염으로 보고')); await 때('팬 최대 운전을 추천'); await 보며(g, 건.AI판단('「팬 최대 운전」을 추천합니다')); },
-  nd0802: async (g, 때, 둠) => {      // 승인한 뒤 냉각 명령은 2~7초에 지나간다. 말보다 조금 먼저 내려가 그 순간을 붙들고(멈춘화면), 이미 지나갔으면 끝난 그림에서 지나온 길을 다시 짚는다
-    const { 건, 그림 } = g.포털; await 때('그 아래 유온을'); await 보며(g, 건.값칸('유온 (경보 때')); await 때('승인을 누르면 화면이'); await 보며(g, 건.승인단추()); await 때('누르고 나서 바로'); await 건.승인(); await 건.진행으로(); await 건.보기('흐름 그림'); 둠.명령 = await 그림.상태기다림('냉각 명령', ['지금', '끝남'], 40);
-    if (둠.명령 === '지금') { 둠.길 = await 그림.화살표('승인?', '냉각 명령'); 둠.네모 = await 그림.기호('냉각 명령'); await g.멈춘화면(); } else 주의('nd0802: 냉각 명령이 먼저 끝나 「지금」 표시를 붙들지 못했다');
+  nd0801: async (g, 때) => { const { 건 } = g.포털; await 때('위로 올라가서'); await g.포털.맨위로(); await 보며(g, 건.할일()); await 때('‘AI 판단’이라고'); await 보며(g, 건.AI판단()); await 때('원인을 쿨러 핀'); await 보며(g, 건.AI판단('원인은 쿨러 핀 오염으로 보고')); await 때('팬 최대 운전을 추천'); await 보며(g, 건.AI판단('「팬 최대 운전」을 추천합니다')); },
+  nd0802: async (g, 때, 둠) => {      // 승인한 뒤 냉각 명령은 3.3~8초면 끝난다(2026-12-26 잼). 「지금」이 냉각 명령에 붙은 때를 붙들고, 다음 큐가 그 화면에서 지나온 길을 짚는다
+    const { 건, 그림 } = g.포털; await 때('그 아래 유온을'); await 보며(g, 건.값칸('유온 (경보 때')); await 때('승인을 누르면 화면이'); await 보며(g, 건.승인단추()); await 때('누르고 나서 바로'); await 건.빨리읽기(); await 건.승인(); await 건.보기('흐름 그림'); const 명령 = await 그림.상태기다림('냉각 명령', ['지금', '끝남'], 40);      // 승인 카드가 사라지며 진행 상황이 화면 안으로 올라오니 따로 굴리지 않는다
+    if (명령 !== '지금') { 주의('nd0802: 냉각 명령이 먼저 끝나 「지금」 표시를 붙들지 못했다(다 끝난 화면으로 말한다)'); await 건.끝나기(60); await 그림.상태기다림('처리 완료', ['끝남']); }      // 「지금」이 결과 보고에 붙은 화면은 말과 어긋난다 — 그것까지 끝난 화면으로 말한다
+    const 그대로 = { 그대로: await 그림.다보이나('승인?', '냉각 명령') }; 둠.길 = await 그림.화살표('승인?', '냉각 명령', 그대로); 둠.네모 = await 그림.기호('냉각 명령', 그대로); await g.멈춘화면();
   },
-  nd0803: async (g, 때, 둠) => { const { 그림 } = g.포털, 붙듦 = 둠.명령 === '지금'; await 때('표시가 마름모에서'); await g.강조(붙듦 ? 둠.길 : await 그림.화살표('승인?', '냉각 명령'), 'band'); await 때('냉각 명령까지'); await g.강조(붙듦 ? 둠.네모 : await 그림.기호('냉각 명령')); },
+  nd0803: async (g, 때, 둠) => {      // 말하는 동안 뒤에서 처리가 끝난다 — 끝나자마자 맨 위 결과 카드를 찍어 둔다(유온이 아직 60도쯤이다. nd0805가 그것을 읽을 때는 36초가 지나 53도까지 식는다)
+    const 찍음 = 결과먼저(g, 둠); 찍음.catch(() => {}); if (g.ctx.rehearsal) await 찍음; await 때('표시가 마름모에서'); await 보며(g, 둠.길, 'band'); await 때('냉각 명령까지'); await 보며(g, 둠.네모); await 찍음;
+  },
   nd0804: async (g, 때) => {
-    const { 건, 그림 } = g.포털; await 건.끝나기(60); await 그림.상태기다림('처리 완료', ['끝남']); await 건.진행으로(); await 때('결과 보고를 거쳐서'); await g.층.사진끄기(); await g.강조(await 그림.기호('결과 보고')); await 때('처리 완료에 닿았'); await g.강조(await 그림.기호('처리 완료', { 밑이름: true })); await 때('반려 보고 쪽은'); await g.강조(await 그림.기호('반려 보고'));
-    await 때('경보가 울리고'); g.강조끄기(); await 때('우리가 그린 순서대로'); await g.강조({ css: '#casePath .flow-canvas' });
+    const { 건, 그림 } = g.포털; await 건.끝나기(60); await 그림.상태기다림('처리 완료', ['끝남']); await 건.진행으로(); await 때('결과 보고를 거쳐서'); await g.층.사진끄기(); await 보며(g, await 그림.기호('결과 보고')); await 때('처리 완료에 닿았'); await 보며(g, await 그림.기호('처리 완료', { 밑이름: true })); await 때('반려 보고 쪽은'); await 보며(g, await 그림.기호('반려 보고'));
+    await 때('경보가 울리고'); await 그림.줄여보기('쿨러 성능 저하 경보', '처리 완료'); await 때('승인을 누른 것'); await 보며(g, await 그림.기호(승인)); await 때('진단을 맡기는'); await 보며(g, await 그림.기호(진단)); await 때('명령을 넘기는'); await 보며(g, await 그림.기호('냉각 명령')); await 때('우리가 그린 순서대로'); await 보며(g, { css: '#casePath .flow-canvas' });
   },
-  nd0805: async (g, 때) => {
-    const { 건 } = g.포털; await 때('맨 위로 올라가서'); await g.포털.맨위로(); await 때('‘정상’이라고 나왔어요'); await 보며(g, 건.결과표()); await 때('‘설비 명령은 실행됐지만'); await 보며(g, 건.결과글('설비 명령은 실행됐지만 효과는 확인하지 않고 끝났습니다')); await 때('지금도 유온이'); if (await g.포털.보이나(건.지금값())) await 보며(g, 건.지금값()); else 주의('nd0805: 경보가 먼저 꺼져 「지금 HYD-01의 유온은 …」 줄이 사라졌다');
-    await 때('조금 뒤에 경보가'); g.강조끄기();
+  nd0805: async (g, 때, 둠) => {
+    const 결 = 둠.결과; await 때('맨 위로 올라가서'); await 얹기(g, 결.사진, 300); await 뒤굴리기(g, 0);      // 처리가 끝나자마자 찍어 둔 맨 위 화면(결과먼저). 다음 큐가 「경보는 아직 안 꺼졌다니」까지 이 화면으로 말한다
+    await 때('‘정상’이라고 나왔어요'); await g.강조(...결.표); await 때('‘설비 명령은 실행됐지만'); await g.강조(...결.글); await 때('지금도 유온이'); if (결.값) await g.강조(...결.값); await 때('조금 뒤에 경보가'); g.강조끄기();
   },
   nd0806: async (g, 때) => {
-    const { 건 } = g.포털; await 때('진행 상황을 ‘목록’으로'); await 건.진행으로(); await 건.보기('목록'); await 때('에이전트가 진단하고'); await 보며(g, 건.줄(진단)); await 때('운전원의 답이'); await 보며(g, 건.줄('운전원 승인 지연')); await 때('운전원이 승인했어요'); await 보며(g, 건.줄(승인)); await 때('시스템이 냉각 명령을'); await 보며(g, 건.줄('냉각 명령')); await 때('바로 결과를 보고'); await 보며(g, 건.줄('결과 보고'));
+    const { 건 } = g.포털; await 때('진행 상황을 ‘목록’으로'); await g.층.사진끄기(); await 건.진행으로(); await 건.보기('목록'); await 때('에이전트가 진단하고'); await 보며(g, 건.줄(진단)); await 때('운전원의 답이'); await 보며(g, { 묶음: [건.줄('운전원 승인 지연'), 건.줄(알림)] }); await 때('운전원이 승인했어요'); await 보며(g, 건.줄(승인)); await 때('시스템이 냉각 명령을'); await 보며(g, 건.줄('냉각 명령')); await 때('바로 결과를 보고'); await 보며(g, 건.줄('결과 보고'));
     await 때('기름이 식었는지는'); await 보며(g, { 묶음: [건.줄('냉각 명령'), 건.줄('결과 보고')] });
   },
 

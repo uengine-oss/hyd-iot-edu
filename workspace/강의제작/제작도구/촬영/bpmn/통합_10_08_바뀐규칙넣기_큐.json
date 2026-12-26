@@ -71,7 +71,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    await 때('사이 벌리기를 한 번 더'); await g.강조(아이콘('space-tool')); await g.판.도구('벌리기'); const B = await 크기(g, 둠), r = await g.판.자리(둠.g), P = await g.판.자리(둠.P), x = r.x + r.w + 20 * B, y = r.y - 20 * B, 폭 = await 화면폭(g); await 때('마름모 바로 오른쪽에'); await g.손.가기(x, y); await 때('오른쪽으로 쭉 끌어'); const dx = Math.min(520 * B, 폭 - 20 - P.x - P.w); if (dx < 400 * B) throw Error(`벌릴 자리가 모자란다(${Math.round(dx / B)}) — 그림이 너무 오른쪽에 있다`); await g.판.잡아끌기({ x, y }, dx, 0);\n    await 때('발주 넣기하고 그 뒤에'); await g.강조({ 묶음: [둠.p, 둠.i, 둠.k, 둠.r, 둠.q, 둠.l] });\n  }"
+     "async (g, 때, 둠) => {\n    await 때('사이 벌리기를 한 번 더'); await g.강조(아이콘('space-tool')); await g.판.도구('벌리기'); const B = await 크기(g, 둠), r = await g.판.자리(둠.g), P = await g.판.자리(둠.P), x = r.x + r.w + 20 * B, y = r.y - 20 * B, 폭 = await 화면폭(g); await 때('마름모 바로 오른쪽에'); await g.손.가기(x, y); await 때('오른쪽으로 쭉 끌어'); const dx = Math.min(520 * B, 폭 - 20 - P.x - P.w); if (dx < 400 * B) throw Error(`벌릴 자리가 모자란다(${Math.round(dx / B)}) — 그림이 너무 오른쪽에 있다`); await g.판.잡아끌기({ x, y }, dx, 0);\n    await 때('발주 넣기하고 그 뒤에'); await g.강조({ 묶음: [둠.p, 둠.i, 둠.k, 둠.r, 둠.q, 둠.l] });\n    // 벌리고 나면 글자를 읽을 수 없게 작다(네모 속 글자가 프레임에서 8px). 말이 끝난 뒤 더하기를 한 번 눌러 키운다 — 오른쪽 끝 이벤트 셋만 화면 밖으로 나가고 2 · 3절에서 쓰는 기호는 모두 남는다\n    await 때('밀려났죠'); await g.쉼(900); await g.층.글상자(null, ['글자가 작으면 더하기를 눌러 키우고, 종이를 끌어 가며 보세요'], { x: 560, y: 998 }); await g.강조(더하기); await g.쉼(350); await g.판.크기단추('키움', 1);\n    const x0 = (await g.판.자리(둠.P)).x; await g.손.가기(700, 770); await g.손.p.mouse.wheel(x0 - 74, 0); await g.쉼(300);      // 종이를 왼쪽으로 조금 민다 — 구매 담당에게 알림이 오른쪽 아래 단추에 가리지 않게\n    const x1 = (await g.판.자리(둠.P)).x; if (x1 < 64 || x1 > 100) throw Error(`종이가 민 만큼 가지 않았다(${Math.round(x0)} → ${Math.round(x1)})`);\n  }"
     ]
    ]
   },
@@ -85,7 +85,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    await 때('마름모를 누르세요'); await g.강조(아이콘('create.exclusive-gateway')); await g.판.도구('마름모'); await 때('방금 길어진 화살표에서'); const r = await g.판.자리(둠.g), B = r.w / 50, x = r.x + r.w + 130 * B, y = 중(r).y; await g.손.가기(x, y); await 때('떨어진 자리에 놓습니다'); 둠.x = await g.판.놓기('마름모', x, y, true); await 때('새 마름모를 두 번'); await g.판.두번(둠.x); await g.판.이름칸(); await 때('‘300만 원 이하’라고'); await g.판.쓰기('300만 원 이하'); await 때('물음표를 붙여'); await g.판.쓰기('?'); await g.판.엔터(); 둠.gx = await g.판.선찾기(둠.g, 둠.x); 둠.xp = await g.판.선찾기(둠.x, 둠.p);\n    await 때('‘승인’이라는 글자가'); const a = await g.판.글자('승인'); await g.강조(a, 'box', { 둘레: 6 }); await 때('글자만 잡아서'); const m = await g.판.자리(둠.x); await g.판.글자옮기기('승인', (r.x + r.w + m.x) / 2 - 중(a).x, 0);\n  }"
+     "async (g, 때, 둠) => {\n    await 때('마름모를 누르세요'); await g.강조(아이콘('create.exclusive-gateway')); await g.판.도구('마름모'); await g.층.글상자끄기(); await 때('방금 길어진 화살표에서'); const r = await g.판.자리(둠.g), B = r.w / 50, x = r.x + r.w + 130 * B, y = 중(r).y; await g.손.가기(x, y); await 때('떨어진 자리에 놓습니다'); 둠.x = await g.판.놓기('마름모', x, y, true); await 때('새 마름모를 두 번'); await g.판.두번(둠.x); await g.판.이름칸(); await 때('‘300만 원 이하’라고'); await g.판.쓰기('300만 원 이하'); await 때('물음표를 붙여'); await g.판.쓰기('?'); await g.판.엔터(); 둠.gx = await g.판.선찾기(둠.g, 둠.x); 둠.xp = await g.판.선찾기(둠.x, 둠.p);\n    await 때('그런데 아까 화살표에'); await g.판.빈곳(...빈데); await 때('‘승인’이라는 글자가'); const a = await g.판.글자('승인'); await g.강조(a, 'box', { 둘레: 6 }); await 때('글자만 잡아서'); const m = await g.판.자리(둠.x); await g.판.글자옮기기('승인', (r.x + r.w + m.x) / 2 - 중(a).x, 0);\n  }"
     ]
    ]
   },
@@ -99,7 +99,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => { await 때('첫 번째 마름모에서는'); await g.판.빈곳(); await g.강조({ 이름까지: 둠.g }); await 때('반려했으면 여기서'); await 길칠(g, 둠.gj); await 때('승인한 건만 오른쪽으로'); await 길칠(g, 둠.gx); await 때('두 번째 마름모에서'); await g.강조({ 이름까지: 둠.x }); await 때('그래서 처음에 있던'); await g.강조({ 줄들: [{ 이름까지: 둠.g }, { 이름까지: 둠.x }] }); }"
+     "async (g, 때, 둠) => { await 때('첫 번째 마름모에서는'); await g.판.빈곳(...빈데); await g.강조({ 이름까지: 둠.g }); await 때('반려했으면 여기서'); await 길칠(g, 둠.gj); await 때('승인한 건만 오른쪽으로'); await 길칠(g, 둠.gx); await 때('두 번째 마름모에서'); await g.강조({ 이름까지: 둠.x }); await 때('그래서 처음에 있던'); await g.강조({ 줄들: [{ 이름까지: 둠.g }, { 이름까지: 둠.x }] }); }"
     ]
    ]
   },
@@ -127,7 +127,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    const m = await g.판.자리(둠.x), B = m.w / 50, L = await g.판.줄들(), x = 중(m).x + 150 * B, y = L[1].y + L[1].h - 68 * B; await 때('300만 원이 넘을 때'); await g.강조({ x: x - 56 * B, y: y - 46 * B, w: 112 * B, h: 92 * B }); await 때('둥근 네모를 누르세요'); await g.강조(아이콘('create.task')); await g.판.도구('작업'); await 때('마름모에서 바로 붙이면'); await g.손.가기(x, y); await 때('조금 오른쪽에 놓습니다'); 둠.v = await g.판.놓기('작업', x, y, true); await 때('‘구매팀장 승인’이라고'); await g.판.쓰기(팀장승인); await 때('엔터를 치세요'); await g.판.엔터(); await 때('스패너에서 User task를'); await g.판.스패너열기(둠.v); await 골라(g, 'User task');\n    await 때('사람 모양도 붙입니다'); const r = await g.판.자리(둠.v); await g.강조({ x: r.x + 1, y: r.y + 1, w: r.w * .27, h: r.h * .33 }, 'box', { 둘레: 3 });\n  }"
+     "async (g, 때, 둠) => {\n    const m = await g.판.자리(둠.x), B = m.w / 50, L = await g.판.줄들(), x = 중(m).x + 150 * B, y = L[1].y + L[1].h - 68 * B; await 때('300만 원이 넘을 때'); await g.판.빈곳(...빈데); await g.강조({ 이름까지: 둠.x }); await 때('둥근 네모를 누르세요'); await g.강조(아이콘('create.task')); await g.판.도구('작업'); await 때('마름모에서 바로 붙이면'); await 길칠(g, 둠.xp, { 짚지않음: true }); await 때('아까 넓혀 둔 담당자'); g.강조끄기(); await g.손.가기(x, y); await 때('조금 오른쪽에 놓습니다'); 둠.v = await g.판.놓기('작업', x, y, true); await 때('‘구매팀장 승인’이라고'); await g.판.쓰기(팀장승인); await 때('엔터를 치세요'); await g.판.엔터(); await 때('스패너에서 User task를'); await g.판.스패너열기(둠.v); await 골라(g, 'User task');\n    await 때('사람 모양도 붙입니다'); const r = await g.판.자리(둠.v); await g.강조({ x: r.x + 1, y: r.y + 1, w: r.w * .27, h: r.h * .33 }, 'box', { 둘레: 3 });\n  }"
     ]
    ]
   },
@@ -155,7 +155,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => { await 때('방금 그은 화살표 옆에'); await g.강조(옆('replace')); await g.쉼(250); await g.판.스패너열기(둠.xv); await 때('Default flow를 고르세요'); await 골라(g, 'Default flow'); await 때('마름모 밑에 빗금이'); await g.층.확대(await 빗금칸(g, 둠.x), { 배: 4.4, x: 1130, y: 60 }); await 때('이제 300만 원 이하인'); await 길칠(g, 둠.xp); await 때('300만 원이 넘거나'); await 길칠(g, 둠.xv); await 때('물어보는 쪽으로'); await g.강조(둠.v); }"
+     "async (g, 때, 둠) => { await 때('방금 그은 화살표 옆에'); await g.강조(옆('replace')); await g.쉼(250); await g.판.스패너열기(둠.xv); await 때('Default flow를 고르세요'); await 골라(g, 'Default flow'); await 때('마름모 밑에 빗금이'); { const c = await 빗금칸(g, 둠.x); await g.강조(둠.x, 'box', { 짚지않음: true }); await g.층.확대(c, { 배: 3.6, x: 1130, y: 60 }); } await 때('이제 300만 원 이하인'); await 길칠(g, 둠.xp); await 때('300만 원이 넘거나'); await 길칠(g, 둠.xv); await 때('물어보는 쪽으로'); await g.강조(둠.v); }"
     ]
    ]
   },
@@ -169,7 +169,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => { await g.층.확대끄기(); await 때('종이의 빈 데를'); await g.판.빈곳(); await 때('구매팀장 승인 네모를 누르고'); await g.판.누르고(둠.v); await 때('마름모를 하나 붙이세요'); 둠.y = await g.판.붙여(둠.v, '마름모'); await 때('마름모를 두 번'); await g.판.두번(둠.y); await g.판.이름칸(); await 때('‘승인’이라고 적은'); await g.판.쓰기('승인'); await 때('물음표를 붙입니다'); await g.판.쓰기('?'); await g.판.엔터(); }"
+     "async (g, 때, 둠) => { await g.층.확대끄기(); await 때('작은 그림들이'); await g.강조(둠.v, 'box', { 짚지않음: true }); await 때('종이의 빈 데를'); await g.판.빈곳(...빈데); await 때('구매팀장 승인 네모를 누르고'); await g.판.누르고(둠.v); await 때('마름모를 하나 붙이세요'); 둠.y = await g.판.붙여(둠.v, '마름모'); await 때('마름모를 두 번'); await g.판.두번(둠.y); await g.판.이름칸(); await 때('‘승인’이라고 적은'); await g.판.쓰기('승인'); await 때('물음표를 붙입니다'); await g.판.쓰기('?'); await g.판.엔터(); }"
     ]
    ]
   },
@@ -183,7 +183,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    await 때('‘반려 보고’가 벌써'); await g.강조(둠.j); await 때('구매 담당이 반려했을 때'); await 길칠(g, 둠.gj); await 때('비스듬한 화살표를'); await g.강조(옆('connect')); await g.쉼(250); await g.판.옆(둠.y, '잇기'); await 때('반려 보고를 누르세요'); 둠.yj = await g.판.이을곳(둠.j); await 때('스패너가 나와'); await g.강조(옆('replace')); await g.쉼(200); await g.판.스패너열기(둠.yj); await 때('Default flow를'); await 골라(g, 'Default flow'); await 때('여기도 빗금을'); await g.층.확대(await 빗금칸(g, 둠.y), { 배: 4.4, x: 1130, y: 60 });\n  }"
+     "async (g, 때, 둠) => {\n    await 때('‘반려 보고’가 벌써'); await g.강조(둠.j); await 때('구매 담당이 반려했을 때'); await 길칠(g, 둠.gj); await 때('비스듬한 화살표를'); await g.강조(옆('connect')); await g.쉼(250); await g.판.옆(둠.y, '잇기'); await 때('반려 보고를 누르세요'); 둠.yj = await g.판.이을곳(둠.j); await 때('스패너가 나와'); await g.강조(옆('replace')); await g.쉼(200); await g.판.스패너열기(둠.yj); await 때('Default flow를'); await 골라(g, 'Default flow'); await 때('여기도 빗금을'); { const c = await 빗금칸(g, 둠.y); await g.강조(둠.y, 'box', { 짚지않음: true }); await g.층.확대(c, { 배: 3.6, x: 1130, y: 60 }); }\n  }"
     ]
    ]
   },
@@ -211,7 +211,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => { await g.판.빈곳(); await 때('화살표가 두 개 들어오죠'); await g.강조({ 줄들: [...await 선길(g, 둠.xp), ...await 선길(g, 둠.yp)] }, 'band', { 짚지않음: true }); await 때('금액을 보는 마름모로'); await g.강조({ 이름까지: 둠.x }); await 때('위에 있는 길로'); await 길칠(g, 둠.xp); await 때('아래로 내려가서'); await 길칠(g, 둠.xv); await 때('구매팀장이 승인해야'); await 길칠(g, 둠.yp); await 때('한 건이 두 길'); await g.강조(둠.p); }"
+     "async (g, 때, 둠) => { await g.판.빈곳(...빈데); await 때('화살표가 두 개 들어오죠'); await g.강조({ 줄들: [...await 선길(g, 둠.xp), ...await 선길(g, 둠.yp)] }, 'band', { 짚지않음: true }); await 때('금액을 보는 마름모로'); await g.강조({ 이름까지: 둠.x }); await 때('위에 있는 길로'); await 길칠(g, 둠.xp); await 때('아래로 내려가서'); await 길칠(g, 둠.xv); await 때('구매팀장이 승인해야'); await 길칠(g, 둠.yp); await 때('한 건이 두 길'); await g.강조(둠.p); }"
     ]
    ]
   },
@@ -239,7 +239,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    const B = await 크기(g, 둠), r = await g.판.자리(둠.v); await 때('오른쪽으로 조금 옮기고'); await g.판.글자옮기기('하루', 30 * B, -8 * B, 1); await 때('시계를 눌러서'); await g.판.누르고(둠.b); await 때('네모를 하나 붙일게요'); 둠.n = await g.판.붙여(둠.b, '작업'); await 때('‘구매 담당에게 지연 알림’이라고'); await g.판.쓰기(지연); await g.판.엔터(); await 때('시스템 줄로 내려서'); await g.판.옮겨놓기(둠.n, 중(r).x - 40 * B, 중(await g.판.자리(둠.p)).y); await 때('Service task로'); await g.판.스패너열기(둠.n); await g.판.고르기('Service task'); await 때('굵은 동그라미를'); 둠.e = await g.판.붙여(둠.n, '끝'); await 때('‘알림 보냄’이라고'); await g.판.쓰기('알림 보냄'); await g.판.엔터();\n    await 때('그림 오른쪽 아래에도'); await g.강조(둠.l); await 때('방금 붙인 건'); await g.강조(둠.n);\n  }"
+     "async (g, 때, 둠) => {\n    const B = await 크기(g, 둠), r = await g.판.자리(둠.v); await 때('오른쪽으로 조금 옮기고'); await g.판.글자옮기기('하루', 30 * B, -8 * B, 1); await 때('시계를 눌러서'); await g.판.누르고(둠.b); await 때('네모를 하나 붙일게요'); 둠.n = await g.판.붙여(둠.b, '작업'); await 때('‘구매 담당에게 지연 알림’이라고'); await g.판.쓰기(지연); await g.판.엔터(); await 때('시스템 줄로 내려서'); await g.판.옮겨놓기(둠.n, 중(r).x - 40 * B, 중(await g.판.자리(둠.p)).y); await 때('Service task로'); await g.판.스패너열기(둠.n); await 골라(g, 'Service task'); await 때('굵은 동그라미를'); 둠.e = await g.판.붙여(둠.n, '끝'); await 때('‘알림 보냄’이라고'); await g.판.쓰기('알림 보냄'); await g.판.엔터();\n    await 때('그림 오른쪽 아래에도'); await g.강조(둠.l); await 때('방금 붙인 건'); await g.강조(둠.n);\n  }"
     ]
    ]
   },
@@ -253,7 +253,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    await g.판.빈곳(); await 때('왼쪽에 있는 시계하고'); await g.강조({ 줄들: [둠.b0, 둠.b] }, 'box', { 둘레: 6 }); await 때('구매팀장에게 알리고'); await g.강조(둠.n0); await 때('이번에는 구매 담당에게'); await g.강조(둠.n); await 때('승인을 한 번 더'); await g.강조(둠.v); await 때('반려했을 때 갈'); await 길칠(g, 둠.yj); await 때('답이 늦을 때 알리는'); await g.강조({ 묶음: [둠.b, 둠.n, { 이름까지: 둠.e }] }); await 때('이렇게 같이'); await g.강조({ 묶음: [{ 이름까지: 둠.x }, 둠.v, { 이름까지: 둠.y }, 둠.n, { 이름까지: 둠.e }] }); 둠.받기단추 = await g.상자(받기);      // 받기 단추의 자리는 4절이 이 화면의 그림 위에서 짚는다\n  }"
+     "async (g, 때, 둠) => {\n    await g.판.빈곳(...빈데); await 때('왼쪽에 있는 시계하고'); await g.강조({ 줄들: [둠.b0, 둠.b] }, 'box', { 둘레: 6 }); await 때('구매팀장에게 알리고'); await g.강조(둠.n0); await 때('이번에는 구매 담당에게'); await g.강조(둠.n); await 때('승인을 한 번 더'); await g.강조(둠.v); await 때('반려했을 때 갈'); await 길칠(g, 둠.yj); await 때('답이 늦을 때 알리는'); await g.강조({ 묶음: [둠.b, 둠.n, { 이름까지: 둠.e }] }); await 때('이렇게 같이'); await g.강조({ 묶음: [{ 이름까지: 둠.x }, 둠.v, { 이름까지: 둠.y }, 둠.n, { 이름까지: 둠.e }] }); 둠.받기단추 = await g.상자(받기);      // 받기 단추의 자리는 4절이 이 화면의 그림 위에서 짚는다\n  }"
     ]
    ]
   },
@@ -267,7 +267,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    await 때('내려받기 화살표를'); await g.강조(둠.받기단추, 'box', { 둘레: 7 }); await 때('처음에 받은 예비품구매'); await g.층.사진('폴더_숫자', { 녹임: 200 }); await g.강조(사진자리(g, '숫자 예비품구매')); await 때('이름 뒤에 숫자가'); await g.강조(사진자리(g, '숫자 예비품구매 (1)')); await 때('‘예비품구매 2’로'); await g.층.사진('폴더_2'); await g.강조(사진자리(g, '이름바꿈 예비품구매 2'));\n    await 때('토큰을 움직이는 페이지에'); await g.층.사진('나란히_앞', { 녹임: 200 }); await 때('이 파일을 끌어다'); { const r = 사진자리(g, '나란히 예비품구매 2').프레임, b = g.층.배; await g.손.가기((r.x + 90) / b, (r.y + 20) / b); await g.쉼(200); await g.손.가기(480 / b, 760 / b, { ms: 900 }); } await g.토큰.놓기(g.파일(고친)); await g.층.사진('나란히_뒤'); await 때('시작 이벤트가 잘'); await g.층.사진끄기(); await g.강조({ 이름까지: 둠.s }); await 때('종이의 빈 데를'); await g.토큰.내리기(110, 700, 740);\n  }"
+     "async (g, 때, 둠) => {\n    await 때('내려받기 화살표를'); await g.강조(둠.받기단추, 'box', { 둘레: 7 }); await 때('처음에 받은 예비품구매'); await g.층.사진('폴더_숫자', { 녹임: 200 }); await g.강조(사진자리(g, '숫자 예비품구매')); await 때('이름 뒤에 숫자가'); await g.강조(사진자리(g, '숫자 예비품구매 (1)')); await 때('‘예비품구매 2’로'); await g.층.사진('폴더_2'); await g.강조(사진자리(g, '이름바꿈 예비품구매 2'));\n    await 때('토큰을 움직이는 페이지에'); await g.층.사진('나란히_앞', { 녹임: 200 }); await 때('이 파일을 끌어다'); { const r = 사진자리(g, '나란히 예비품구매 2').프레임, b = g.층.배; await g.손.가기((r.x + 90) / b, (r.y + 20) / b); await g.쉼(200); await g.손.가기(480 / b, 760 / b, { ms: 900 }); } await g.토큰.놓기(g.파일(고친)); await g.층.사진('나란히_뒤'); await 때('시작 이벤트가 잘'); await g.강조(프(50, 158, 204, 58), 'box', { 둘레: 0 }); await 때('종이의 빈 데를'); g.강조끄기(); await g.층.사진끄기(); await g.토큰.내리기(140, 700, 690, -34); await g.층.글상자(null, ['도구 줄에 가린 시작 이벤트는 Token Simulation을 켜면 보여요'], { x: 250, y: 62 });      // 왼쪽으로 조금 함께 민다(오른쪽 끝 이벤트에 뜨는 Finished가 잘리지 않게). 좁은 창에서는 시작 이벤트가 왼쪽 위 단추에 가려 있다 — 그 자리를 두른 뒤 넓은 화면에서 끌어 내린다\n  }"
     ]
    ]
   },
@@ -281,7 +281,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => { await 때('Token Simulation을 켜세요'); await g.강조({ css: '.bts-toggle-mode' }); await g.토큰.켜고끄기(); await 때('구매 담당 승인에 일시정지를'); await g.토큰.단추(둠.u, 'Add pause point'); await g.강조(둠.u, 'box', { 짚지않음: true }); await 때('새로 그린 구매팀장'); await g.토큰.단추(둠.v, 'Add pause point'); await g.강조(둠.v, 'box', { 짚지않음: true }); await 때('시스템 줄의 입고'); await g.토큰.단추(둠.i, 'Add pause point'); await g.강조(둠.i, 'box', { 짚지않음: true }); await 때('모두 세 군데'); await g.강조({ 줄들: [둠.u, 둠.v, 둠.i] }, 'box', { 짚지않음: true }); }"
+     "async (g, 때, 둠) => { await 때('Token Simulation을 켜세요'); await g.강조({ css: '.bts-toggle-mode' }); await g.토큰.켜고끄기(); await g.쉼(300); await g.층.글상자끄기(); await g.강조(둠.s, 'box', { 짚지않음: true }); await 때('구매 담당 승인에 일시정지를'); await g.토큰.단추(둠.u, 'Add pause point'); await g.강조(둠.u, 'box', { 짚지않음: true }); await 때('새로 그린 구매팀장'); await g.토큰.단추(둠.v, 'Add pause point'); await g.강조(둠.v, 'box', { 짚지않음: true }); await 때('시스템 줄의 입고'); await g.토큰.단추(둠.i, 'Add pause point'); await g.강조(둠.i, 'box', { 짚지않음: true }); await 때('모두 세 군데'); await g.강조({ 줄들: [둠.u, 둠.v, 둠.i] }, 'box', { 짚지않음: true }); }"
     ]
    ]
   },
@@ -295,7 +295,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    await 때('첫 번째 마름모에서는'); await g.강조(토큰단추(둠.g, 'Set Sequence Flow')); await g.토큰.길(둠.g, 둠.x); await 길칠(g, 둠.gx); await 때('두 번째 마름모에서는'); await g.강조(토큰단추(둠.x, 'Set Sequence Flow')); await g.토큰.길(둠.x, 둠.p); await 길칠(g, 둠.xp); await g.토큰.길(둠.k, 둠.r); await 때('시작 이벤트에서 출발하고'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('재생을 누르세요'); await g.토큰.단추(둠.u, 'Trigger Event'); await g.토큰.멈춤(둠.i); await 때('오른쪽으로 쭉 가더니'); await 길칠(g, 둠.xp);\n    await 때('입고 확인까지 왔네요'); await g.강조(둠.i); await 때('구매팀장 승인에서는'); await g.강조(둠.v); await 때('입고 확인에서도 재생을'); await g.토큰.단추(둠.i, 'Trigger Event');\n  }"
+     "async (g, 때, 둠) => {\n    await 때('첫 번째 마름모에서는'); await g.강조(토큰단추(둠.g, 'Set Sequence Flow')); await g.토큰.길(둠.g, 둠.x); await 길칠(g, 둠.gx); await 때('두 번째 마름모에서는'); await g.강조(토큰단추(둠.x, 'Set Sequence Flow')); await g.토큰.길(둠.x, 둠.p); await 길칠(g, 둠.xp); await g.토큰.길(둠.k, 둠.r); await 때('시작 이벤트에서 출발하고'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await g.강조(토큰단추(둠.u, 'Trigger Event')); await 때('재생을 누르세요'); await g.토큰.단추(둠.u, 'Trigger Event'); g.강조끄기(); await g.토큰.멈춤(둠.i);      // 네모에 재생이 둘(왼쪽 위 · 시계 옆)이라 누를 것만 두른다. 토큰이 가는 동안에는 아무것도 두르지 않는다\n    await 때('입고 확인까지 왔네요'); await g.강조(둠.i); await 때('구매팀장 승인에서는'); await g.강조(둠.v); await 때('입고 확인에서도 재생을'); await g.강조(토큰단추(둠.i, 'Trigger Event')); await g.쉼(300); await g.토큰.단추(둠.i, 'Trigger Event');\n  }"
     ]
    ]
   },
@@ -323,7 +323,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => { await 때('구매팀장 승인 옆에'); await g.강조(토큰단추(둠.y, 'Set Sequence Flow')); await g.토큰.길(둠.y, 둠.p); await 길칠(g, 둠.yp); await 때('구매팀장 승인에서 재생을'); await g.토큰.단추(둠.v, 'Trigger Event'); await g.토큰.멈춤(둠.i); await 때('발주 넣기를 지나서'); await g.강조(둠.p); await 때('입고 확인까지 갔네요'); await g.강조(둠.i); await 때('여기서도 재생을'); await g.토큰.단추(둠.i, 'Trigger Event'); await g.토큰.끝남(둠.a1); }"
+     "async (g, 때, 둠) => { await 때('구매팀장 승인 옆에'); await g.강조(토큰단추(둠.y, 'Set Sequence Flow')); await g.토큰.길(둠.y, 둠.p); await 길칠(g, 둠.yp); await 때('구매팀장 승인에서 재생을'); await g.토큰.단추(둠.v, 'Trigger Event'); await g.토큰.멈춤(둠.i); await 때('발주 넣기를 지나서'); await g.강조(둠.p); await 때('입고 확인까지 갔네요'); await g.강조(둠.i); await 때('여기서도 재생을'); await g.강조(토큰단추(둠.i, 'Trigger Event')); await g.쉼(300); await g.토큰.단추(둠.i, 'Trigger Event'); }"
     ]
    ]
   },
@@ -337,7 +337,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때, 둠) => {\n    await 때('팀장 승인 옆에 있는'); await g.강조(토큰단추(둠.y, 'Set Sequence Flow')); await g.토큰.길(둠.y, 둠.j); await 길칠(g, 둠.yj); await 때('시작 이벤트에서 한 번'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('구매 담당 승인에서 재생을'); await g.토큰.단추(둠.u, 'Trigger Event'); await g.토큰.멈춤(둠.v); await 때('구매팀장 승인에서도 재생을'); await g.토큰.단추(둠.v, 'Trigger Event'); await g.토큰.끝남(둠.e2); await g.멈춘화면(); await 때('‘반려 종결’에 Finished가'); await g.강조(끝표시(둠.e2)); await 때('발주 넣기는 지나가지'); await g.강조(둠.p); await 때('구매팀장이 늦을 때는'); await g.강조(둠.b, 'box', { 둘레: 6 }); await 때('그럼 이번에는 이'); g.강조끄기();\n  }"
+     "async (g, 때, 둠) => {\n    await g.토큰.끝남(둠.a1); await 때('팀장 승인 옆에 있는'); await g.강조(토큰단추(둠.y, 'Set Sequence Flow')); await g.토큰.길(둠.y, 둠.j); await 길칠(g, 둠.yj); await 때('시작 이벤트에서 한 번'); await g.토큰.단추(둠.s, 'Trigger Event'); await g.토큰.멈춤(둠.u); await 때('구매 담당 승인에서 재생을'); await g.토큰.단추(둠.u, 'Trigger Event'); await g.토큰.멈춤(둠.v); await 때('구매팀장 승인에서도 재생을'); await g.토큰.단추(둠.v, 'Trigger Event'); g.강조끄기(); const 끝 = await g.끝본(둠.e2); await 때('‘반려 종결’에 Finished가'); await g.강조(끝); await 때('발주 넣기는 지나가지'); await g.강조(둠.p); await 때('구매팀장이 늦을 때는'); await g.강조(둠.b, 'box', { 둘레: 6 }); await 때('그럼 이번에는 이'); g.강조끄기();\n  }"
     ]
    ]
   },
@@ -351,7 +351,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 흐름 } = g.포털, 줄 = 흐름.메뉴줄('점셋', '고친 그림 가져오기'); await g.층.사진끄기(); await 때('포털 왼쪽에서'); await g.포털.메뉴(null, 'flows'); await 때('‘내 예비품 구매’를 여세요'); await 보며(g, 흐름.줄(이름)); await g.쉼(250); await 흐름.열기(이름); await 때('이 이름이 적힌 줄'); await 보며(g, 흐름.단추('점셋')); await 때('점 세 개를'); await 흐름.메뉴열기('점셋', '고친 그림 가져오기'); await g.강조(줄); await 때('골라서 방금 받은'); await 흐름.메뉴고르기('점셋', '고친 그림 가져오기'); await g.포털.기다림(흐름.파일칸(), 5); await 흐름.파일고르기(g.파일(고친)); await 때('‘가져오기’를 누르세요'); await 흐름.가져오기();\n    await 때('이 흐름을 열어 놓고'); await g.포털.맨위로(); await 보며(g, 흐름.이름(이름), 'box');\n  }"
+     "async (g, 때) => {\n    const { 흐름 } = g.포털, 줄 = 흐름.메뉴줄('점셋', '고친 그림 가져오기'); await g.층.사진끄기(); await 때('포털 왼쪽에서'); await g.포털.메뉴(null, 'flows'); await g.포털.기다림(흐름.줄(이름), 15); await 때('‘내 예비품 구매’를 여세요'); await 보며(g, 흐름.줄(이름)); await g.쉼(250); await 흐름.열기(이름); await 때('이 이름이 적힌 줄'); await 보며(g, 흐름.단추('점셋')); await 때('점 세 개를'); await 흐름.메뉴열기('점셋', '고친 그림 가져오기'); await 보며(g, 줄); await 때('골라서 방금 받은'); await 흐름.메뉴고르기('점셋', '고친 그림 가져오기'); await g.포털.기다림(흐름.파일칸(), 5); await 흐름.파일고르기(g.파일(고친)); await 때('‘가져오기’를 누르세요'); await 흐름.가져오기();\n    await 때('이 흐름을 열어 놓고'); await g.포털.맨위로(); await 보며(g, 흐름.이름(이름), 'box');\n  }"
     ]
    ]
   },
@@ -365,7 +365,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 흐름, 그림 } = g.포털, 다섯 = [금액, 팀장승인, '「구매팀장 승인」이 늦으면', '승인? — 「구매팀장 승인」 다음', 지연].map(n => 흐름.정할줄(n)); await 때('단계 아홉 개는'); await 보며(g, 흐름.알림('단계 9개는 앞서 정한 그대로입니다.')); await 때('새 단계 두 개를'); await 보며(g, 흐름.알림('새 단계 2개를 정하세요.')); await 때('우리가 새로 그린'); await 그림.둘레(팀장승인, 지연); await g.강조({ 줄들: [await 그림.기호(팀장승인), await 그림.기호(지연)] }); await 때('‘단계 정하기’를 보시면'); await g.포털.맨위로(); await 보며(g, { css: '#flowSteps .phase', 글: '단계 정하기 14 / 19' });\n    await 때('네모 두 개 말고도'); await g.포털.보이기({ css: '#flowPlan' }, .02, { 꼭: true }); await 업무(g).여럿(다섯);\n  }"
+     "async (g, 때) => {\n    const { 흐름, 그림 } = g.포털, 다섯 = [금액, 팀장승인, '「구매팀장 승인」이 늦으면', '승인? — 「구매팀장 승인」 다음', 지연].map(n => 흐름.정할줄(n)); await 때('단계 아홉 개는'); await 보며(g, 흐름.알림('단계 9개는 앞서 정한 그대로입니다.')); await 때('새 단계 두 개를'); await 보며(g, 흐름.알림('새 단계 2개를 정하세요.')); await 때('우리가 새로 그린'); await 그림.둘레(팀장승인, 지연); await g.강조({ 줄들: [await 그림.기호(팀장승인), await 그림.기호(지연)] }); await 때('‘단계 정하기’를 보시면'); await g.포털.맨위로(); await 보며(g, { css: '#flowSteps .phase', 글: '단계 정하기 14 / 19' });\n    await 때('네모 두 개 말고도'); await g.포털.보이기(다섯[0], .3, { 꼭: true }); await 보며(g, 다섯[0]); await 때('그 다섯 군데만'); await g.포털.보이기(다섯.at(-1), .7, { 꼭: true }); await 보며(g, { 묶음: 다섯.slice(1) }); await g.층.글상자(null, ['새로 정할 것 5  =  위에 있는 ‘300만 원 이하?’ 1  +  여기 4'], { x: 776, y: 896 });      // 금액 마름모만 위에 따로 있고 나머지 넷은 목록 아래쪽에 붙어 있다\n  }"
     ]
    ]
   },
@@ -379,7 +379,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 흐름, 창 } = g.포털; await 때('오른쪽 위에 있는 다음'); await 보며(g, 흐름.단추('다음')); await g.쉼(300); await 창.다음(금액 + ' 정하기', 금액); await g.강조(창.제목(금액)); await 때('무엇에 따라 길이'); await 보며(g, 창.물음('무엇에 따라 갈리나요?')); await 때('‘승인한 금액’을 고르세요'); await 창.고르기('fork.var', '승인한 금액'); await g.강조(창.칸('fork.var')); await 때('불량이 나면 얼마나'); g.강조끄기(); }"
+     "async (g, 때) => { const { 흐름, 창 } = g.포털; await 때('오른쪽 위에 있는 다음'); await g.층.글상자끄기(); await 보며(g, 흐름.단추('다음')); await g.쉼(300); await 창.다음(금액 + ' 정하기', 금액); await 보며(g, 창.제목(금액)); await 때('무엇에 따라 길이'); await 보며(g, 창.물음('무엇에 따라 갈리나요?')); await 때('‘승인한 금액’을 고르세요'); await 창.고르기('fork.var', '승인한 금액'); await 보며(g, 창.칸('fork.var')); await 때('불량이 나면 얼마나'); g.강조끄기(); }"
     ]
    ]
   },
@@ -393,7 +393,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const U = 업무(g), 단위 = U.길단위(발주); await 때('발주 넣기로 가는'); await 보며(g, g.포털.창.길(발주)); await 때('‘이하일 때’를'); await g.포털.고르기(U.길비교(발주), '이하일 때'); await g.강조(U.길비교(발주)); await 때('숫자를 적는 칸 옆을'); await 보며(g, 단위); await 때('단위가 만 원이죠'); await g.포털.자리(단위); await g.층.칸확대({ 배: 4, x: 860, y: 420 }); await 때('이렇게 300이라고'); await g.포털.쓰기(U.길수(발주), '300', { 지움: true }); await g.강조(U.길수(발주)); await 때('0을 여섯 개'); g.강조끄기(); await 때('뒤에 있는 단위까지'); await g.층.확대끄기(); await g.강조({ 묶음: [U.길수(발주), 단위] });\n  }"
+     "async (g, 때) => {\n    const U = 업무(g), 단위 = U.길단위(발주); await 때('발주 넣기로 가는'); await 보며(g, g.포털.창.길(발주)); await 때('‘이하일 때’를'); await g.포털.고르기(U.길비교(발주), '이하일 때'); await 보며(g, U.길비교(발주)); await 때('숫자를 적는 칸 옆을'); await 보며(g, 단위); await 때('단위가 만 원이죠'); await g.포털.자리(단위); await g.층.칸확대({ 배: 4, x: 860, y: 420 }); await 때('이렇게 300이라고'); await g.포털.쓰기(U.길수(발주), '300', { 지움: true }); await 보며(g, U.길수(발주)); await 때('0을 여섯 개'); g.강조끄기(); await 때('뒤에 있는 단위까지'); await g.층.확대끄기(); await 보며(g, { 묶음: [U.길수(발주), 단위] });\n  }"
     ]
    ]
   },
@@ -407,7 +407,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 창 } = g.포털; await 때('구매팀장 승인으로 가는'); await 보며(g, 창.길(팀장승인)); await 때('이쪽 화살표에 빗금을'); await 보며(g, { css: '#flowStepBody .flow-road small', 구절: '그림에서 빗금 그은 길' }); await 때('이 창을 닫아'); await g.강조(창.닫기단추('위')); await g.쉼(250); await 창.닫기('위'); }"
+     "async (g, 때) => { const { 창 } = g.포털; await 때('구매팀장 승인으로 가는'); await 보며(g, 창.길(팀장승인)); await 때('이쪽 화살표에 빗금을'); await 보며(g, { css: '#flowStepBody .flow-road small', 구절: '그림에서 빗금 그은 길' }); await 때('이 창을 닫아'); await 보며(g, 창.닫기단추('위')); await g.쉼(250); await 창.닫기('위'); }"
     ]
    ]
   },
@@ -421,7 +421,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 흐름, 창 } = g.포털; await 때('화면 오른쪽 위에'); await 보며(g, 흐름.단추('다음')); await g.쉼(300); await 창.다음(팀장승인 + ' 정하기', 팀장승인); await 때('구매팀장 승인으로 바로'); await g.강조(창.제목(팀장승인)); await 때('‘조치 후보 승인 · 반려’를'); await 창.하는일('조치 후보 승인 · 반려'); await 때('이 일을 맡을 역할은'); await 보며(g, 창.칸('role')); await 때('‘구매팀장’이에요'); await 창.고르기('role', '구매팀장'); await g.강조(창.칸('role')); }"
+     "async (g, 때) => { const { 흐름, 창 } = g.포털; await 때('화면 오른쪽 위에'); await 보며(g, 흐름.단추('다음')); await g.쉼(300); await 창.다음(팀장승인 + ' 정하기', 팀장승인); await 때('구매팀장 승인으로 바로'); await 보며(g, 창.제목(팀장승인)); await 때('‘조치 후보 승인 · 반려’를'); await 창.하는일('조치 후보 승인 · 반려'); await 때('이 일을 맡을 역할은'); await 보며(g, 창.칸('role')); await 때('‘구매팀장’이에요'); await 창.고르기('role', '구매팀장'); await 보며(g, 창.칸('role')); await g.층.글상자(null, ['‘… 모두 구매팀장으로’는 누르지 않아요', '누르면 구매 담당 승인까지 구매팀장이 맡게 돼요'], { x: 560, y: 384 }); }"
     ]
    ]
   },
@@ -435,7 +435,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {      // 하나를 고르면 그것만 남는다. 말이 가리키는 목록을 보이려고 [다른 것으로 바꾸기]를 눌러 편다\n    const { 창 } = g.포털; await 때('방금 고른 일 바로'); await 보며(g, { css: '#flowStepBody [data-kinds-open]' }); await 때('목록이 다시 펴져요'); await g.포털.누르기({ css: '#flowStepBody [data-kinds-open]' }); const 입력 = { css: '#flowStepBody .flow-opt', 글: '담당자 입력', 제목: ['b', '담당자 입력'] }; await g.포털.기다림(입력, 5); await 때('‘담당자 입력’이라는'); await 보며(g, 입력); await 때('반려를 누를 자리가'); g.강조끄기(); await 때('‘조치 후보 승인 · 반려’가'); await 보며(g, 창.고른일('조치 후보 승인 · 반려'));\n  }"
+     "async (g, 때) => {      // 하나를 고르면 그것만 남는다. 말이 가리키는 목록을 보이려고 [다른 것으로 바꾸기]를 눌러 편다\n    const { 창 } = g.포털; await 때('방금 고른 일 바로'); await 보며(g, { css: '#flowStepBody [data-kinds-open]' }); await 때('목록이 다시 펴져요'); await g.층.글상자끄기(); await g.포털.누르기({ css: '#flowStepBody [data-kinds-open]' }); const 입력 = { css: '#flowStepBody .flow-opt', 글: '담당자 입력', 제목: ['b', '담당자 입력'] }; await g.포털.기다림(입력, 5); await 때('‘담당자 입력’이라는'); await 보며(g, 입력); await 때('반려를 누를 자리가'); g.강조끄기(); await 때('‘조치 후보 승인 · 반려’가'); await 보며(g, 창.고른일('조치 후보 승인 · 반려'));\n  }"
     ]
    ]
   },
@@ -449,7 +449,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 흐름, 창 } = g.포털, U = 업무(g); await 때('‘다음’을 눌러서'); await 창.다음('구매팀장 승인 기한', '「구매팀장 승인」이 늦으면'); await 때('붙인 시계는'); await U.기한(1, '일'); await g.강조(U.기한칸()); await 때('그다음에 나오는 ‘승인?’'); await 창.다음('승인?', '승인? — 「구매팀장 승인」 다음'); await 때('‘승인 결과’를 고르고'); await 창.고르기('fork.var', '승인 결과'); await 때('‘승인’이면 발주'); await 창.길고르기(발주, '「승인」일 때'); await 보며(g, 창.길(발주)); await 때('반려 보고로 가고요'); await 보며(g, 창.길('반려 보고'));\n    await 때('‘구매 담당에게 지연 알림’에서는'); await 창.다음(지연); await 때('하는 일을 ‘결과 보고’'); await 창.하는일('결과 보고'); await 때('처리 결과를 ‘승인 지연’으로'); await 창.고르기('cfg.outcome', '승인 지연'); await g.강조(창.칸('cfg.outcome')); await 때('‘더 알릴 사람’은 그대로'); await 보며(g, U.칸이름('더 알릴 사람')); await 때('창을 닫고 나면'); await 창.닫기('위'); await g.포털.보이기({ css: '#flowPlan' }, .1, { 꼭: true }); await 때('열아홉 가지가'); await g.강조(흐름.정할것());\n  }"
+     "async (g, 때) => {\n    const { 흐름, 창 } = g.포털, U = 업무(g); await 때('‘다음’을 눌러서'); await 창.다음('구매팀장 승인 기한', '「구매팀장 승인」이 늦으면'); await 때('붙인 시계는'); await U.기한(1, '일'); await 보며(g, U.기한칸()); await 때('그다음에 나오는 ‘승인?’'); await 창.다음('승인?', '승인? — 「구매팀장 승인」 다음'); await 때('‘승인 결과’를 고르고'); await 창.고르기('fork.var', '승인 결과'); await 때('‘승인’이면 발주'); await 창.길고르기(발주, '「승인」일 때'); await 보며(g, 창.길(발주)); await 때('반려 보고로 가고요'); await 보며(g, 창.길('반려 보고'));\n    await 때('‘구매 담당에게 지연 알림’에서는'); await 창.다음(지연); await 때('하는 일을 ‘결과 보고’'); await 창.하는일('결과 보고'); await 때('처리 결과를 ‘승인 지연’으로'); await 창.고르기('cfg.outcome', '승인 지연'); await 보며(g, 창.칸('cfg.outcome')); await 때('‘더 알릴 사람’은 그대로'); await 보며(g, U.칸이름('더 알릴 사람')); await 때('창을 닫고 나면'); await 창.닫기('위'); await g.포털.보이기(흐름.정할것(), .16, { 꼭: true }); await g.포털.쉼(600); await g.포털.보이기(흐름.정할것(), .16, { 꼭: true });      // 창을 닫으면 위의 안내 칸이 사라지며 한 번 밀린다 — 멈춘 뒤 다시 맞춘다\n    await 때('열아홉 가지가'); await 보며(g, 흐름.정할것()); await 때('다 ‘정함’으로'); await g.강조({ 모두: '#flowPlan .row > .tag' });\n  }"
     ]
    ]
   },
@@ -463,7 +463,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 흐름 } = g.포털; await 때('‘판본 2 등록’을'); await 보며(g, 흐름.단추('등록')); await g.쉼(250); await 흐름.등록(); await 때('‘판본 2 배포’를'); await 보며(g, 흐름.단추('배포')); await g.쉼(250); await 흐름.배포창(); await 때('왜 배포하는지'); await g.강조(흐름.사유칸()); await 때('‘300만 원이 넘으면'); await g.포털.쓰기(흐름.사유칸(), '300만 원이 넘으면 구매팀장 승인을 받으려고'); await 때('‘배포’를 누릅니다'); await 흐름.배포(); await 때('이제부터 새로 여는'); await g.포털.맨위로(); await 보며(g, 흐름.알림('판본 2를 배포했습니다')); }"
+     "async (g, 때) => { const { 흐름 } = g.포털; await 때('‘판본 2 등록’을'); await 보며(g, 흐름.단추('등록')); await g.쉼(250); await 흐름.등록(); await 때('‘판본 2 배포’를'); await 보며(g, 흐름.단추('배포')); await g.쉼(250); await 흐름.배포창(); await 때('왜 배포하는지'); await 보며(g, 흐름.사유칸()); await 때('‘300만 원이 넘으면'); await g.포털.쓰기(흐름.사유칸(), '300만 원이 넘으면 구매팀장 승인을 받으려고'); await 때('‘배포’를 누릅니다'); await 흐름.배포(); await 때('이제부터 새로 여는'); await g.포털.맨위로(); await g.포털.기다림({ css: '#flowHead', 글: '결함 시뮬레이션에서 경보 내기' }, 10); await g.포털.쉼(400); await 보며(g, 흐름.알림('판본 2를 배포했습니다')); }"
     ]
    ]
   },
@@ -477,7 +477,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 설비 } = g.포털, U = 업무(g); await 때('‘유압 설비’에서'); await g.포털.누르기(g.포털.메뉴묶음('유압 설비')); await 때('‘결함 시뮬레이션’을'); await g.포털.메뉴('유압 설비', 'scenario'); await g.포털.기다림(설비.단추('초기화', 삼호기), 15); await 때('아직 들어올 걸로'); const 발주중 = U.사실(삼호기, '발주 중 7개 포함'); if (await g.포털.보이나(발주중)) await g.강조(발주중); else 주의('te0601: 3호기 카드에 「발주 중 7개 포함」이 없다 — 앞 편이 물건이 늦은 건으로 끝나지 않았다');\n    await 때('3호기 카드에서 ‘업무'); await g.강조(설비.단추('초기화', 삼호기)); await g.쉼(300); await U.되돌리기열기(삼호기); await 때('3호기 카드에서만'); await U.되돌리기(삼호기); await g.포털.기다림(U.사실(삼호기, '가용 0개'), 10); await g.강조(U.사실(삼호기, '가용 0개'));\n  }"
+     "async (g, 때) => {\n    const { 설비 } = g.포털, U = 업무(g); await 때('‘유압 설비’에서'); await g.포털.누르기(g.포털.메뉴묶음('유압 설비')); await 때('‘결함 시뮬레이션’을'); await g.포털.메뉴('유압 설비', 'scenario'); await g.포털.기다림(설비.단추('초기화', 삼호기), 15); await 때('아직 들어올 걸로'); const 발주중 = U.사실(삼호기, '발주 중 7개 포함'); if (await g.포털.보이나(발주중)) await 보며(g, 발주중); else 주의('te0601: 3호기 카드에 「발주 중 7개 포함」이 없다 — 앞 편이 물건이 늦은 건으로 끝나지 않았다');\n    await 때('3호기 카드에서 ‘업무'); await 보며(g, 설비.단추('초기화', 삼호기)); await g.쉼(300); await U.되돌리기열기(삼호기); await 때('3호기 카드에서만'); await U.되돌리기(삼호기); await g.포털.기다림(U.사실(삼호기, '가용 0개'), 10); await 보며(g, U.사실(삼호기, '가용 0개'));\n  }"
     ]
    ]
   },
@@ -491,7 +491,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 설비, 건 } = g.포털, U = 업무(g); await 때('‘예비품 구매 시작’을'); await g.강조(설비.단추('시작', 삼호기)); await g.쉼(200); await U.시작(삼호기); await 때('‘처리 건에서 보기’를'); await U.건열기(); await 건.할일기다림(90); await 때('B-OEM에 일곱 개를'); await 보며(g, 건.할일(비오)); await 때('발주 금액이 385만'); await 보며(g, 건.값칸('발주 금액'), 'box', { 둘레: 0 }); await 때('‘승인하면 구매팀장 승인으로'); await 보며(g, 건.할일('승인하면 구매팀장 승인으로 넘어갑니다.')); await 때('그 승인까지 끝나야'); await 보며(g, 건.할일('그 승인까지 끝나면')); await 때('추천받은 안을 그대로'); await 보며(g, 건.승인단추()); await U.넘김();\n  }"
+     "async (g, 때) => {\n    const { 설비, 건 } = g.포털, U = 업무(g); await 때('‘예비품 구매 시작’을'); await 보며(g, 설비.단추('시작', 삼호기)); await g.쉼(200); await U.시작(삼호기); await 때('‘처리 건에서 보기’를'); await U.건열기(); await 건.할일기다림(90); await 때('B-OEM에 일곱 개를'); await 보며(g, 건.할일(비오)); await 때('발주 금액이 385만'); await 보며(g, 건.값칸('발주 금액'), 'box', { 둘레: 0 }); await 때('‘승인하면 구매팀장 승인으로'); await 보며(g, 건.할일('승인하면 구매팀장 승인으로 넘어갑니다.')); await 때('그 승인까지 끝나야'); await 보며(g, 건.할일('그 승인까지 끝나면')); await 때('추천받은 안을 그대로'); await 보며(g, 건.승인단추()); await U.넘김();\n  }"
     ]
    ]
   },
@@ -519,7 +519,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건 } = g.포털, U = 업무(g); await 때('이제 위로 올라가서'); await g.포털.맨위로(); await 때('아까와 똑같이'); await g.강조(U.제목(순정)); await 때('‘앞 단계의 승인’이라는'); await 보며(g, U.앞승인()); await 때('구매 담당이 어느 안을'); await 보며(g, U.앞승인(순정)); await 때('위에 발주 금액도'); await 보며(g, 건.값칸('발주 금액'), 'box', { 둘레: 0 }); await 때('제가 누르는 승인은'); await 보며(g, 건.승인단추()); await 때('줄 오른쪽 끝을'); await 보며(g, { css: '#todoPanel .turn-foot' }); await 때('‘구매팀장 역할로'); await 보며(g, U.역할글());\n  }"
+     "async (g, 때) => {\n    const { 건 } = g.포털, U = 업무(g); await 때('이제 위로 올라가서'); await g.포털.맨위로(); await 때('아까와 똑같이'); await 보며(g, U.제목(순정)); await 때('‘앞 단계의 승인’이라는'); await 보며(g, U.앞승인()); await 때('구매 담당이 어느 안을'); await 보며(g, U.앞승인(순정)); await 때('위에 발주 금액도'); await 보며(g, 건.값칸('발주 금액'), 'box', { 둘레: 0 }); await 때('제가 누르는 승인은'); await 보며(g, 건.승인단추()); await 때('줄 오른쪽 끝을'); await 보며(g, { css: '#todoPanel .turn-foot' }); await 때('‘구매팀장 역할로'); await 보며(g, U.역할글());\n  }"
     ]
    ]
   },
@@ -533,7 +533,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const U = 업무(g); await 때('이 발주안을 반려'); await 보며(g, U.반려단추()); await 때('‘반려’를 누르고'); await U.반려열기(); await 때('‘이번 달 예산이'); await g.포털.쓰기(U.사유칸(), '이번 달 예산이 모자라니 싼 쪽으로 해 주세요'); await 때('‘반려 확정’을'); await U.넘김('반려'); }"
+     "async (g, 때) => { const U = 업무(g); await 때('이 발주안을 반려'); await 보며(g, U.반려단추()); await 때('‘반려’를 누르고'); await U.반려열기(); await 보며(g, U.사유칸()); await 때('‘이번 달 예산이'); await g.포털.쓰기(U.사유칸(), '이번 달 예산이 모자라니 싼 쪽으로 해 주세요'); await 때('‘반려 확정’을'); await 보며(g, U.반려확정()); await g.쉼(300); await U.넘김('반려'); }"
     ]
    ]
   },
@@ -547,7 +547,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await 건.끝나기(60); await 때('처리 결과가 ‘반려’로'); await 보며(g, 건.결과표()); await 때('구매 담당이 승인한 안이'); await g.강조(await U.결과칸(담당승인)); await 때('구매팀장이 반려한 사유가'); await g.강조(await U.결과칸(팀장승인)); await 때('‘흐름 그림’도'); await 건.진행으로(); await 건.보기('흐름 그림'); await 때('아래로 내려가서 반려'); await g.강조(await 그림.기호('반려 보고')); await 때('하고 끝났어요'); await g.강조(await 그림.기호('반려 종결', { 밑이름: true })); await 때('발주 넣기는 지나가지'); await g.강조(await 그림.기호(발주)); await 때('주문이 나가기 전에'); await g.강조(await 그림.기호(팀장승인));\n  }"
+     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await 건.끝나기(60); await 때('처리 결과가 ‘반려’로'); await 보며(g, 건.결과표()); await 때('구매 담당이 승인한 안이'); await 보며(g, await U.결과칸(담당승인)); await 때('구매팀장이 반려한 사유가'); await 보며(g, await U.결과칸(팀장승인)); await 때('‘흐름 그림’도'); await 건.진행으로(); await 건.보기('흐름 그림'); await 때('아래로 내려가서 반려'); await g.강조(await 그림.기호('반려 보고')); await 때('하고 끝났어요'); await g.강조(await 그림.기호('반려 종결', { 밑이름: true })); await 때('발주 넣기는 지나가지'); await g.강조(await 그림.기호(발주)); await 때('주문이 나가기 전에'); await g.강조(await 그림.기호(팀장승인));\n  }"
     ]
    ]
   },
@@ -561,7 +561,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 설비, 건 } = g.포털, U = 업무(g); await 때('‘결함 시뮬레이션’으로'); await g.포털.메뉴('유압 설비', 'scenario'); await U.켜짐('시작', 삼호기); await 때('‘재고 보충 필요’가'); await g.강조(U.알약(삼호기)); await 때('들어올 걸로 잡힌'); await g.강조(U.사실(삼호기, '가용 0개')); await 때('‘예비품 구매 시작’을'); await g.강조(설비.단추('시작', 삼호기)); await g.쉼(200); await U.시작(삼호기); await 때('‘처리 건에서 보기’를'); await U.건열기(); await 건.할일기다림(90); }"
+     "async (g, 때) => { const { 설비, 건 } = g.포털, U = 업무(g); await 때('‘결함 시뮬레이션’으로'); await g.포털.메뉴('유압 설비', 'scenario'); await U.켜짐('시작', 삼호기); await 때('‘재고 보충 필요’가'); await 보며(g, U.알약(삼호기)); await 때('들어올 걸로 잡힌'); await 보며(g, U.사실(삼호기, '가용 0개')); await 때('‘예비품 구매 시작’을'); await 보며(g, 설비.단추('시작', 삼호기)); await g.쉼(200); await U.시작(삼호기); await 때('‘처리 건에서 보기’를'); await U.건열기(); await 건.할일기다림(90); }"
     ]
    ]
   },
@@ -589,7 +589,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건 } = g.포털, U = 업무(g); await 보며(g, U.다른안단추()); await 때('‘다른 안 고르기’를'); await U.다른안(); await U.안접펴기(순정, false); await 때('‘대체 승인 공급사 발주’를'); await 보며(g, U.안이름(대체)); await g.쉼(250); await U.안고르기(대체); await 때('A정밀이에요'); await 보며(g, U.안구절(대체, 'A정밀 (저가)')); await 때('이쪽이 더 많이'); await 보며(g, { 줄들: [U.안점수(순정), U.안점수(대체)] }); await 때('공급사에 내야 하는'); await g.강조(await U.안칸(대체, '발주 금액')); await 때('이 안으로 사 보겠습니다'); await g.포털.맨위로(); await g.강조(U.제목(대체));\n    if ((await U.글(건.할일())).includes('구매팀장 승인으로 넘어갑니다')) 주의('te0703: 245만 원짜리를 골랐는데 승인 카드가 아직 구매팀장 이야기를 한다');\n  }"
+     "async (g, 때) => {\n    const { 건 } = g.포털, U = 업무(g); await 보며(g, U.다른안단추()); await 때('‘다른 안 고르기’를'); await U.다른안(); await U.안접펴기(순정, false); await 때('‘대체 승인 공급사 발주’를'); await 보며(g, U.안이름(대체)); await g.쉼(250); await U.안고르기(대체); await 때('A정밀이에요'); await 보며(g, U.안구절(대체, 'A정밀 (저가)')); await 때('이쪽이 더 많이'); await 보며(g, { 줄들: [U.안점수(순정, '420만 원'), U.안점수(대체, '475만 원')] }); await 때('공급사에 내야 하는'); await 보며(g, await U.안칸(대체, '발주 금액')); await 때('이 안으로 사 보겠습니다'); await g.포털.맨위로(); await 보며(g, U.제목(대체));\n    if ((await U.글(건.할일())).includes('구매팀장 승인으로 넘어갑니다')) 주의('te0703: 245만 원짜리를 골랐는데 승인 카드가 아직 구매팀장 이야기를 한다');\n  }"
     ]
    ]
   },
@@ -631,7 +631,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 건 } = g.포털, U = 업무(g); await g.포털.맨위로(); await 때('‘미달’이라고'); await g.강조(건.결과표()); await 때('‘입고 수량’을 보세요'); await g.강조(await U.결과칸('입고 수량')); await 때('나머지 한 개는'); g.강조끄기(); await 때('‘검수 불합격 · 반품’이라고'); await g.강조(await U.결과칸('검수 불합격 · 반품')); await 때('이론에서 A공급사'); g.강조끄기(); }"
+     "async (g, 때) => { const { 건 } = g.포털, U = 업무(g); await g.포털.맨위로(); await 때('‘미달’이라고'); await 보며(g, 건.결과표()); await 때('‘입고 수량’을 보세요'); await 보며(g, await U.결과칸('입고 수량')); await 때('나머지 한 개는'); g.강조끄기(); await 때('‘검수 불합격 · 반품’이라고'); await 보며(g, await U.결과칸('검수 불합격 · 반품')); await 때('이론에서 A공급사'); g.강조끄기(); }"
     ]
    ]
   },
@@ -659,7 +659,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await g.층.글상자끄기(); await 때('입고 확인을 지나서'); await g.강조(await 그림.기호(입고)); await 때('부족 보고로 내려갔고'); await g.강조(await 그림.화살표('모두 합격?', 부족), 'band'); await 때('‘부족 종결’에서'); await g.강조(await 그림.기호('부족 종결', { 밑이름: true })); await 때('‘닫기’를 누르고'); await g.강조(U.그림닫기()); await g.쉼(250); await 그림.전체닫기(); await 때('‘목록’으로 바꿔서'); await 건.보기('목록'); await 때('일곱 개를 발주했는데'); await 보며(g, 건.줄글(부족, '7개를 발주했지만 6개만 입고됐습니다')); await 때('불합격해서 반품했다고'); await 보며(g, 건.줄글(부족, '1개는 검수에서 불합격해 반품했습니다')); await 때('만들어 둔 자리에'); await 보며(g, 건.줄(부족));\n  }"
+     "async (g, 때) => {\n    const { 건, 그림 } = g.포털, U = 업무(g); await g.층.글상자끄기(); await 때('입고 확인을 지나서'); await g.강조(await 그림.기호(입고)); await 때('부족 보고로 내려갔고'); await g.강조(await 그림.화살표('모두 합격?', 부족), 'band'); await 때('‘부족 종결’에서'); await g.강조(await 그림.기호('부족 종결', { 밑이름: true })); await 때('‘닫기’를 누르고'); await 보며(g, U.그림닫기()); await g.쉼(250); await 그림.전체닫기(); await 때('‘목록’으로 바꿔서'); await 건.보기('목록'); await 때('일곱 개를 발주했는데'); await 보며(g, 건.줄글(부족, '7개를 발주했지만 6개만 입고됐습니다')); await 때('불합격해서 반품했다고'); await 보며(g, 건.줄글(부족, '1개는 검수에서 불합격해 반품했습니다')); await 때('만들어 둔 자리에'); await 보며(g, 건.줄(부족));\n  }"
     ]
    ]
   },
@@ -673,7 +673,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => { const { 건 } = g.포털, U = 업무(g); await 때('지금 다시 발주할'); await 보며(g, 건.줄글(부족, '지금 다시 발주할 것은 없습니다')); await 때('위에 있는 가용 재고를'); await g.포털.맨위로(); await g.강조(await U.결과칸('가용 재고')); await 때('두 개였어요'); await g.강조(U.결과구절('재주문점 2개 이상')); await 때('그래도 우리가 돈을'); await g.강조(await U.결과칸('입고 수량')); await 때('구매 담당에게 한 개가'); await g.강조(await U.결과칸('검수 불합격 · 반품')); await 때('어떻게 마저 받을지는'); g.강조끄기(); }"
+     "async (g, 때) => { const { 건 } = g.포털, U = 업무(g); await 때('지금 다시 발주할'); await 보며(g, 건.줄글(부족, '지금 다시 발주할 것은 없습니다')); await 때('위에 있는 가용 재고를'); await g.포털.맨위로(); await 보며(g, await U.결과칸('가용 재고')); await 때('두 개였어요'); await 보며(g, U.결과구절('재주문점 2개 이상')); await 때('그래도 우리가 돈을'); await 보며(g, await U.결과칸('입고 수량')); await 때('구매 담당에게 한 개가'); await 보며(g, await U.결과칸('검수 불합격 · 반품')); await 때('어떻게 마저 받을지는'); g.강조끄기(); }"
     ]
    ]
   },
@@ -687,7 +687,7 @@
    "ops": [
     [
      "코드",
-     "async (g, 때) => {\n    const { 흐름, 그림 } = g.포털, 그림칸 = { css: '#flowPicture .flow-canvas' }; g.강조끄기(); await 때('정기 정비도 예비품'); await g.포털.메뉴(null, 'flows'); await 흐름.열기(정비흐름); await 때('들은 대로 한번'); await 보며(g, 그림칸); await 때('부품도 사 봤고요'); await 흐름.열기(이름); await 보며(g, 그림칸); await 때('나중에 구매팀장 승인도'); await 그림.전체(); await 때('그 자리를 찾아서'); await g.강조(await 그림.둘레(금액, 팀장승인, 지연));\n  }"
+     "async (g, 때) => {\n    const { 흐름, 그림 } = g.포털, 그림칸 = { css: '#flowPicture .flow-canvas' }; g.강조끄기(); await 때('정기 정비도 예비품'); await g.포털.메뉴(null, 'flows'); await 흐름.열기(정비흐름); await 때('들은 대로 한번'); await 보며(g, 그림칸); await 때('부품도 사 봤고요'); await 흐름.열기(이름); await 보며(g, 그림칸); await 때('나중에 구매팀장 승인도'); await 그림.전체(); await 때('그 자리를 찾아서'); await g.강조({ 묶음: [await 그림.기호(금액, { 밑이름: true }), await 그림.기호(팀장승인), await 그림.기호('승인?', { 곁: 팀장승인, 밑이름: true }), await 그림.기호(지연), await 그림.기호('알림 보냄', { 곁: 지연, 밑이름: true })] });\n  }"
     ]
    ]
   },

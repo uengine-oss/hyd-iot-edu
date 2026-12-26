@@ -7,7 +7,7 @@ import json, os, subprocess, sys
 from pathlib import Path
 여기 = Path(__file__).resolve().parent; sys.path.insert(0, str(여기 / '촬영도구'))
 from 창찍기 import 크롬, 저장
-둘 = 여기.parents[4] / '작업/촬영/bpmn/사진/통합_10_07'; 포털 = os.environ.get('HYD_PORTAL', 'http://127.0.0.1:18088/'); 시뮬, 건 = 포털 + '#/scenario', 포털 + '#/instances'; 줄높이 = 52; 포트 = 9472
+둘 = 여기.parents[4] / '작업/촬영/bpmn/사진/통합_10_07'; 포털 = os.environ.get('HYD_PORTAL', 'http://127.0.0.1:18088/'); 시뮬, 건 = 포털 + '#/scenario', 포털 + '#/instances'; 줄높이 = 52; 포트들 = iter(range(9472, 9480))      # 창마다 다른 포트를 준다 — 막 닫은 창의 포트로 바로 띄우면 크롬이 답하지 않는다
 자리 = {}
 
 
@@ -25,9 +25,11 @@ def 찍기(w, 이름): w.쉼(1); im = w.찍기(); 저장(im.crop((0, 0, im.width
 
 
 for 머리, 첫주소 in (('둘', 시뮬), ('건', 건)):
+    포트 = next(포트들)
     with 크롬(첫주소, 기다림=7, 포트=포트) as w:
         if 머리 == '둘': 자리['하나'] = [찍기(w, '하나')]
         subprocess.run(['node', str(여기 / '촬영도구/탭열기.mjs'), str(포트), 시뮬, '뒤에'], check=True); w.쉼(3); 첫 = 찍기(w, 머리 + '_첫째')
+    포트 = next(포트들)
     with 크롬(첫주소, 기다림=7, 포트=포트) as w:
         subprocess.run(['node', str(여기 / '촬영도구/탭열기.mjs'), str(포트), 시뮬], check=True); w.쉼(3); 둘째 = 찍기(w, 머리 + '_둘째')
     if 둘째[0] <= 첫[0]: raise SystemExit(f'둘째 탭이 첫 탭보다 왼쪽에 있다 {첫} {둘째}')

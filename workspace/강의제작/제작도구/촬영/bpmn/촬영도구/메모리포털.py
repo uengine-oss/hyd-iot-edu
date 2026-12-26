@@ -1,6 +1,7 @@
 """도커 없이 흐름 화면이 정말로 도는 포털을 이 PC 안에 띄운다 — 진짜 포털이 비기 전에, 흐름을 가져와 단계를 정하고 등록 · 배포하는 절을 미리 리허설할 때 쓴다.
 화면은 it/portal/www 그대로이고 답은 실제 서버 코드(workspace/개발/tests/memory_flows)가 낸다. 처리 건 · 설비 · 알림은 없다(빈 답) — 고장 내기 · 승인 · 진행 상황 절은 여기서 못 돌고, 홈 화면에는 「NaN」 · 「읽기 실패」가 보인다.
-띄우기(저장소 루트, 창 하나를 차지한다): PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/촬영/bpmn/촬영도구/메모리포털.py [포트 18188]
+띄우기(저장소 루트, 창 하나를 차지한다): PYTHONUTF8=1 PYTHONDONTWRITEBYTECODE=1 .venv314/Scripts/python.exe workspace/강의제작/제작도구/촬영/bpmn/촬영도구/메모리포털.py [포트 18188] [만든 에이전트 이름 …]
+  에이전트 이름을 주면 앞 편에서 만들어 둔 것으로 치고 그 이름을 고를 수 있게 한다(단계의 「누가 맡나요?」 — 예: 18190 "내 인계안 에이전트").
   포트는 진짜 포털(8088 · 18088)과 다르게 준다. 켤 때마다 처음 상태(가져온 흐름 없음)라, 처음부터 다시 돌리려면 껐다 켠다. 끄기는 Ctrl+C, 뒤에서 띄웠으면 그 번호로 끈다(파이썬이 자식을 하나 더 띄우니 포트가 비었는지 본다)
 리허설(촬영도구 폴더): HYD_PORTAL=http://127.0.0.1:18188/ SEAT=<자리> TAKE_SHOTS=1 bash rec.sh rehearse <이름> <편> <구간,…>"""
 import json, mimetypes, re, sys, threading
@@ -11,7 +12,8 @@ import memory_flows
 from urllib.parse import parse_qs
 from 목록대역 import page as 목록쪽
 class 끼움: setattr = staticmethod(setattr)
-P = memory_flows.portal(끼움); WWW = R / 'it/portal/www'; 빈목록 = ('todolist', 'instances', 'notices', 'incidents', 'patterns', '/api/agents'); 잠금 = threading.Lock()
+P = memory_flows.portal(끼움); 만든 = sys.argv[2:]; WWW = R / 'it/portal/www'; 빈목록 = ('todolist', 'instances', 'notices', 'incidents', 'patterns', '/api/agents'); 잠금 = threading.Lock()
+for k, 이름 in enumerate(만든): P.repo.users.append({'id': f'agent:made-{k}', 'username': 이름, 'role': 'agent', 'is_agent': True, 'agent_type': 'agent', 'goal': None, 'tools': 'neo4j,enterprise,hyd-dmn', 'tenant_id': memory_flows.TENANT})
 
 
 class 답(BaseHTTPRequestHandler):
@@ -28,6 +30,7 @@ class 답(BaseHTTPRequestHandler):
             return s.보냄(200, f.read_bytes(), (mimetypes.guess_type(f.name)[0] or 'text/plain') + '; charset=utf-8') if f.is_file() and f.is_relative_to(WWW) else s.보냄(404)
         if 길.endswith('/stream'): return s.보냄(204)
         if 길 == '/svc/process/api/instances': return s.보냄(200, json.dumps(목록쪽([], parse_qs(물음)), ensure_ascii=False).encode())
+        if 길 == '/svc/process/api/agents' and s.command == 'GET': return s.보냄(200, json.dumps([{'id': f'agent:made-{k}', 'name': n} for k, n in enumerate(만든)], ensure_ascii=False).encode())
         if 길.startswith('/svc/process'):
             with 잠금: r = P.client.request(s.command, 길.split('/svc/process', 1)[1] + (f'?{물음}' if 물음 else ''), json=몸)
             if r.status_code != 404 or r.json().get('detail') != 'Not Found': return s.보냄(r.status_code, r.content, r.headers.get('content-type', 'application/json'))

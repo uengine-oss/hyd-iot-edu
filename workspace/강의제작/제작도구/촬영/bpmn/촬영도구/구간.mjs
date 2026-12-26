@@ -4,7 +4,7 @@
 //   때   await 때('대사 속 구절') — 그 구절을 말하기 0.3초 앞까지 기다린다. 산 음성의 글자 시각을 쓰고, 없으면 글자 수로 어림한다. 구절은 그 큐에 한 번만 나와야 하고 차례대로여야 한다
 //   둠   구간 사이에 넘길 값(기호 id 같은 것) — 구간이 끝나면 파일로 남고 다음 구간이 읽는다. 앞 구간부터 다시 돌리면 새로 적힌다
 import fs from 'node:fs/promises'; import path from 'node:path'; import { fileURLToPath, pathToFileURL } from 'node:url';
-import { 손 as 손만들기 } from './녹화손.mjs'; import { 그림판 } from './그림판.mjs'; import { 토큰판 } from './토큰판.mjs'; import { 층 as 층만들기 } from './층.mjs'; import { 포털판, 찾아재기 } from './포털판.mjs';
+import { 손 as 손만들기 } from './녹화손.mjs'; import { 그림판 } from './그림판.mjs'; import { 토큰판 } from './토큰판.mjs'; import { 층 as 층만들기 } from './층.mjs'; import { 포털판, 찾아재기 } from './포털판.mjs'; import { 깨우기 } from './깨움.mjs';
 const 여기 = path.dirname(fileURLToPath(import.meta.url)), 앞당김 = 300;
 const 설정 = JSON.parse(await fs.readFile(process.env.HYD_BROWSER_CONFIG || path.join(여기, 'config.json'), 'utf8')), 화면 = { 폭: 설정.viewport.width, 높이: 설정.viewport.height, 배: 설정.viewport.deviceScaleFactor }, 일터 = path.resolve(여기, 설정.work), 음성 = path.resolve(여기, 설정.audio), 끝화면 = (이름, n) => path.join(일터, '끝화면', `${이름}_${n}.png`);
 
@@ -61,6 +61,7 @@ export async function seg(ctx, n) {
   const 큐들 = 큐글.cues.filter(q => q.segment === n); if (!큐들.length) throw Error(`${ctx.cueFile}: 구간 ${n} 큐 없음`);
   const 둠파일 = path.join(일터, '둠', 이름 + '.json'); await fs.mkdir(path.dirname(둠파일), { recursive: true }); await fs.mkdir(path.join(일터, '받은파일'), { recursive: true });
   const 둠 = n === 큐글.cues[0].segment && !ctx.resuming ? {} : JSON.parse(await fs.readFile(둠파일, 'utf8').catch(() => '{}')), g = 묶음(ctx, 편, 이름);
+  await 깨우기(g.손.진짜);      // 좁은 자리만 바뀐 화면도 끝까지 찍히게(깨움.mjs 머리말)
   // 녹화 밖에서 화면을 만든다(첫 구간의 페이지 열기 같은 것). 여기서 누르고 끈 것은 영상에 없으므로 화살표 기록에 남기지 않고, 화살표는 녹화가 시작할 자리로 되돌린다
   if (편.준비?.[n] && !ctx.resuming) {
     const { recordMotion, recordClick, virtualPointer: 시작 } = ctx; ctx.recordMotion = ctx.recordClick = () => {};

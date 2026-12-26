@@ -5,7 +5,7 @@
 //   nd0309: async (g, 때) => { const { 창 } = g.포털; await 때('‘조치 후보 승인 · 반려’를'); await 창.하는일('조치 후보 승인 · 반려'); await 때('‘운전원’으로 정합니다'); await 창.고르기('role', '운전원'); await g.강조(창.칸('role')); },
 //   하는 것(다음 · 누가 · 하는일 · 고르기 · 가져오기 · 등록 · 배포 · 승인 …)은 누르고 그 결과가 화면에 나올 때까지 기다린다. 메뉴고르기 · 복구는 누르기만 하니 뒤에 g.포털.기다림을 붙인다.
 //   가리키는 것(단추 · 칸 · 물음 · 줄 · 알림 …)은 자리만 말한다 — 보며 · g.강조 · g.포털.누르기에 준다. 그림의 기호 · 둘레 · 화살표 · 지금표만은 그때 자리를 재어 오므로 await를 붙인다: g.강조(await 그림.기호('운전원 승인'))
-//   보며(g, 대상, 모양, 옵) = 화면 밖이면 굴려 들인 뒤 강조. 모양을 안 주면 구절은 형광띠, 나머지는 네모. 이미 보이는 것은 g.강조로 충분하다.
+//   보며(g, 대상, 모양, 옵) = 화면 밖이면 굴려 들인 뒤 강조. 모양을 안 주면 구절은 형광띠, 나머지는 네모. 네모는 포털의 좁은 줄 간격에 맞춰 바짝 두르니, 포털 화면에서는 g.강조보다 이것을 쓴다.
 //
 //   g.포털.흐름  흐름 화면   파일고르기(파일) → 가져오기() · 줄(이름) · 정할것() · 정할줄(이름) · 알림(구절) · 고칠곳(구절) · 단추('등록') · 등록() · 배포창() → 배포() · 메뉴열기('점셋', '고친 그림 가져오기') → 메뉴고르기(같은 것) · 경보줄(이름) · 경보판닫기()
 //   g.포털.창    단계 창     다음('냉각 명령') → 누가('AI') → 하는일('판단 · 제안') → 고르기('agent', '냉각 긴급 대응 에이전트') → 닫기(). 짚을 때는 제목(이름) · 물음(글) · 고른일(글) · 칸(이름) · 안내(구절) · 길(이름)
@@ -17,15 +17,41 @@
 // 리허설에서 실제로 걸렸던 것
 //   - 단계 창이 떠 있는 동안에는 뒤 화면을 굴릴 수 없다. 창을 띄운 채 뒤의 그림을 짚으려면 창을 열기 전에 g.포털.맨위로()를 하고, 그림은 { 그대로: true }로 잰다. 창에 가린 오른쪽 네모는 짚어도 보이지 않는다.
 //   - 값을 넣으면 맨 위에 안내가 끼어들며 칸이 아래로 밀린다. g.포털.기다림(창.안내(…))으로 안내가 나온 것을 본 뒤에 강조를 건다 — 먼저 걸면 네모가 옛 자리에 남는다.
+//   - 하는일 · 고르기 · 길고르기 · 역할더하기는 저장이 끝날 때까지(1초 안팎) 기다린다. 창 안의 칸을 g.포털.누르기로 바로 눌렀으면 뒤에 창.저장됨()을 붙인다.
+//   - 화면이 말보다 먼저 지나가 버리는 자리(진단이 끝남 · 명령이 나감 · 유온이 내려감)는 아래 「붙든 화면 뒤에서 일하기」로 그때 찍어 두었다가 말이 닿을 때 보인다(본보기 nd0704 · nd0803 · nd0805). 가장 빠른 날과 느린 날을 산 음성 길이대로 미리 돌려 보는 길은 9~11회차 작업 폴더의 녹화/09_07/도구/되감기포털.py · 말길이.mjs 머리말에 있다.
 //   - 고르는 목록의 펼친 모습은 녹화에 없다. 무엇이 있는지 말로 읽는 자리는 g.포털.목록글(칸)을 g.층.글상자로 띄운다(본보기 nd0402).
 //
 // 포털이 아직 비지 않았으면 메모리포털.py로 흐름 화면 절(가져오기 ~ 배포)을 먼저 리허설한다. 띄우는 명령은 그 파일 머리말에 있다. 고장 · 승인 · 처리 건 절은 진짜 포털에서만 돈다.
-import { 선길 } from './선길.mjs';
+import fs from 'node:fs/promises'; import path from 'node:path'; import { 선길 } from './선길.mjs';
 const 같게 = t => t.replace(/\s/g, '');
-export async function 보며(g, 대상, 모양 = 대상.구절 ? 'band' : 'box', 옵 = {}) {
+export async function 보며(...값) { await (await 미리(...값))(); }
+// 자리를 지금 재어 두고, 강조는 돌려준 것을 부를 때 건다. 다음 큐로 넘길 때는 돌려준 것의 .잰을 둠에 넣고 g.강조(...둠.표)로 건다. 곧 바뀔 화면을 붙들어 놓고(g.멈춘화면) 말하는 동안 차례로 짚을 때 쓴다(본보기 nd0805): const 표 = await 미리(g, 건.결과표()); await g.멈춘화면(); … await 표();
+export async function 미리(g, 대상, 모양 = 대상.구절 ? 'band' : 'box', 옵 = {}) {
   const L = (대상.줄들 || 대상.묶음 || [대상]).filter(x => x.css); if (L.length) { await g.포털.보이기(L.at(-1)); if (L.length > 1) await g.포털.보이기(L[0]); }
-  await g.강조(대상, 모양, 옵);
+  // 완성본의 선은 상자보다 프레임 8px 바깥에 그려진다. 포털은 줄이 촘촘해 g.강조의 기본 둘레(5)로는 위아래 글자를 긋는다 — 위아래는 바짝(-3), 첫 글자에 닿지 않게 좌우는 4 넓힌다. 더 좁거나 넓어야 하는 대상은 제 둘레 · 좌우 · 밑줄임을 갖는다(목록 줄 · 알약 표시)
+  if (모양 !== 'box' || 옵.둘레 !== undefined || !L.length) { const 잰 = 대상.구절 && !대상.줄들 ? { 줄들: (await g.포털.자리(대상)).줄 } : 대상; return 걸기(g, [잰, 모양, 모양 === 'box' ? { 둘레: 0, ...옵 } : 옵]); }
+  const { 둘레 = -3, 좌우 = 4, 밑줄임 = 0 } = L[0], 넓힘 = async x => { const b = await g.상자(x); return { x: b.x - 좌우, y: b.y, w: b.w + 좌우 * 2, h: b.h - 밑줄임 }; };
+  const 잰 = 대상.줄들 ? { 줄들: await Promise.all(대상.줄들.map(넓힘)) } : await 넓힘(대상); return 걸기(g, [잰, 'box', { ...옵, 둘레 }]);
 }
+const 걸기 = (g, 잰) => Object.assign(() => g.강조(...잰), { 잰 });
+// 화면의 글에서 그때그때 달라지는 값이 든 구절을 찾는다: 구절: await 글찾기(g, '#instRecord', /WO-[\w-]+/)
+export async function 글찾기(g, css, 꼴) { const 글 = await g.손.진짜.evaluate(([css, 꼴]) => new RegExp(꼴).exec([...document.querySelectorAll(css)].map(e => e.textContent).join('\n'))?.[0], [css, 꼴.source]); if (!글) throw Error(`화면에 ${꼴}이 없다: ${css}`); return 글; }
+
+// ───────── 붙든 화면 뒤에서 일하기. 차례: await g.멈춘화면() → 뒤누르기 · 뒤굴리기로 진짜 화면을 그 자리까지 데려간다(화살표도 누름도 기록에 남지 않는다) → 사진 = await 뒤찍기(g, 'nd0704_1') → 말이 닿을 때 await 얹기(g, 사진) → 다 쓰면 g.층.사진끄기()
+// 찍는 동안만 붙든 사진을 숨기고, 그 사이(0.3초쯤) 녹화를 쉰다 — 영상에는 앞 프레임이 그대로 이어지고 숨긴 순간은 남지 않는다. 그래서 화면을 붙들지 않았으면 멈춘다. 찍은 사진은 <일터>/뒤/에 둔다
+const 뒤하기 = (g, 하기, 값) => g.손.진짜.evaluate(하기, 값);
+export async function 뒤누르기(g, css) { if (!await 뒤하기(g, s => { const e = document.querySelector(s); e?.click(); return !!e; }, css)) throw Error('뒤에서 누를 것이 없다 ' + css); }
+export const 뒤굴리기 = (g, y) => 뒤하기(g, y => { const e = document.scrollingElement, 앞 = e.scrollTop; e.style.scrollBehavior = 'auto'; e.scrollTop = y; return 앞; }, y);      // 굴리기 앞의 자리를 돌려준다
+export const 뒤진행으로 = g => 뒤하기(g, () => { const e = document.scrollingElement; e.style.scrollBehavior = 'auto'; e.scrollTop = e.scrollHeight - innerHeight < 60 ? 0 : e.scrollTop + document.querySelector('#instDetail .case-progress > header').getBoundingClientRect().y - 78; });      // 건.진행으로()와 같은 자리로
+export async function 뒤찍기(g, 이름) {
+  const 숨김 = v => 뒤하기(g, v => new Promise(끝 => { const r = document.getElementById('hyd-layer'); if (!r?.querySelector('#hyd-photo')) return 끝(false); r.style.visibility = v ? 'hidden' : ''; requestAnimationFrame(() => requestAnimationFrame(() => 끝(true))); }), v);
+  const 녹화 = !g.ctx.rehearsal && !!g.ctx.recordWait, 둘곳 = path.join(g.파일(''), '..', '뒤'), 새 = `${이름}_${Date.now()}.png`; await fs.mkdir(둘곳, { recursive: true }); for (const f of await fs.readdir(둘곳)) if (f.startsWith(이름 + '_')) await fs.rm(path.join(둘곳, f), { force: true });
+  if (녹화) await g.ctx.p.cdp('Page.stopScreencast');
+  try { if (!await 숨김(true)) throw Error('뒤찍기: 화면을 붙들지 않았다(g.멈춘화면 뒤에 부른다)'); await fs.writeFile(path.join(둘곳, 새), await g.손.진짜.screenshot({ type: 'png' })); }
+  finally { await 숨김(false); if (녹화) await g.ctx.p.cdp('Page.startScreencast', { format: 'jpeg', quality: 85, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 }); }
+  return '../../뒤/' + 새;
+}
+export const 얹기 = (g, 사진, 녹임 = 0) => g.층.사진(사진, { 녹임 });
 
 // ───────── 흐름(왼쪽 목록 · 고른 흐름의 머리와 정할 것 · 가져오기 · 등록 · 배포)
 export class 흐름화면 {
@@ -33,7 +59,8 @@ export class 흐름화면 {
   줄(이름) { return { css: '#flowList .row', 글: 이름, 제목: ['.row-title', 이름] }; }
   줄표(이름) { return { css: '.tag', 안: '#flowList .row', 안제목: ['.row-title', 이름] }; }      // 「운영 중」 같은 알약
   이름(글) { return { css: '#flowHead .pane-title h2', 구절: 글 }; }
-  상태() { return { css: '#flowHead .pane-title h2 > .tag' }; }
+  밑글(구절) { return { css: '#flowHead .pane-title', 구절 }; }      // 이름 아래 줄의 「운영 판본 1」 · 「판본 2는 아직 배포하지 않았습니다」
+  상태(글) { return { css: '#flowHead .pane-title h2 > .tag', 좌우: 1, ...(글 ? { 글 } : {}) }; }      // 배포한 뒤 1초쯤 늦게 바뀐다 — 바뀔 글을 주고 기다림에 쓴다
   정할것() { return { css: '#flowPlan > h3' }; }      // 「정할 것 9 / 9」 — 아홉 줄이 이 아래에 있다
   정할줄(이름) { return { css: '#flowPlan .row', 글: 이름, 제목: ['.row-title', 이름] }; }
   정할표(이름) { return { css: '.tag', 안: '#flowPlan .row', 안제목: ['.row-title', 이름] }; }
@@ -61,7 +88,7 @@ export class 흐름화면 {
   창글(구절) { return { css: '#deployEffects', 구절 }; }
   사유칸() { return { css: '#deployReason' }; }
   배포단추() { return { css: '#flowDeployDo' }; }
-  // 배포 창의 마지막 단추([배포] · [내리기])를 누르고 끝난 글이 나올 때까지. 끝글 = '배포했습니다' | '내렸습니다'
+  // 배포 창의 마지막 단추([배포] · [내리기])를 누르고 끝난 글이 나올 때까지. 창은 「배포 중 · n초」로 2~3초 더 열려 있다가, 닫히면서 끝난 글과 새 머리(운영 판본 N)가 함께 나온다(main 011b4db55) — 그래서 창이 닫힌 것부터 본다. 끝글 = '배포했습니다' | '내렸습니다'
   async 배포(끝글 = '배포했습니다') { await this.포.누르기(this.배포단추()); const r = await this.포.될때까지(() => { const m = document.querySelector('#deployError .alert'); return m ? { 탈: m.textContent.trim() } : !document.querySelector('#flowDeploy[open]') ? { 됨: true } : null; }, null, 30, '배포가 끝나기'); if (r.탈) throw Error('배포하지 못했다 — ' + r.탈); await this.#알림글(끝글, '못했습니다'); }
   경보줄(이름) { return { css: '#deployRoutes tbody tr', 글: 이름 }; }      // 「경보별 운영 흐름」 판
   async 경보판닫기() { await this.포.누르기({ css: '#deployRoutesBox [data-routes-close]' }); await this.포.될때까지(() => !document.querySelector('#deployRoutesBox[open]'), null, 5, '경보별 운영 흐름이 닫히기'); }
@@ -91,13 +118,14 @@ export class 단계창 {
   // 「이 단계에서 무엇을 하나요?」에서 하나를 고른다. 고르면 그 하나만 남는다. 처음 보이는 것에 없으면 「다른 종류 보기」를 편다
   async 하는일(글) {
     if (await this.포.보이나(this.고른일(글))) return; if (await this.포.보이나({ css: '#flowStepBody [data-kinds-open]' })) await this.포.누르기({ css: '#flowStepBody [data-kinds-open]' });
-    const 카드 = { css: '#flowStepBody .flow-opt', 글, 제목: ['b', 글] }; if (!await this.포.보이나(카드)) await this.포.누르기({ css: '#flowStepBody .flow-more > summary' }); await this.포.누르기(카드); await this.포.기다림(this.고른일(글), 5);
+    const 카드 = { css: '#flowStepBody .flow-opt', 글, 제목: ['b', 글] }; if (!await this.포.보이나(카드)) await this.포.누르기({ css: '#flowStepBody .flow-more > summary' }); await this.포.누르기(카드); await this.포.기다림(this.고른일(글), 5); await this.저장됨();
   }
-  async 고르기(칸, 글) { await this.포.고르기(this.칸(칸), 글); }
-  async 길고르기(이름, 글) { await this.포.고르기(this.길칸(이름), 글); }
+  // 고르면 저장되고, 서버의 답이 온 뒤 창 안이 통째로 다시 그려진다. 그 사이에 칸을 재면 「안 보인다」로 멈추거나 네모가 옛 자리에 남으므로, 저장이 끝난 것까지 보고 넘어간다
+  async 고르기(칸, 글) { await this.포.고르기(this.칸(칸), 글); await this.저장됨(); }
+  async 길고르기(이름, 글) { await this.포.고르기(this.길칸(이름), 글); await this.저장됨(); }
   // 「더 알릴 사람」에 역할 한 줄을 더하고 고른다
   더하기단추() { return { css: '#flowStepBody [data-cfg-add="notify"]' }; }
-  async 역할더하기() { const n = await this.포.손.진짜.evaluate(() => document.querySelectorAll('#flowStepBody [data-f^="cfg.notify."][data-f$=".role"]').length); await this.포.누르기(this.더하기단추()); await this.포.기다림(this.칸(`cfg.notify.${n}.role`), 5); return n; }
+  async 역할더하기() { const n = await this.포.손.진짜.evaluate(() => document.querySelectorAll('#flowStepBody [data-f^="cfg.notify."][data-f$=".role"]').length); await this.포.누르기(this.더하기단추()); await this.포.기다림(this.칸(`cfg.notify.${n}.role`), 5); await this.저장됨(); return n; }
   async 닫기(어디 = '아래') { await this.포.누르기(this.닫기단추(어디)); await this.포.될때까지(() => !document.querySelector('#flowStep[open]'), null, 5, '단계 창이 닫히기'); await this.저장됨(); }
   저장됨() { return this.포.될때까지(() => /^저장됨/.test(document.querySelector('#flowHead [data-flow-saved]')?.textContent || ''), null, 20, '고친 것이 저장되기'); }
 }
@@ -145,6 +173,15 @@ export class 흐름그림 {
   상태(이름) { return this.재기({ 이름 }).then(r => r.상태); }
   // 그 단계의 상태가 바뀔 때까지 기다린다 → 그때 상태. 상태들: '지금' · '끝남' · '남음' · '멈춤'. 멈춤이 되면(기다리던 것이 아니면) 바로 멈춘다
   async 상태기다림(이름, 상태들, 초 = 30) { const 끝 = Date.now() + 초 * 1000; for (let s = ''; ; ) { s = await this.재기({ 이름 }).then(r => r.상태, e => e.message); if (상태들.includes(s)) return s; if (s === '멈춤') throw Error(`「${이름}」 단계가 멈췄다`); if (Date.now() > 끝) throw Error(`${초}초 안에 「${이름}」이 ${상태들.join(' · ')}이 되지 않았다(지금 ${s})`); await this.포.손.진짜.waitForTimeout(200); } }
+  // 그 기호들이 지금 그림 칸 안에 다 보이나
+  async 다보이나(...이름들) { const L = await Promise.all(이름들.map(이름 => this.재기({ 이름 }).catch(() => null))); return L.every(r => r && 안에(r.상자, r.칸)); }
+  // 붙든 화면 뒤에서 그 기호들을 그림 칸 안에 옮겨 둔다(끄는 모습이 영상에 남지 않고, 다음 말이 끄는 시간만큼 늦지 않는다)
+  async 뒤들이기(...이름들) {
+    const L = await Promise.all(이름들.map(이름 => this.재기({ 이름 }))), 칸 = L[0].칸, u = 감싸(L.flatMap(r => [r.상자, r.이름표].filter(Boolean))), 갈 = (a, w, c, W) => (a < c ? c - a + 14 : a + w > c + W ? c + W - a - w - 14 : 0);
+    if (!await this.포.손.진짜.evaluate(([뿌리, dx, dy]) => { const h = [...document.querySelectorAll(뿌리 + ',' + 뿌리 + ' *')].find(e => e._flow?.D?.viewer); h?._flow.D.viewer.get('canvas').scroll({ dx, dy }); return !!h; }, [L[0].뿌리, 갈(u.x, u.w, 칸.x, 칸.w), 갈(u.y, u.h, 칸.y, 칸.h)])) throw Error('뒤에서 옮길 흐름 그림을 찾지 못했다');
+  }
+  // [−]를 눌러 처음부터 끝까지 한눈에 들어오게 줄인다(왼쪽 끝 기호, 오른쪽 끝 기호)
+  async 줄여보기(처음, 끝) { for (let k = 0; k < 6; k++) { const [a, b] = await Promise.all([처음, 끝].map(이름 => this.재기({ 이름 }))), u = 감싸([a.상자, b.상자, a.이름표, b.이름표].filter(Boolean)); if (u.w < a.칸.w - 40) break; await this.포.누르기({ css: a.뿌리 + ' [data-flow-zoom="-1"]' }); } return this.둘레(처음, 끝); }
   // [전체 흐름]을 눌러 큰 창으로 편다 · 닫는다
   async 전체() { const { 뿌리 } = await this.재기(); await this.포.누르기({ css: 뿌리 + ' [data-flow-all]' }); await this.포.될때까지(() => document.querySelectorAll('dialog.flow-dialog[open] .djs-shape').length > 1 && !document.querySelector('dialog.flow-dialog .flow-wait'), null, 15, '전체 흐름이 그려지기'); await this.포.쉼(500); }
   async 전체닫기() { await this.포.누르기({ css: 'dialog.flow-dialog [data-fd-close]' }); await this.포.될때까지(() => !document.querySelector('dialog.flow-dialog'), null, 5, '전체 흐름이 닫히기'); }
@@ -153,7 +190,7 @@ export class 흐름그림 {
 // ───────── 처리 건(왼쪽 목록 · 내가 할 일 · 결과 · 진행 상황)
 export class 처리건 {
   constructor(포) { this.포 = 포; }
-  이름(구절) { return { css: '#instDetail .case-title', 구절 }; }
+  이름(구절) { return { css: '#instDetail .case-title', 구절, 좌우: 1 }; }
   목록줄(이름, 째 = 0) { return { css: '#instList .row', 글: 이름, 제목: ['.row-title', 이름], 째 }; }      // 0 = 맨 위(가장 최근)
   목록표(이름, 째 = 0) { return { css: '.tag', 안: '#instList .row', 안제목: ['.row-title', 이름], 안째: 째 }; }
   async 고르기(이름, 째 = 0) { await this.포.누르기(this.목록줄(이름, 째)); await this.포.될때까지(() => { const I = window.hydInstances?.I; return !!I && !I.loading && !!I.view && I.view.instance.proc_inst_id === I.sel && !!document.querySelector('#instDetail #casePath'); }, null, 15, '처리 건이 열리기'); await this.포.쉼(400); }
@@ -165,14 +202,19 @@ export class 처리건 {
   할일기다림(초 = 60) { return this.포.될때까지(() => !!document.querySelector('#todoPanel [data-ai-slot] p') && !!document.querySelector('#tdGo') && !document.querySelector('#tdGo').disabled, null, 초, '승인 카드가 다 나오기'); }
   // [승인]을 누르고, 판이 사라지고 화면이 맨 위로 올라갈 때까지
   async 승인() { await this.포.누르기(this.승인단추()); const r = await this.포.될때까지(() => { const m = document.querySelector('#todoPanel .turn-msg[data-tone="danger"]'); return m ? { 탈: m.textContent.trim() } : !document.querySelector('#todoPanel section.turn #tdGo') && scrollY < 2 ? { 됨: true } : null; }, null, 30, '승인이 넘어가기'); if (r.탈) throw Error('승인하지 못했다 — ' + r.탈); }
+  // 포털은 처리 건을 2초마다 다시 읽는다. 몇 초 만에 지나가는 단계를 놓치지 않게, 그 읽기를 잠시 자주 부른다
+  빨리읽기(초 = 20) { return this.포.손.진짜.evaluate(초 => { clearInterval(window.__hydFast); window.__hydFast = setInterval(() => window.hydInstances?.load(false), 250); setTimeout(() => clearInterval(window.__hydFast), 초 * 1000); }, 초); }
+  // 그 단계가 끝날 때까지. 목록을 보고 있든 흐름 그림을 보고 있든 된다 — 다음 말이 「…했는데」로 시작하면 앞 큐 끝에서 이것으로 기다린다
+  단계끝남(이름, 초 = 40) { return this.포.될때까지(t => (window.hydInstances?.I?.view?.workitems || []).some(w => w.activity_name === t && w.status === 'DONE'), 이름, 초, `「${이름}」 단계가 끝나기`); }
   // 진행 상황
-  async 진행으로() { await this.포.보이기({ css: '#instDetail .case-progress > header' }, .02, { 꼭: true }); }
+  // 화면이 짧아 조금밖에 굴릴 수 없으면 맨 위에 둔다 — 그만큼만 굴리면 맨 위 제목이 반쯤 가린다
+  async 진행으로() { if (await this.포.손.진짜.evaluate(() => document.scrollingElement.scrollHeight - innerHeight < 60)) return this.포.맨위로(); await this.포.보이기({ css: '#instDetail .case-progress > header' }, .02, { 꼭: true }); }
   보기단추(무엇) { return { css: '#instDetail [data-case-view]', 꼭: 무엇 }; }
   async 보기(무엇) { await this.포.누르기(this.보기단추(무엇)); if (무엇 === '흐름 그림') await this.포.그림.그려짐(); else await this.포.쉼(300); }
-  줄(이름) { return { css: '#instRecord .step', 글: 이름, 제목: ['.step-title', 이름] }; }
+  줄(이름) { return { css: '#instRecord .step', 글: 이름, 제목: ['.step-title', 이름], 밑줄임: 9 }; }      // 바로 밑에 다음 줄의 동그라미가 붙어 있다
   줄글(이름, 구절) { return { css: '.step-sub', 안: '#instRecord .step', 안제목: ['.step-title', 이름], 구절 }; }
   // 결과 카드(끝난 건)
-  결과표() { return { css: '#caseTop .case-result > header .tag' }; }      // 「정상」 · 「미달」
+  결과표() { return { css: '#caseTop .case-result > header .tag', 좌우: 1 }; }      // 「정상」 · 「미달」
   결과글(구절) { return { css: '#caseTop .case-result .result-main', 구절 }; }
   지금값(구절) { return { css: '#caseTop .case-result [data-result-now]', ...(구절 ? { 구절 } : {}) }; }      // 「지금 HYD-01의 유온은 …」 — 경보가 꺼지면 줄째 사라진다
   결과값(이름) { return { css: '#caseTop .case-result dl.kv dd', 째: 0, 안: '#caseTop .case-result', 안글: 이름 }; }      // 표의 첫 값(유온)
@@ -184,7 +226,7 @@ export class 설비 {
   constructor(포) { this.포 = 포; }
   카드(설비 = 'HYD-01') { return { css: `#units .unit[data-asset="${설비}"]` }; }
   단추(일, 설비 = 'HYD-01') { return { css: `#units .unit[data-asset="${설비}"] [data-act="${{ 고장: 'degrade', 복구: 'restore', 시작: 'biz-start', 초기화: 'biz-reset', 사건: 'biz-event' }[일]}"]` }; }
-  값줄(설비 = 'HYD-01') { return { css: `#units .unit[data-asset="${설비}"] [data-f="fact"]` }; }      // 「유온 … ℃ · 쿨러 성능 … %」
+  값줄(설비 = 'HYD-01') { return { css: `#units .unit[data-asset="${설비}"] [data-f="fact"]`, 밑줄임: 18 }; }      // 「유온 … ℃ · 쿨러 성능 … %」
   상태(설비 = 'HYD-01') { return { css: `#units .unit[data-asset="${설비}"] [data-f="state"]` }; }      // 「운전 중」 · 「경보 발생」
   과정() { return { css: '#labFollowPanel' }; }
   과정줄(이름) { return { css: '#labFollow .lv-step', 글: 이름 }; }

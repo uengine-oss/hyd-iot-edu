@@ -6,23 +6,23 @@ const 창 = '#flowsStart', 판 = 'dialog[data-cr-sheet-box][open]', 상세 = '#f
 export const 화면들 = g => { const 포 = g.포털, 됨 = (f, a, 초, 말) => 포.될때까지(f, a, 초, 말); return {
   // ── 유압 설비 › 업무 시스템 기록. 번호 = 그 줄의 맨 앞 칸(정비 요청 · 발주 · 입고 번호), 칸은 0부터
   기록: {
-    탭: 무엇 => ({ css: '#bzTabs [role="tab"]', 글: 무엇 }), 제목: 이름 => ({ css: '#sysBoards .bz-board h2', 꼭: 이름 }), 줄: 번호 => ({ css: '#sysBoards tbody tr', 글: 번호 }), 칸: (번호, k, 구절) => ({ css: `td:nth-child(${k + 1})`, 안: '#sysBoards tbody tr', 안글: 번호, ...(구절 ? { 구절 } : {}) }),
+    탭: 무엇 => ({ css: '#bzTabs [role="tab"]', 글: 무엇 }), 제목: 이름 => ({ css: '#sysBoards .bz-board h2', 꼭: 이름 }), 줄: 번호 => ({ css: '#sysBoards tbody tr', 글: 번호 }), 칸: (번호, k, 구절) => ({ css: `td:nth-child(${k + 1})`, 안: '#sysBoards tbody tr', 안글: 번호, 글만: true, ...(구절 ? { 구절 } : {}) }),
     열림: () => 됨(() => !!document.querySelector('#view-process.active #bzTabs [role="tab"]'), null, 20, '업무 시스템 기록이 읽히기'),
     보기: async 무엇 => { await 누름(g, { css: '#bzTabs [role="tab"]', 글: 무엇 }); await 됨(t => [...document.querySelectorAll('#bzTabs [aria-selected="true"]')].some(b => b.textContent.includes(t)), 무엇, 5, `「${무엇}」이 열리기`); await 포.쉼(200); },
     // 그 표의 줄들을 글로: [[번호, …], …]
     표: 이름 => g.손.진짜.evaluate(t => { const s = [...document.querySelectorAll('#sysBoards .bz-board')].find(x => x.querySelector('h2').textContent.trim() === t); return s ? [...s.querySelectorAll('tbody tr')].map(r => [...r.children].map(c => c.textContent.trim())) : []; }, 이름),
-    거래: (글, 구절) => ({ css: '#txList details.tx > summary', 글, ...(구절 ? { 구절 } : {}) }), 펼친글: 구절 => ({ css: '#txList details.tx[open] .tx-body > p', 구절 }), 더보기: () => ({ css: '#txList [data-tx-more]' }),
+    거래: (글, 구절) => ({ css: '#txList details.tx > summary', 글, ...(구절 ? { 구절 } : {}) }), 펼친글: 구절 => ({ css: '#txList details.tx[open] .tx-body > p', 구절 }), 더보기: () => ({ css: '#txList [data-tx-more]', 글만: true }), 거래모두: () => ({ css: '#txList' }),
     거래누르기: async (글, 펴 = true) => { await 누름(g, { css: '#txList details.tx > summary', 글 }); await 됨(([t, 펴]) => { const s = [...document.querySelectorAll('#txList details.tx > summary')].find(x => x.textContent.replace(/\s+/g, ' ').includes(t)); return !!s && s.parentElement.open === 펴; }, [글, 펴], 5, `거래 「${글}」이 ${펴 ? '펼쳐지기' : '접히기'}`); },
   },
   // ── 지식 › 데이터 원천(원천과 표). 행글 = 그 행에 이어진 글(칸 사이는 띄지 않는다: 'WO-…P-PMP-SEAL')
   원천: {
-    표줄: 이름 => ({ css: '#fabricView [data-fab-table]', 제목: ['.row-title', 이름] }), 행: 행글 => ({ css: 상세 + ' tbody tr', 글: 행글 }), 칸: (행글, k) => ({ css: `td:nth-child(${k + 1})`, 안: 상세 + ' tbody tr', 안글: 행글 }), 머리: 뜻 => ({ css: 상세 + ' th small', 꼭: 뜻 }),
+    표줄: 이름 => ({ css: '#fabricView [data-fab-table]', 제목: ['.row-title', 이름] }), 행: 행글 => ({ css: 상세 + ' tbody tr', 글: 행글 }), 칸: (행글, k) => ({ css: `td:nth-child(${k + 1})`, 안: 상세 + ' tbody tr', 안글: 행글, 글만: true }), 머리: 뜻 => ({ css: 상세 + ' th', 제목: ['small', 뜻], 글만: true }),
     열림: () => 됨(() => !!document.querySelector('#view-fabric.active [data-fab-table]') && !!window.hydFabric, null, 30, '데이터 원천의 표 목록이 읽히기').then(() => 포.쉼(900)),      // 화면을 다시 열면 목록을 두 번 그린다(있던 것 → 새로 읽은 것)
     표열기: async 이름 => { await 누름(g, { css: '#fabricView [data-fab-table]', 제목: ['.row-title', 이름] }); await 됨(([s, t]) => { const p = document.querySelector(s); return !!p && p.querySelector('h2').textContent.includes(t) && [...p.querySelectorAll('h3')].some(h => /^최신 \d+행/.test(h.textContent.trim())) && !!p.querySelector('th small'); }, [상세, 이름], 30, `표 「${이름}」의 최신 행이 나오기`); await 포.쉼(300); },
   },
   // ── 지식 › 문서 등록(매뉴얼)
   문서: {
-    줄: 글 => ({ css: '#providedDocs .row[data-provided]', 글 }), 첫글: 구절 => ({ css: '#manualResult .doc-opening blockquote', 구절 }), 추출단추: () => ({ css: '#manualAgentExtract' }), 결과: 구절 => ({ css: '#manualReview .result-main', 구절 }), 후보: 번호 => ({ css: '#manualItems .row', 글: 번호 }), 인용: () => ({ css: '#manualPanes [data-pane]:not([hidden]) .doc-quote', 째: 0 }), 확인줄: () => ({ css: '#manualReview .doc-confirm .doc-check' }),
+    줄: 글 => ({ css: '#providedDocs .row[data-provided]', 글 }), 첫글: 구절 => ({ css: '#manualResult .doc-opening blockquote', 구절 }), 추출단추: () => ({ css: '#manualAgentExtract' }), 결과: 구절 => ({ css: '#manualReview .result-main', 구절 }), 후보: 번호 => ({ css: '#manualItems .row', 글: 번호 }), 인용: () => ({ css: '#manualPanes [data-pane]:not([hidden]) .doc-quote', 째: 0 }), 확인줄: () => ({ css: '#manualReview .doc-confirm .doc-check', 글만: true }),
     열림: () => 됨(() => !!document.querySelector('#view-knowledge.active #providedDocs .row[data-provided] .row-meta') && ![...document.querySelectorAll('#providedDocs .row-meta')].every(x => !x.textContent.trim()), null, 20, '제공 문서의 제목이 읽히기'),
     고르기: async 글 => { await 누름(g, { css: '#providedDocs .row[data-provided]', 글 }); await 됨(() => { const b = document.querySelector('#manualResult [data-doc-stage="2"] #manualAgentExtract'); return !!b && !b.disabled && !!document.querySelector('#manualResult .doc-opening'); }, null, 30, '고른 문서가 올라가기'); },
     추출: async () => { await 누름(g, { css: '#manualAgentExtract' }); await 됨(() => !!document.querySelector('#manualReview:not([hidden]) #manualItems .row:not([hidden])'), null, 60, 'AI 추출 결과가 나오기'); await 포.쉼(400); },
@@ -32,14 +32,14 @@ export const 화면들 = g => { const 포 = g.포털, 됨 = (f, a, 초, 말) => 
   },
   // ── 지식 › 조치 방법
   조치: {
-    종류: 글 => ({ css: '#skillKinds [data-skill-kind]', 글 }), 줄: 이름 => ({ css: '#skillList .row', 제목: ['.row-title', 이름] }), 제목: () => ({ css: '#skillDetail [data-skill-body] h2' }), 단계: 구절 => ({ css: '#skillDetail .sk-steps > li', 구절 }),
+    종류: 글 => ({ css: '#skillKinds [data-skill-kind]', 글 }), 줄: 이름 => ({ css: '#skillList .row', 제목: ['.row-title', 이름] }), 제목: () => ({ css: '#skillDetail [data-skill-body] h2', 글만: true }), 단계: 구절 => ({ css: '#skillDetail .sk-steps > li', 구절 }),
     열림: () => 됨(() => !!document.querySelector('#view-skills.active #skillList .row'), null, 20, '조치 방법 목록이 읽히기').then(() => 포.쉼(700)),
     종류로: async 글 => { await 누름(g, { css: '#skillKinds [data-skill-kind]', 글 }); await 됨(t => document.querySelector('#skillKinds [aria-pressed="true"]')?.textContent.includes(t), 글, 5, `「${글}」만 남기`); },
     고르기: async 이름 => { await 누름(g, { css: '#skillList .row', 제목: ['.row-title', 이름] }); await 됨(t => document.querySelector('#skillDetail h2')?.textContent.includes(t), 이름, 8, `조치 방법 「${이름}」이 열리기`); },
   },
   // ── AI 에이전트 › 에이전트 · 스킬. 칸 이름: skill_name · description · content(스킬), name · goal · work_rules(에이전트)
   에이: {
-    탭: 무엇 => ({ css: `#agentsView [data-ag-tab="${{ 에이전트: 'agents', 스킬: 'skills' }[무엇]}"]` }), 줄: 이름 => ({ css: '#agentsView .pane-side .rows .row', 제목: ['.row-title', 이름] }), 칸: 이름 => ({ css: `#agentsView [data-ag-form] [data-f="${이름}"]` }), 쓸도구: 값 => ({ css: `#agentsView .ag-tools label.flow-opt:has(input[value="${값}"])` }), 도구: 값 => ({ css: `#agentsView [data-ag-servers] label.pane-opt:has(input[value="${값}"])` }), 스킬칸: 값 => ({ css: `#agentsView [data-ag-form] label.pane-opt:has(input[data-f-skill][value="${값}"])` }), 저장단추: () => ({ css: '#agentsView [data-ag-form] .form-foot button[type="submit"]' }), 문서: 구절 => ({ css: '#agentsView [data-ag-detail] .doc .prose', 구절 }), 이름표: () => ({ css: '#agentsView [data-ag-detail] .pane-title h2' }),
+    탭: 무엇 => ({ css: `#agentsView [data-ag-tab="${{ 에이전트: 'agents', 스킬: 'skills' }[무엇]}"]` }), 줄: 이름 => ({ css: '#agentsView .pane-side .rows .row', 제목: ['.row-title', 이름] }), 칸: 이름 => ({ css: `#agentsView [data-ag-form] [data-f="${이름}"]` }), 쓸도구: 값 => ({ css: `#agentsView .ag-tools label.flow-opt:has(input[value="${값}"])` }), 도구: 값 => ({ css: `#agentsView [data-ag-servers] label.pane-opt:has(input[value="${값}"])`, 글만: true, 위아래: -2 }), 스킬칸: 값 => ({ css: `#agentsView [data-ag-form] label.pane-opt:has(input[data-f-skill][value="${값}"])` }), 저장단추: () => ({ css: '#agentsView [data-ag-form] .form-foot button[type="submit"]' }), 문서: 구절 => ({ css: '#agentsView [data-ag-detail] .doc .prose', 구절 }), 이름표: () => ({ css: '#agentsView [data-ag-detail] .pane-title h2', 글만: true }),
     열림: () => 됨(() => !!document.querySelector('#view-agents.active #agentsView .pane-side .rows .row[data-pick-agent], #view-agents.active #agentsView .pane-side .rows .row[data-pick-skill]'), null, 20, '에이전트 목록이 읽히기').then(() => 포.쉼(500)),
     탭으로: async 무엇 => { const v = { 에이전트: 'agents', 스킬: 'skills' }[무엇]; await 누름(g, { css: `#agentsView [data-ag-tab="${v}"]` }); await 됨(v => document.querySelector(`#agentsView [data-ag-tab="${v}"]`)?.getAttribute('aria-pressed') === 'true', v, 5, `「${무엇}」 목록이 열리기`); await 포.쉼(400); },
     새로: async 무엇 => { await 누름(g, { css: `#agentsView [data-new-${{ 에이전트: 'agent', 스킬: 'skill' }[무엇]}]` }); await 됨(() => !!document.querySelector('#agentsView [data-ag-form] [data-f]'), null, 10, `${무엇} 폼이 열리기`); await 포.쉼(300); },
