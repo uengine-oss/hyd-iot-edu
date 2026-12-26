@@ -1,7 +1,7 @@
 // 페이지 위에 얹는 층: 실제 화면 사진(크롬 창 · 탐색기 · 교재 장), 오른쪽 반에 두는 ChatGPT 화면, 글상자, 확대 창. 모두 페이지 안에 그려져 녹화 프레임에 그대로 찍힌다(누르기는 막지 않는다).
 // - 좌표는 프레임 px(1920×1080)로 받는다. 사진도 1920×1080이다. 오른쪽 화면의 그림은 폭 960이고 길 수 있다(굴린다).
 // - 오른쪽 화면은 진짜 ChatGPT를 폭 절반의 창에서 찍은 그림과, 찍을 때 잰 줄마다의 자리(json)다. 왼쪽 반에는 bpmn.io가 그대로 살아 있다.
-// - 글상자는 웹 VS Code 녹화의 글상자와 같은 모양이다(판 rgba(17,24,39,.93) · 흰 글 · 맑은 고딕 27px · 머리 줄 흐림 .82).
+// - 글상자는 웹 VS Code 녹화의 글상자와 같은 모양이다(흰 글 · 맑은 고딕 27px · 머리 줄 흐림 .82). 판만 더 진하고(.97) 밝은 테두리가 있다 — 포털 홈의 어두운 그림 위에서 상자가 그림에 묻혔다(2026-12-26).
 import fs from 'node:fs/promises'; import path from 'node:path';
 const 종류 = f => (/\.jpe?g$/.test(f) ? 'image/jpeg' : 'image/png');
 export function 층(손, ctx, 사진폴더, 끝화면길, 화면) {
@@ -29,7 +29,7 @@ export function 층(손, ctx, 사진폴더, 끝화면길, 화면) {
     if (일 === '오른쪽이름') return r.querySelector('#hyd-right')?.dataset.name || null;
     if (일 === '오른쪽자리') { const e = r.querySelector('#hyd-right'); return e ? e.scrollTop / k : null; }
     if (일 === '글상자') {
-      const e = 칸('note', '', false); const n = 값.줄.length; e.style.cssText = `position:absolute;left:${값.x * k}px;top:${값.y * k}px;background:rgba(17,24,39,.93);color:#fff;border-radius:${12 * k}px;padding:${16 * k}px ${28 * k}px;box-shadow:0 ${10 * k}px ${40 * k}px rgba(0,0,0,.28);font-size:${(값.크기 || 27) * k}px;line-height:1.55;font-weight:600;z-index:5;white-space:pre`;
+      const e = 칸('note', '', false); const n = 값.줄.length; e.style.cssText = `position:absolute;left:${값.x * k}px;top:${값.y * k}px;background:rgba(17,24,39,.97);color:#fff;border-radius:${12 * k}px;padding:${16 * k}px ${28 * k}px;outline:${1.5 * k}px solid rgba(255,255,255,.42);box-shadow:0 ${10 * k}px ${40 * k}px rgba(0,0,0,.28);font-size:${(값.크기 || 27) * k}px;line-height:1.55;font-weight:600;z-index:5;white-space:pre`;
       e.innerHTML = ''; if (값.제목) { const h = document.createElement('div'); h.textContent = 값.제목; h.style.cssText = `opacity:.82;margin-bottom:${6 * k}px`; e.append(h); } for (const [i, t] of 값.줄.entries()) { const d = document.createElement('div'); d.textContent = t; d.dataset.n = i; e.append(d); if (값.새줄 != null && i >= 값.새줄) d.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 }); } if (값.새로) e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220 }); return n;
     }
     if (일 === '글상자끄기') { r.querySelector('#hyd-note')?.remove(); return true; }
