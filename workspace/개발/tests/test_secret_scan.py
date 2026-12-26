@@ -73,6 +73,19 @@ def test_AI_녹화와_학생_ZIP은_풀어서_본다():
     assert (hits('it/agent-worker/replay/a.json.gz', record), hits('lab.zip', pack.getvalue())) == (1, 2)   # ZIP 안 .env: 이름 줄 + .env 값
 
 
+def test_같은_내용은_깨끗했을_때만_다시_보지_않고_규칙이_다르면_또_본다():
+    dirty, line = f'x = "{SK}"\n', f"k = {{'{NAME}': '{RELAY}'}}\n"
+    assert [hits(n, dirty) for n in ('a.txt', 'b.txt', 'a.txt')] == [1, 1, 1]             # 걸린 내용은 나올 때마다
+    assert [hits(n, line) for n in ('a.py', 'b.py', 'a.md', 'b.py')] == [0, 0, 1, 0]      # 코드로 깨끗했어도 글이면 이름 줄까지 본다
+    keyed = f'MY_SERVICE_KEY={RELAY}\n'
+    assert [hits(n, keyed) for n in ('c.txt', '.env')] == [0, 1]                           # .env 규칙은 따로
+    assert hits('c.txt', keyed) == 0 and hits('c.txt', keyed, [('키', RELAY.encode())]) == 1      # 견줄 실제 값이 늘면 다시 본다
+    pack = io.BytesIO()
+    with zipfile.ZipFile(pack, 'w') as z:
+        z.writestr('data/values.csv', 'a,b\n1,2\n'); z.writestr('data/copy.csv', 'a,b\n1,2\n'); z.writestr('note.txt', dirty)
+    assert [hits(n, pack.getvalue()) for n in ('one.zip', 'two.zip')] == [1, 1]
+
+
 def test_실제_값은_꼴이_없어도_어느_파일에서나_잡히고_허용_표시로도_빠지지_않는다():
     text = f'const k = "{RELAY}"  // 키검사: 허용\n'
     assert hits('app.js', text, [('.env의 LLM_API_KEY', RELAY.encode())]) == 1

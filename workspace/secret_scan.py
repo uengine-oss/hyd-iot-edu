@@ -21,7 +21,7 @@
 - `.zip` · `.gz`(AI 녹화)는 풀어서 안의 파일도 같은 규칙으로 본다. 걸린 곳은 `묶음.zip!안/경로:줄` · `녹화.json.gz!:줄`로 찍는다.
 - 걸린 곳이 하나라도 있으면 종료 코드 1, 없으면 0. git 이 그 이름을 모르면 까닭을 내고 2.
 """
-import gzip, io, os, re, subprocess, sys, zipfile
+import gzip, hashlib, io, os, re, subprocess, sys, zipfile
 from pathlib import Path
 
 KEY_SHAPES = [
@@ -71,8 +71,12 @@ def line_of(body, pos):
     return body.count(b"\n", 0, pos) + 1
 
 
+CLEAN = set()      # 이미 보고 깨끗했던 것 — (내용의 지문, 코드 파일인가, .env인가, 견준 실제 값들). 결과를 정하는 것은 이 넷뿐이다
+
+
 def scan(name, body, secrets):
-    """한 파일(또는 묶음 안 한 파일 · 커밋 메시지)에서 걸린 곳 수를 센다. 걸린 곳은 경로:줄만 찍는다."""
+    """한 파일(또는 묶음 안 한 파일 · 커밋 메시지)에서 걸린 곳 수를 센다. 걸린 곳은 경로:줄만 찍는다.
+    같은 내용을 같은 규칙으로 이미 봤고 깨끗했으면 다시 보지 않는다 — 측정값 자료를 함께 담은 ZIP 일곱 개가 같은 파일을 되풀이해 담아 14분이 걸렸다(8회차 2026-12-26). 걸린 내용은 나올 때마다 다시 보고 자리를 찍는다."""
     lower = name.lower()
     if lower.endswith(".zip"):
         hits = 0
@@ -83,6 +87,9 @@ def scan(name, body, secrets):
         return hits
     if lower.endswith(".gz"):
         return scan(f"{name}!", gzip.decompress(body), secrets)
+    seen_as = (hashlib.sha256(body).digest(), lower.endswith(CODE), is_env(name), frozenset(v for _, v in secrets))
+    if seen_as in CLEAN:
+        return 0
     found = []
     allowed = {line_of(body, m.start()) for m in ALLOW.finditer(body)}
     for label, rx in KEY_SHAPES:
@@ -103,6 +110,8 @@ def scan(name, body, secrets):
             continue
         seen.add((line, label))
         print(f"{name}:{line}: {label}"); hits += 1
+    if not hits:
+        CLEAN.add(seen_as)
     return hits
 
 
