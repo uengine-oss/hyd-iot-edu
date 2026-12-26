@@ -18,7 +18,7 @@ import logging
 import uuid
 from copy import deepcopy
 
-from . import engine, effect_parts, inbox
+from . import decisions, engine, effect_parts, inbox
 from . import definition as incident_def
 from .step_errors import CLOSE_STEP, ServiceExecutionError, StepNeedsPerson
 
@@ -545,8 +545,8 @@ class ServicePartsRuntime:
         if level == "info" and self._others_live(inst, wi):
             report["notice"] = True             # 도중에 나간 알림(승인 지연 …)이다 — 이 처리 건의 결과가 아니다(effect_parts.final_report)
         if level in ("ok", "fail") and v.get("approved_by") and incident_def.command_result(reason) is None:
-            price = effect_parts.choice_price(v.get("chosen_option"), self.hooks.get_decision(v["decision_id"]) if v.get("decision_id") else None,
-                                              plant=engine.plant_case(inst))
+            judged = decisions.as_proposed(self.hooks.get_decision(v["decision_id"])) if v.get("decision_id") else None
+            price = effect_parts.choice_price(v.get("chosen_option"), judged, plant=engine.plant_case(inst))
             if price:
                 report["price"] = price
         if outcome != planned:

@@ -112,6 +112,21 @@ def _option(d: dict, option_id: str) -> dict:
     return opt
 
 
+def choice(d: dict, opt: dict) -> str | None:
+    """승인한 사람이 AI 의 추천안을 어떻게 했나: 'as_proposed'(그대로) · 'tuned'(값을 바꿈) · 'other'(다른 안을 고름). AI 가 추천을 내지 못했거나, 앞사람이 고른 안을 이어 승인한 것이면 None —
+    안을 고르는 것은 첫 승인자뿐이다. 견주는 것은 사람이 보고 고른 처음 판단의 추천과 설비 값이다(as_proposed). 다시 계산한 판과 견주면, 추천받은 팬 100 %를 70 %로 낮춰 승인했을 때 다른 안이
+    1등이 되어 화면이 「추천안 그대로」라고 했다가 몇 초 뒤 「추천안 대신 골라」라고 했다(2026-12-26 9회차). 둘 다 아니다."""
+    first = as_proposed(d)
+    if not first.get("recommended") or len(d.get("approvals") or []) > 1:
+        return None
+    if opt["id"] != first["recommended"]:
+        return "other"
+
+    def settings(o: dict) -> dict:                 # 사람이 승인 판에서 바꿀 수 있는 것은 설비 명령의 값뿐이다
+        return {a.get("param"): a.get("value") for a in o.get("actions") or [] if a.get("kind") == "command"}
+    return "as_proposed" if settings(opt) == settings(_option(first, opt["id"])) else "tuned"
+
+
 @_transition
 def approve(d: dict, option_id: str, by: str, role: str, reason: str = "", *, step: dict | None = None) -> dict:
     """승인 하나를 판단에 적는다. step = 이 승인 단계 {todo, name, role, role_name}(흐름이 맡긴 역할). 다음 승인이 남았으면 이어서 await_next 를 부른다.
@@ -140,7 +155,7 @@ def approve(d: dict, option_id: str, by: str, role: str, reason: str = "", *, st
         if _level(d, step.get("role") or "") > need_level and not holds_step_role(d, role, step):
             raise PermissionError(f"이 승인은 {_step_name(step)} 이상의 역할이 합니다")
         # 안을 고른 사람 · 역할 · 사유 — 승인 뒤 현재 조건 검사와 업무 거래의 요청자가 이 값을 읽는다
-        d.update(chosen=option_id, approvedBy=by, approvedRole=role, override=option_id != d.get("recommended"), reason=reason)
+        d.update(chosen=option_id, approvedBy=by, approvedRole=role, override=choice(d, opt) != "as_proposed", reason=reason)
     entry = {"t": _now(), "by": by, "role": role, "option": option_id, "reason": reason, "todo": step.get("todo"), "step": step.get("name")}
     d["approvals"] = [*earlier, entry]
     d["next_approval"] = None
@@ -173,10 +188,11 @@ def await_next(d: dict, step: dict) -> None:
         d["state"] = "PENDING_APPROVAL"
 
 
-def _as_proposed(d: dict) -> dict:
-    """AI가 낸 그대로의 판단. 값을 바꿔 승인하면(팬 85 %) 판단 기록은 미리 본 그 안 하나로 바뀌고 처음 판은 original_decision 에 남는다(decision_reviews) — 다시 물을 때는
-    처음의 안을 모두 놓고 고르게 한다. 전에는 되돌아온 승인에 바꾼 안 하나만 남아, 고를 안이 없거나 「을(를) 승인할까요?」로 비었다."""
-    while isinstance(d.get("original_decision"), dict):
+def as_proposed(d: dict | None) -> dict | None:
+    """AI가 낸 그대로의 판단 — AI 의 추천 · 낸 안 · 판단할 때의 값을 말하는 자리는 모두 이것을 읽는다. 값을 바꾸거나 예측을 다시 보고 승인하면 판단 기록은 미리 본 그 안 하나로 바뀌고
+    recommended 도 그때 다시 매긴 순위가 된다. 처음 판은 original_decision 에 남는다(decision_reviews). 그것을 모르고 읽어, 되돌아온 승인에 고를 안이 없었고(ask_again), 추천을 따랐는지가
+    뒤집혔고(choice), AI 가 내지 않은 안을 AI 의 추천으로 채점했고(judgment_eval), 정비 요청의 할 일이 승인한 안의 이름이 됐다(main._work_task)."""
+    while d and isinstance(d.get("original_decision"), dict):
         d = d["original_decision"]
     return d
 
@@ -190,7 +206,7 @@ def ask_again(d: dict) -> bool:
         return False
     from copy import deepcopy
     d["past_approvals"] = [*(d.get("past_approvals") or []), *(d.get("approvals") or [])]
-    first = _as_proposed(d)
+    first = as_proposed(d)
     if first is not d:
         kept = {k: d[k] for k in ("id", "created", "past_approvals", "history", "asked_first", "asked_nth") if k in d}
         d.clear()
@@ -212,7 +228,7 @@ def reissue(d: dict, book: dict) -> dict | None:
     first, nth = d.get("asked_first") or d["id"], int(d.get("asked_nth") or 1) + 1
     if f"{first}-{nth}" in book:
         return book[f"{first}-{nth}"]
-    again = {k: deepcopy(v) for k, v in _as_proposed(d).items() if k not in ("rejected", "past_approvals", "process_approval_id", "created", "reason")}
+    again = {k: deepcopy(v) for k, v in as_proposed(d).items() if k not in ("rejected", "past_approvals", "process_approval_id", "created", "reason")}
     return new(dict(again, id=f"{first}-{nth}", asked_first=first, asked_nth=nth))
 
 

@@ -240,12 +240,13 @@
   }
   // 정비 시기: 지금 세우고 하는 정비와 정해진 시각만 말한다. 정하지 않은 시기는 서버의 이름(「일정 미정 — 정비 담당자가 정함」)이나 「일정 미정」이다(지어내지 않는다)
   const timeOf = w => w && w.immediate === true ? '설비를 세우고 하는 정비, 시기는 지금 바로' : w && w.starts_at ? `예정된 정비 시간 ${UI.dateTime(w.starts_at)}` : (w && w.undecided && w.label) || '일정 미정';
-  // 정비 요청의 할 일 이름: 정기 정비 계획이면 설비와 「정기 정비」, 동작이 다른 조치 방법을 가리키면(「부하 70 %와 야간 핀 세척」의 SOP-COOL-14) 그 이름, 아니면 이 안의 이름
+  // 정비 요청의 할 일 이름: 정기 정비 계획이면 설비와 「정기 정비」, 아니면 그 동작이 가리키는 조치 방법(「부하 70 %와 야간 핀 세척」은 SOP-COOL-14, 비어 있으면 이 안의 것)의 이름.
+  // AI 가 처음 낸 안들에서 찾는다(서버 main._work_task 와 같다) — 값을 바꿔 승인한 판단에는 그 안 하나만, 바꾼 값이 붙은 이름으로 남는다
   function workName(a, o, d) {
     const plan = o.maintenancePlan, assets = (plan?.assets || []).map(x => x && x.asset).filter(Boolean);
     if (plan) return `${assets.length ? assets.join(' · ') + ' ' : ''}정기 정비`;
-    const same = !a.value || a.value === o.sopId, other = same ? null : (d?.options || []).find(x => x.sopId === a.value), key = 'skill:' + String(a.value || '').toLowerCase();
-    return UI.idText(same ? o.name : other ? other.name : UI.names[key] || o.name || '');
+    const sop = a.value || o.sopId, work = (UI.asProposed(d)?.options || []).find(x => x.sopId === sop);
+    return UI.idText(work ? work.name : (sop !== o.sopId && UI.names['skill:' + String(sop || '').toLowerCase()]) || o.name || '');
   }
   // from 다음의 길에서 stop 단계(효과 확인)를 지나지 않고 tool 단계에 닿는가 — 그 단계에서 나가는 선을 지운 그림에서 같은 규칙(ahead)으로 본다
   function reachedBefore(def, from, known, tool, stop) {
@@ -317,11 +318,11 @@
   }
 
   /* ================================================================ 고를 수 있는 안의 표 */
-  // 지금 승인할 안과 추천안 · 평가 상태
+  // 지금 승인할 안과 추천안 · 평가 상태. 추천안은 AI 가 처음 낸 것이다 — 앞사람이 다시 보고 승인한 판단에는 그 안 하나만 남아, 거기서 추천을 찾으면 사람이 고른 안이 추천안이 된다
   function pick(d, chosenId) {
-    const opts = d.options || [];
-    const rec = opts.find(o => o.id === d.recommended) || opts.find(o => o.feasible) || opts[0] || {};
-    const cur = opts.find(o => o.id === chosenId) || rec;
+    const opts = d.options || [], first = UI.asProposed(d) || d, usable = opts.find(o => o.feasible) || opts[0] || {};
+    const rec = (first.options || []).find(o => o.id === first.recommended) || usable;
+    const cur = opts.find(o => o.id === chosenId) || opts.find(o => o.id === rec.id) || usable;
     return { rec, cur, changed: cur.id !== rec.id, state: UI.evaluationInfo(cur, d).state, blocked: UI.executionBlocked(cur, d), none: opts.length > 0 && !d.recommended && !opts.some(o => o.feasible) };
   }
   const explained = d => d.explanation ? UI.fold('판단 서비스의 설명 전문', `<p class="prose" style="margin:0">${e(UI.idText(d.explanation))}</p>`) : '';
@@ -352,9 +353,9 @@
       const values = UI.evaluationHtml(o, d, { raw: false }) + (window.hydWords?.purchaseContextHtml(o, d) || '') + (window.hydWords?.maintenanceHtml(o, { told: true, asset: d.asset }) || '');
       return { pick: o.id === cur.id, out, name: UI.idText(o.name), forId: `hopt-${o.id}`, score: out || byCost || !(+o.score > 0) ? null : +o.score, scoreHtml: out ? '제외' : byCost ? e(costText(o)) : minus(o.score),
         lead: `<input type="radio" class="input" name="hopt" id="hopt-${e(o.id)}" value="${e(o.id)}" ${o.id === cur.id ? 'checked' : ''} ${can ? '' : 'disabled'} aria-label="${e(UI.idText(o.name))} 안 고르기">`,
-        nameHtml: o.id === rec.id ? ` ${UI.chipText('추천안')}` : '', noteHtml: `${whyLines(o, d)}${detailFold(values, o.id === cur.id)}` };
+        nameHtml: o.id === rec.id && o.name === rec.name ? ` ${UI.chipText('추천안')}` : '', noteHtml: `${whyLines(o, d)}${detailFold(values, o.id === cur.id)}` };
     });
-    return `${UI.optionsTable(rows, { lead: '고르기', cls: 'ap-choices', scoreLabel: byCost ? '비교 총비용' : undefined })}${evidence(cur)}${opt.adjust || ''}${explained(d)}${opt.extra || ''}${UI.evaluationRawHtml(cur, d)}`;
+    return `${UI.optionsTable(rows, { lead: '고르기', cls: 'ap-choices', scoreLabel: byCost ? '비교 총비용' : undefined })}${evidence(cur)}${opt.adjust || ''}${explained(UI.asProposed(d))}${opt.extra || ''}${UI.evaluationRawHtml(cur, d)}`;
   }
   // 모든 안이 제외됐을 때: 까닭이 모두 같으면 판의 머리가 이미 한 번 말했으므로 안의 이름만 두고, 다르면 안마다 까닭을 한 줄로 보인다. 사유 원문은 접어 둔다
   function noneHtml(d, opt = {}) {

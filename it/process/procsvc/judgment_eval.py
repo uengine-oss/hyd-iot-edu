@@ -26,6 +26,8 @@ from collections import Counter
 from datetime import datetime, timezone
 from uuid import uuid4
 
+from . import decisions
+
 DEFAULT_WEIGHTS = {'cause': 0.3, 'top': 0.3, 'forbidden': 0.2, 'evidence': 0.2}
 FORBIDDEN_EXPECTS = ('excluded', 'not_recommended')
 PATHS = ('decide', 'evaluate', 'worker')
@@ -485,7 +487,7 @@ def instance_candidate(inst: dict, decision_lookup, shown=FACT_KEYS) -> dict | N
     did = vars_.get('decision_id')
     if not did:
         return None
-    d = decision_lookup(did) or {}
+    d = decisions.as_proposed(decision_lookup(did)) or {}
     origin = d.get('origin') or {}
     if d and not origin.get('cause'):
         return None
@@ -496,7 +498,7 @@ def instance_candidate(inst: dict, decision_lookup, shown=FACT_KEYS) -> dict | N
             # 정답표 항목과 견줄 판단 때 사실 전부(한 값인 것) — 화면에 보이는 facts 는 정답표 화면의 칸에 있는 것뿐이라 그것으로 견주면
             # 칸 밖의 사실을 적은 항목이 사실값이 다른 처리 건에도 맞았다(탐사 N6). 후보 목록 응답에서는 뺀다(eval_api.candidates)
             'judged_facts': {k: v for k, v in (d.get('facts') or {}).items() if v is None or isinstance(v, (str, int, float, bool))},
-            # 채점하는 것은 AI 에이전트가 낸 추천(판단 기록 recommended)이고, 사람이 승인 때 고른 안(chosen_skill)은 따로 보인다 — 후보 표가 사람이 고른 안을
+            # 채점하는 것은 AI 에이전트가 낸 추천(decisions.as_proposed 의 recommended)이고, 사람이 승인 때 고른 안(chosen_skill)은 따로 보인다 — 후보 표가 사람이 고른 안을
             # 「AI 에이전트의 판단」 칸에 보여, 다른 안을 고른 건은 AI 가 그 안을 낸 것처럼 · 반려한 건은 추천이 없는 것처럼 읽혔다(2026-12-11 8회차 포털 B)
             'recommended': d.get('recommended'), 'chosen_skill': vars_.get('chosen_skill')}
 
@@ -530,6 +532,7 @@ def worker_judgement(candidate: dict, decision: dict | None) -> dict:
     """처리 건에 등록된 조치 판단과 그 판단 때의 원인 진단(판단 기록 origin — 판단 등록 도구가 그 자리에서 다시 한 진단의 원인 순위 · 근거 판정 ·
     인용) → 채점 입력. 판단 레코드가 없으면 판단 없음으로 본다. 센서 진단으로 정한 원인인데 판단 기록에 진단이 없으면(진단을 판단 기록에 싣기
     전에 등록된 판단) 근거를 채점할 재료가 없다고 말하고 채점하지 않는다 — 에이전트가 옮겨 적은 가이드 카드로 메우지 않는다."""
+    decision = decisions.as_proposed(decision)
     if not decision:
         return withheld('이 처리 건의 판단 기록을 찾지 못했습니다', status='EMPTY')
     origin = decision.get('origin') or {}

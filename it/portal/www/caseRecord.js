@@ -201,7 +201,7 @@
     const n = {};
     const put = (id, name) => { if (id && name && typeof name === 'string' && !n[id]) n[id] = name; };
     if (d) {
-      [...(d.original_decision?.options || []),...(d.options || [])].forEach(o => { put(o.id, o.name); if (o.approver) put(o.approver.id, o.approver.name); });
+      UI.decisionVersions(d).flatMap(x => x.options || []).forEach(o => { put(o.id, o.name); if (o.approver) put(o.approver.id, o.approver.name); });
       Object.entries(d.roles || {}).forEach(([id, r]) => put(id, r && r.name));
       const o = d.origin || {}, sc = d.scenario || {};
       put(o.cause, sc.cause); put(o.failureMode, sc.failureMode);
@@ -273,7 +273,7 @@
     const recorded = w.output?.decision || w.draft?.decision;
     const recordedId = w.output?.decision_id || w.draft?.decision_id ||
       (ctx.producedBy(w.id).includes('decision_id') ? ctx.d?.id : null);
-    const d = recorded ? UI.recordedDecision(ctx.d,recorded,recordedId) : ctx.d;
+    const d = recorded ? UI.recordedDecision(ctx.d,recorded,recordedId) : UI.asProposed(ctx.d);
     const evs = ctx.byTodo.get(w.id) || [];
     const started = evs.find(x => x.event_type === 'task_started');
     const done = [...evs].reverse().find(x => x.event_type === 'task_completed');
@@ -345,7 +345,7 @@
       const r = ctx.read.decision;
       const why = r.state === 'loading' ? '<p class="muted">판단 기록을 읽는 중입니다…</p>'
         : r.state === 'error' || !ctx.d ? `<p class="cr-gapline">판단 기록${W().id(v.decision_id)}을 읽지 못했습니다 — ${e(r.error || '응답이 비었습니다')}</p>`
-        : recordedId && recordedId !== ctx.d.id ? `<p class="cr-gapline">이 단계가 등록한 판단${W().id(recordedId)}은 이 처리 건의 지금 판단${W().id(ctx.d.id)}이 아닙니다. 단계를 다시 수행해 판단이 바뀌었습니다. 후보 비교와 가져온 데이터는 지금 판단을 등록한 단계에서 봅니다.</p>`
+        : recordedId && ![ctx.d.id,ctx.d.asked_first].includes(recordedId) ? `<p class="cr-gapline">이 단계가 등록한 판단${W().id(recordedId)}은 이 처리 건의 지금 판단${W().id(ctx.d.id)}이 아닙니다. 단계를 다시 수행해 판단이 바뀌었습니다. 후보 비교와 가져온 데이터는 지금 판단을 등록한 단계에서 봅니다.</p>`
         : `<p class="cr-gapline">이 단계가 결과에 적은 판단 요약(추천 · 후보 순위)이 판단 기록${W().id(ctx.d.id)}과 맞지 않아, 그 판단의 후보 비교와 가져온 데이터를 여기에 표시하지 않습니다. 이 단계가 적은 요약은 「원문」의 「결과 값 원문」에 있습니다.</p>`;
       sections.push(sec('후보 비교', why));
     }
@@ -450,14 +450,15 @@
       sections: [sec('승인 기록', kvTable([['결정', '반려'], ['반려한 사람', by], ['역할', as], ['시각', at], ['사유', r.reason || NONE], waited].filter(Boolean), { text: true })), sec('단계 결과 원문', rawBlock(w.output), { raw: true })] });
     const p = (r.row && r.row.payload) || {}, d = ctx.d && r.row && r.row.decision_id === ctx.d.id ? ctx.d : null, o = r.option || {};
     const live = d ? (d.options || []).find(x => x.id === o.id) || o : o, key = b.act.approval?.key || 'slot', name = o.name ? W().text(o.name) : o[key] != null ? String(o[key]) : o.id ? nm(o.id) : '';
-    // 추천안과 같은지는 그 판단을 읽었을 때만 말한다 — 모르는 것은 말하지 않는다
-    const own = d && o.id && d.recommended && o.id !== d.recommended, how = !d || !d.recommended ? '' : own ? '추천안 대신 골라 ' : '추천안 그대로 ';
+    // 추천안을 어떻게 했나: [이름 앞의 말, 이름 뒤의 말, 「고른 안」 칸의 덧붙임]. 서버가 승인 기록에 실은 것(decisions.choice)을 옮긴다 — 화면이 판단 기록(ctx.d)과 견주면, 승인이 처리되면서
+    // 그 기록이 다시 계산한 판으로 바뀌어 말이 도중에 뒤집혔다
+    const [before, after, tag] = { as_proposed: ['', '추천안 그대로 ', ' (추천안)'], tuned: ['추천안의 값을 바꿔 ', '', ''], other: ['', '추천안 대신 골라 ', ' (추천안과 다름)'] }[r.row && r.row.choice] || ['', '', ''];
     const skipped = new Set((live.flow_skips || []).map(x => x.code)), acts = o.actions || [];
     const does = AP().outlook({}, w.activity_id, { ...live, ...o, flow_skips: live.flow_skips, actions: acts }, d, null).lines.map(t => `<li>${e(t.replace(/^승인하면 /, ''))}</li>`).join('') + acts.filter(a => skipped.has(a.code)).map(a => `<li>${e(W().action({ code: a.code, name: a.name, value: a.value }))} <span class="muted">— 이 흐름에는 이 일을 하는 단계가 없어 실행하지 않습니다</span></li>`).join('');
     const cc = p.current_check, st = r.row && r.row.status, waiting = st === 'PENDING' && ctx.running && w.status !== 'DONE';
-    const said = `${who} ${name ? `‘${name}’${W().josa(name, '을/를')} ${how}` : '어느 안인지 기록되지 않은 채 '}승인했습니다`;
+    const said = `${who} ${before}${name ? `‘${name}’${W().josa(name, '을/를')} ${after}` : '어느 안인지 기록되지 않은 채 '}승인했습니다`;
     return Object.assign(b, common, { badge: r.void ? ['승인 폐기', 'neutral'] : waiting ? ['조건 확인 중', 'accent'] : null, sentence: `${said}${why || '.'}${waiting ? ' 지금 조건을 다시 확인하고 있습니다.' : ''}`, headline: `${said}.`, sections: [
-      sec('승인 기록', kvTable([['고른 안', `${name || NONE}${own ? ' (추천안과 다름)' : how ? ' (추천안)' : ''}`], ['승인한 사람', by], ['역할', as || NONE], ['시각', at], ['사유', r.reason || '적지 않음'], waited].filter(Boolean), { text: true })),
+      sec('승인 기록', kvTable([['고른 안', `${name || NONE}${tag}`], ['승인한 사람', by], ['역할', as || NONE], ['시각', at], ['사유', r.reason || '적지 않음'], waited].filter(Boolean), { text: true })),
       does ? sec('승인한 조치', `<ul class="cr-list">${does}</ul>`) : '',
       cc ? sec('승인할 때 다시 확인한 설비 상태', `<p>${UI.chipText(cc.allowed ? '실행할 수 있음' : '실행할 수 없음', cc.allowed ? 'success' : 'danger')} ${(cc.reasons || []).map(x => e(W().text(x.annotation || x.rule || x))).join(' · ')}</p>${kvTable(Object.entries(cc.facts || {}).filter(([k, x]) => W().known(k) && x != null && typeof x !== 'object').map(([k, x]) => [W().fieldName(k, cc.facts), UI.valueText(k, x), k]))}${(cc.unknown || []).length ? `<p class="cr-gapline">그때 읽지 못한 값: ${e(cc.unknown.map(k => W().fieldName(k, cc.facts)).join(', '))}</p>` : ''}`) : '',
       waiting && !r.row.attempts ? sec('다음 단계로 전달', '<p>지금 조건을 다시 확인하고 있습니다. 확인이 끝나면 다음 단계로 넘어갑니다.</p>')
@@ -1067,7 +1068,7 @@
     const owns = k => produced.includes(k) || (agentCount === 1 && !produced.length);
     const recorded = w.output?.decision || w.draft?.decision;
     const recordedId = w.output?.decision_id || w.draft?.decision_id || (produced.includes('decision_id') ? m.decision?.id : null);
-    const d = owns('decision') ? (recorded ? UI.recordedDecision(m.decision, recorded, recordedId) : m.decision) : null;
+    const d = owns('decision') ? (recorded ? UI.recordedDecision(m.decision, recorded, recordedId) : UI.asProposed(m.decision)) : null;
     // 원인 진단은 이 처리 건이 등록한 판단의 서버 진단(serverDiagnosis) — 이 단계가 판단을 냈으면 그 판단, 아니면(앞 단계의 진단) 처리 건의 판단
     const gc = owns('guide_card') || owns('cause') ? serverDiagnosis(owns('decision') ? d : m.decision) : null;
     const top = gc ? (gc.causes.find(c => c.id === gc.topCause) || gc.causes[0] || null) : null;

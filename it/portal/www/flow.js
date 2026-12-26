@@ -84,7 +84,7 @@
   const rowState = w => w.draft_status === 'FAILED' || w.status === 'FAILED' ? 'fail' : w.status === 'CANCELLED' ? 'cancel' : hydSteps.stepStateOf(w.status) === 'current' ? (w.status === 'PENDING' ? 'hold' : 'now') : 'done';
 
   /* ---------------------------------------------------------------- 요소마다의 상태: 끝남(done) · 지금(now) · 보류(hold) · 멈춤(fail) · 남음(todo)
-     단계는 가장 최근 작업 행의 상태, 갈림과 선은 실제로 지나간 것만 끝남(가지 않은 가지는 남음으로 흐리게), 끝 이벤트는 처리 건이 닿은 것만 끝남. */
+     단계는 가장 최근 작업 행의 상태, 갈림과 선은 실제로 지나간 것만 끝남(가지 않은 가지는 남음으로 흐리게), 끝 이벤트는 흐름이 닿은 것만 끝남. */
   // 갈림에서 간 선. rec = 그 갈림을 지나게 한 작업 행의 판정 기록(gateway_decisions — engine._judge 가 이어진 갈림까지 하나씩 적는다). 고르는 규칙은 엔진(_allowed_targets)과 같다:
   // 배타 갈림은 참인 선 하나(여럿이면 priority, 그다음 id), 없으면 기본 선. 그 밖의 갈림은 조건이 없거나 참인 선 모두
   function takenOf(type, rec, outs) {
@@ -103,23 +103,33 @@
     const start = (def.events || []).find(x => x.type === 'startEvent');
     const started = latest.size > 0 || inst.status === 'RUNNING' || inst.status === 'COMPLETED';
     if (start && started) st[start.id] = 'done';
-    (def.events || []).forEach(x => { if (x.type === 'endEvent' && inst.end_event === x.id) st[x.id] = 'done'; });
+    const now = [...latest.entries()].filter(([id, w]) => !evIds.has(id) && ['now', 'hold', 'fail'].includes(rowState(w)) && w.status !== 'CANCELLED')
+      .sort((a, b) => String(a[1].start_date || '').localeCompare(String(b[1].start_date || ''))).map(([id]) => id);
+    // 끝은 갈래마다 하나씩 닿는다(엔진이 닿을 때마다 적는다 — engine._advance end_arrivals). 처리 건의 end_event 는 그 가운데 마지막 하나라, 그것만 칠하면 승인을 기다리는 동안 갈라져 나간
+    // 알림 길의 끝이 끝까지 「남음」이어서 이미 간 알림이 아직 안 간 것으로 읽혔다(2026-12-26 9회차). 다만 지금 단계가 앞으로 닿을 수 있는 끝은 아직 남음이다 — 알림 길을 본 흐름의 끝으로
+    // 모은 그림에서는 승인을 기다리는데 「처리 완료」가 끝남으로 보인다
+    const reached = new Set(((inst.flow_state || {}).end_arrivals || []).map(a => a.event)), ahead = new Set();
+    const go = id => { if (ahead.has(id)) return; ahead.add(id); (def.sequences || []).forEach(q => { if (q.source === id) go(q.target); }); };
+    now.forEach(go);
+    reached.forEach(id => { if (!ahead.has(id)) st[id] = 'done'; });
     // 지나온 길: 끝난 곳에서 나가는 선을 따라간다. 갈림은 작업 행이 없어 앞 단계의 행에 적힌 대로 간다 — 양 끝만 보고 짐작하면 이어진 갈림은 서로를 기다려 칠해지지 않고,
     // 같은 단계로 들어가는 가지 않은 선까지 칠해진다(2026-12-26 10회차: 승인? → 300만 원 이하?). 기록이 없는 갈림(시작 바로 뒤 — 시작에는 작업 행이 없다)만 지나간 곳으로 이어지는 선을 간 것으로 본다
     const gates = new Map((def.gateways || []).map(g => [g.id, g]));
     const walk = (id, log, seen) => {      // 하나라도 지나갔으면 true
       const g = gates.get(id), outs = (def.sequences || []).filter(q => q.source === id);
+      if (g && g.type === 'parallelGateway' && !judged.has(id) && (def.sequences || []).filter(q => q.target === id).length > 1) return false;
       return (g && log[id] ? takenOf(g.type, log[id], outs) : outs).filter(q => {
-        const on = !gates.has(q.target) ? !!st[q.target] : !seen.has(q.target) && (walk(q.target, log, new Set([...seen, q.target])) || !!log[q.target]);
+        const on = !gates.has(q.target) ? !!st[q.target] || reached.has(q.target) : !seen.has(q.target) && (walk(q.target, log, new Set([...seen, q.target])) || !!log[q.target]);
         if (on) { st[q.id] = 'done'; if (gates.has(q.target)) st[q.target] = 'done'; }
         return on;
       }).length > 0;
     };
     // 되돌아가는 흐름에서는 한 단계를 여러 번 끝낸다 — 지금 차수의 끝난 행마다 그때 간 길이 있다. 울리지 않은 타이머는 끝난 행이 없어 그 선도 칠하지 않는다
     const logsOf = id => (latest.has(id) ? view.workitems.filter(w => w.activity_id === id && (w.generation || 0) === (latest.get(id).generation || 0) && rowState(w) === 'done').map(w => w.gateway_decisions || {}) : [{}]);
-    Object.keys(st).filter(id => st[id] === 'done').forEach(id => logsOf(id).forEach(log => walk(id, log, new Set())));
-    const now = [...latest.entries()].filter(([id, w]) => !evIds.has(id) && ['now', 'hold', 'fail'].includes(rowState(w)) && w.status !== 'CANCELLED')
-      .sort((a, b) => String(a[1].start_date || '').localeCompare(String(b[1].start_date || ''))).map(([id]) => id);
+    const logs = Object.keys(st).filter(id => st[id] === 'done').flatMap(id => logsOf(id).map(log => [id, log]));
+    // 나란히 간 길이 모이는 갈림은 마지막에 닿은 길이 열고, 그 길의 행에만 적힌다. 어디에도 적히지 않았으면 아직 기다리는 중이다 — 그 뒤의 끝에 다른 길이 먼저 닿았어도 지나온 것이 아니다
+    const judged = new Set(logs.flatMap(([, log]) => Object.keys(log)));
+    logs.forEach(([id, log]) => walk(id, log, new Set()));
     // 끝난 건에서 그림이 처음 보일 자리: 마지막으로 지나온 단계(끝 이벤트 바로 앞)
     const lastDone = [...latest.entries()].filter(([id, w]) => !evIds.has(id) && rowState(w) === 'done').sort((a, b) => String(a[1].end_date || a[1].start_date || '').localeCompare(String(b[1].end_date || b[1].start_date || ''))).map(([id]) => id).pop() || null;
     return { st, now, finished: ['COMPLETED', 'CANCELLED'].includes(inst.status), end: inst.end_event || null, lastDone };

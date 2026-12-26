@@ -913,7 +913,8 @@ def _work_task(d: dict, opt: dict, item: dict) -> dict:
     if item.get("source") != "approved-action":
         return {"task": item["value"]}
     sop = item.get("value") if isinstance(item.get("value"), str) and item["value"].strip() else opt.get("sopId")      # WO_CREATE 의 값 = 할 작업의 SOP
-    work = next((o for o in d["options"] if o.get("sopId") == sop), opt)      # 「부하 70 %와 야간 핀 세척」이 거는 작업은 「쿨러 핀 세척」이다
+    # 「부하 70 %와 야간 핀 세척」이 거는 작업은 「쿨러 핀 세척」이다. 값을 바꿔 승인한 판단에는 그 안 하나만 남으므로 이름은 AI 가 낸 안들에서 찾는다
+    work = next((o for o in declib.as_proposed(d)["options"] if o.get("sopId") == sop), opt)
     return {"task": f"{work.get('name')} ({sop})", "sop": sop}
 
 

@@ -30,7 +30,7 @@ from typing import Callable
 
 from hydcommon.timeutil import parse_iso
 from hydcommon.process_contracts import pinned_form, validate_output
-from . import dependency_schedule, engine, inbox, procdb
+from . import decisions, dependency_schedule, engine, inbox, procdb
 from . import definition as incident_def
 from . import machine as incident_machine
 from .definition_registry import validate_definition, PROTECTED_OUTPUTS
@@ -1406,7 +1406,6 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
                  'approved_by':by, 'approved_role':role, **({k: purchase[k] for k in effect_parts.PURCHASE_VALUES} if purchase else {})}
         following = self._next_approval_step(defn_now, wi['activity_id'], known)
         if following is not None and plan.get('_snapshot'):
-            from . import decisions
             decisions.await_next(plan['_snapshot'], self._step_of(defn_now, inst, following))
         payload = {'plan':plan, 'decision':decision_id, 'option':option_id, 'by':by, 'by_name':by_name, 'role':role,
                    'role_name':self._role_name(role), 'step':step,
@@ -2075,7 +2074,6 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
             거래를 한 번만 받으므로 다시 보내도 두 번 되지 않는다. 요청자는 그 승인을 할 수 있는 역할이어야 한다.
           * STEP_RETRY — 보낼 승인이 없는 단계(효과 확인 · 시운전 · 읽기 확인 · 기다림 · 결과 보고). 등록된 사람이면 된다.
         앞선 쓰기가 됐는지 모르는 멈춤은 받지 않는다 — 외부 결과 확인이 먼저다(_unconfirmed_effect)."""
-        from . import decisions
         wi=self.repo.get_workitem(workitem_id)
         if wi is None:
             raise KeyError(workitem_id)
@@ -2459,7 +2457,9 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
                 # 같은 시각에 끝난 단계(한 전이 사슬)의 앞뒤 — 화면은 (시각, flow_order[단계]) 로 줄을 세운다(W1-01)
                 "flow_order": engine.flow_order(defn),
                 "events_page": {"limit": EVENTS_WINDOW, "has_more": more, "before": events[0]["id"] if more and events else None},
-                "approvals": approvals, "reworks": self.repo.list_reworks(self.tenant_id, proc_inst_id),
+                # choice: 이 승인자가 AI 의 추천안을 어떻게 했나 — 화면은 이 말만 옮긴다(판단 기록은 승인이 처리되면 다시 계산한 판으로 바뀐다)
+                "approvals": [dict(a, choice=decisions.choice(a['payload']['plan']['_snapshot'], a['payload']['plan']['option'])) for a in approvals],
+                "reworks": self.repo.list_reworks(self.tenant_id, proc_inst_id),
                 # 효과 영수증 — 화면(instanceEffects)이 효과 목록을 다시 읽을지 이 상태로 정한다
                 "effects": self.repo.list_effect_receipts(self.tenant_id, proc_inst_id),
                 "attention": attention(inst, items, approvals, events)}
