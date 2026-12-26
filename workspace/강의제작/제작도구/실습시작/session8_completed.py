@@ -32,7 +32,7 @@ from lab_package import PRIVATE, ROOT, sha256, student_files, write_zip  # noqa:
 from project_layout import write_metadata  # noqa: E402
 
 TAKES = ROOT / '작업/촬영/vscode'      # 녹화 구간(랩사본 — 이 PC에만 있다)
-KEPT = Path('D:/HYD-Practice/2026-12-11_통합78-새로짓기/night-1224/리허설상태')      # 편이 끝날 때마다 뜬 실습 폴더 사본
+KEPT = TAKES / '녹화상태_8회차'                                                              # 편이 끝날 때마다 뜬 실습 폴더 사본(이것도 이 PC에만 있다)
 ANSWERS = '녹화_실전반끝'                                                                  # 답 기록은 이 사본에 모두 쌓여 있다
 TAKE = 'Copy-Item ../codex-{}/* . -Recurse -Force'
 NIGHT = 'output/nights/2026-12-03'
