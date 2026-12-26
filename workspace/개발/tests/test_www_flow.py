@@ -1,7 +1,12 @@
 """흐름 그림(it/portal/www/flow.js hydFlow) — 처리 건의 상태 표시와 그림 원본 만들기. node 에서 실제 화면 모듈을 싣고 부른다(www_node).
 그리기(bpmn-js)는 브라우저 몫이라 여기서는 그림에 얹는 값(어느 요소가 끝남 · 지금 · 멈춤인가)과 정의에서 만든 BPMN 을 본다."""
 import re
+from datetime import datetime, timedelta, timezone
 
+from fastapi.encoders import jsonable_encoder
+
+from procsvc import engine
+from test_engine_scenes import two_approvals, world      # noqa: F401 — world 는 pytest 가 이름으로 찾는 준비물이다
 from www_node import run
 
 FILES = ['ui.js', 'instanceSteps.js', 'flow.js']
@@ -47,6 +52,74 @@ def test_끝난_건은_실제로_지나간_가지만_끝남으로_표시한다()
     assert [st.get(k) for k in ('G', 'F_no', 'R_rej', 'F6', 'E_rej')] == ['done'] * 5
     assert [k for k in ('T_cmd', 'F_ok', 'F5', 'E_end', 'B_late', 'F7', 'T_notice') if k in st] == []
     assert got['now'] == [] and got['lastDone'] == 'R_rej'
+
+
+# ---- 지나온 길은 엔진이 단계 행에 적은 판정(gateway_decisions)대로 칠한다. 아래 시험은 진짜 엔진이 낸 행을 그대로 그림에 넣는다 — 엔진이 적는 꼴이 바뀌면 여기서 드러난다
+def road(view):
+    """그림이 지나온 것으로 칠한 선과 갈림."""
+    st = run(FILES, 'out(hydFlow.marksOf(DATA).st)', jsonable_encoder(view))
+    return {x['id'] for k in ('sequences', 'gateways') for x in view['definition'][k] if st.get(x['id']) == 'done'}
+
+
+def test_갈림이_바로_이어져도_지나온_갈림과_선을_칠하고_같은_단계로_가는_가지_않은_선은_칠하지_않는다(world):      # noqa: F811
+    """2026-12-26 10회차: 「승인?」 바로 뒤에 「300만 원 이하?」가 있는 그림에서 두 갈림과 선이 회색이었고, 팀장이 반려한 건에서는 가지 않은 「승인?」 → 「반려 보고」 선까지 초록이었다 — 양 끝이
+    지나갔는지만 보고 짐작해, 이어진 갈림은 서로를 기다렸다."""
+    c = two_approvals(world)
+    c.approve('구매 담당 승인', 'skill:buy-oem', 'role:purchasing')
+    way = {'F1', 'F2', 'F3', 'G1', 'F4', 'G2', 'F6'}
+    assert road(c.view) == way                                                                  # 큰 금액: 구매팀장이 승인할 차례
+    c.reject('구매팀장 승인', 'role:purchasing-mgr', '비싸다')
+    world.settle()
+    assert road(c.view) == way | {'F8', 'G3', 'F10', 'F14'}                                     # F5(구매 담당의 반려)는 가지 않았다
+
+
+def test_작은_금액은_이어진_두_갈림을_지나_발주로_간_길이_칠해진다(world):      # noqa: F811
+    c = two_approvals(world)
+    c.approve('구매 담당 승인', 'skill:buy-cheap', 'role:purchasing')
+    world.settle()
+    assert road(c.view) == {'F1', 'F2', 'F3', 'G1', 'F4', 'G2', 'F7', 'F11', 'F12', 'F13'}
+
+
+def drive(steps, activities, sequences, gateways, values=None):
+    """작은 흐름을 엔진의 규칙만으로 돌린다: steps = [(단계, 낸 값), …] 차례로 끝낸다. 돌려줌 = 화면이 읽는 처리 건 답(정의 · 작업 행)."""
+    raw = {'processDefinitionId': 'probe', 'processDefinitionName': 'probe', 'version': '1', 'roles': [{'name': '담당', 'endpoint': 'user:me'}], 'data': [{'name': 'said', 'type': 'Text'}],
+           'events': [{'id': 'start', 'type': 'startEvent'}, {'id': 'end', 'type': 'endEvent', 'name': '끝'}], 'activities': [{'id': a, 'name': a, 'type': 'userTask', 'role': '담당', 'tool': 'formHandler:f', 'outputData': ['said']} for a in activities],
+           'gateways': [{'id': g, 'type': kind} for g, kind in gateways.items()], 'sequences': [{'id': f'{a}>{b}', 'source': a, 'target': b, **more} for a, b, more in sequences]}
+    at, defn = datetime(2026, 12, 26, 6, 0, tzinfo=timezone.utc), engine.Definition.from_dict(raw)
+    inst = engine.new_instance(defn, values or {}, now=at)
+    rows = list(engine.start(defn, inst, now=at).created)
+    for n, (aid, out) in enumerate(steps, 1):
+        row, now = next(w for w in reversed(rows) if w['activity_id'] == aid and w['status'] == 'IN_PROGRESS'), at + timedelta(minutes=n)
+        engine.submit(defn, inst, row, out, now=now)
+        got = engine.process_submitted(defn, inst, row, rows, now=now)
+        assert not got.pending, row['log']
+        rows += [w for w in got.created if w not in rows]
+    return {'definition': raw, 'instance': inst, 'workitems': rows}
+
+
+def test_되돌아가는_화살표는_정말_되돌아간_건에서만_칠한다():
+    """교대 그림: 한 번에 넘긴 건에서도 「다시 써 와」 화살표가 초록이라 다시 쓴 것처럼 보였다. 되돌아갔다가 넘긴 건은 두 길을 모두 지났다."""
+    flow = (['write', 'check'], [('start', 'write', {}), ('write', 'check', {}), ('check', 'ok?', {}), ('ok?', 'write', {'condition': "said == '다시'"}), ('ok?', 'end', {'properties': {'default': True}})], {'ok?': 'exclusiveGateway'})
+    once = {'start>write', 'write>check', 'check>ok?', 'ok?', 'ok?>end'}
+    assert road(drive([('write', {}), ('check', {'said': '좋다'})], *flow)) == once
+    assert road(drive([('write', {}), ('check', {'said': '다시'}), ('write', {}), ('check', {'said': '좋다'})], *flow)) == once | {'ok?>write'}
+
+
+def test_참인_선이_여럿이면_엔진이_고른_선만_칠한다():
+    """엔진은 참인 선이 여럿이면 priority 가 작은 것 하나로 간다. 두 선이 같은 단계로 들어가면 양 끝만 봐서는 어느 선으로 갔는지 알 수 없다."""
+    flow = (['ask', 'buy'], [('start', 'ask', {}), ('ask', 'g', {}), ('g', 'buy', {'id': 'big', 'condition': "said != '싸다'", 'properties': {'priority': 2}}), ('g', 'buy', {'id': 'rush', 'condition': "said == '급하다'", 'properties': '{"priority": 1}'}),
+                             ('g', 'end', {'properties': {'default': True}}), ('buy', 'end', {})], {'g': 'exclusiveGateway'})
+    assert road(drive([('ask', {'said': '급하다'})], *flow)) == {'start>ask', 'ask>g', 'g', 'rush'}
+
+
+def test_시작_바로_뒤의_갈림과_나란히_갈라졌다_모이는_길도_지나온_만큼만_칠한다():
+    """시작에는 작업 행이 없어 바로 뒤 갈림의 판정이 남지 않는다 — 그 갈림만 지나간 곳으로 이어지는 선을 간 것으로 본다. 모이는 갈림은 모든 가지가 닿아야 지나간 것이다."""
+    flow = (['a', 'x', 'y', 'last'], [('start', 'a', {}), ('a', 'split', {}), ('split', 'x', {}), ('split', 'y', {}), ('x', 'join', {}), ('y', 'join', {}), ('join', 'last', {}), ('last', 'end', {})], {'split': 'parallelGateway', 'join': 'parallelGateway'})
+    opened = {'start>a', 'a>split', 'split', 'split>x', 'split>y'}
+    assert road(drive([('a', {}), ('x', {})], *flow)) == opened                                 # y 가 끝날 때까지 모이는 갈림에서 기다린다
+    assert road(drive([('a', {}), ('x', {}), ('y', {})], *flow)) == opened | {'x>join', 'y>join', 'join', 'join>last'}
+    fork = (['hurry', 'usual'], [('start', 'g', {}), ('g', 'hurry', {'condition': "said == '급하다'"}), ('g', 'usual', {'properties': {'default': True}}), ('hurry', 'end', {}), ('usual', 'end', {})], {'g': 'exclusiveGateway'})
+    assert road(drive([], *fork, values={'said': '급하다'})) == {'start>g', 'g', 'g>hurry'}
 
 
 def test_실패한_AI_단계는_멈춤으로_표시되고_그_단계가_지금_자리다():
