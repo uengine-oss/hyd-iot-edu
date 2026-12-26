@@ -35,9 +35,6 @@ for 번, 장 in enumerate(원고.장들, 1):
     svg = (나갈 / 'figures' / f.name).read_text(encoding='utf-8')
     top = 1.74
     o = [f'<div class="s"><div class="t">{글(장["제목"])}</div><div class="m">{글(장["메시지"])}</div><div class="h"></div>']
-    if 장.get('자리'):
-        for i, t in enumerate(원고.눈금):
-            o.append(f'<div class="n{" on" if i + 1 in 장["자리"] else ""}" style="left:{(B.MX + B.CW - (len(원고.눈금) * 1.06 - .06) + i * 1.06) * S:.1f}px">{t}</div>')
     pw = B.CW
     o.append(f'<div style="position:absolute;left:{B.MX * S:.1f}px;top:{top * S:.1f}px;width:{pw * S:.1f}px">' + svg.replace('<svg ', f'<svg style="width:{pw * S:.1f}px;height:{pw * S * 새꼴.H / 새꼴.W:.1f}px;overflow:visible" ', 1) + '</div>')
     for 줄_, (t, d, a, tc, dc) in zip(f.items, f.styles):
@@ -56,7 +53,7 @@ for 번, 장 in enumerate(원고.장들, 1):
 page = f'''<meta charset="utf-8"><style>body{{margin:0;font-family:"Malgun Gothic";color:{새꼴.NAVY}}} .s{{position:relative;width:1467px;height:825px;background:#fff;overflow:hidden;margin-bottom:10px}}
 .t{{position:absolute;left:{(B.MX + .02) * S}px;top:42px;font-size:{pt(28):.1f}px;font-weight:700;white-space:nowrap}} .m{{position:absolute;left:{(B.MX + .02) * S}px;top:112px;font-size:{pt(15):.1f}px;color:{새꼴.MUTED};white-space:nowrap}}
 .h{{position:absolute;left:{B.MX * S}px;top:158px;width:{B.CW * S}px;height:2px;background:{새꼴.GREY}}} .l{{position:absolute;box-sizing:border-box;padding:{.05 * S}px {.1 * S}px;line-height:{LH * 1.0};white-space:pre-wrap;word-break:keep-all}}
-.l div{{line-height:{LH}}} b.b{{font-weight:700;color:#1B6EC2}} .n{{position:absolute;top:58px;width:110px;text-align:center;font-size:{pt(12):.1f}px;color:{새꼴.MUTED};border-bottom:6px solid {새꼴.GREY};padding-bottom:6px}} .on{{color:#1B6EC2;font-weight:700;border-color:#1B6EC2}}</style>''' + '\n'.join(h for _, h in 쪽)
+.l div{{line-height:{LH}}} b.b{{font-weight:700;color:#1B6EC2}}</style>''' + '\n'.join(h for _, h in 쪽)
 p = 나갈 / f'미리_{벌}.html'
 p.write_text(page, encoding='utf-8')
 from playwright.sync_api import sync_playwright  # noqa: E402

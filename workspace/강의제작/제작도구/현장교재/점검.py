@@ -1,4 +1,4 @@
-"""찍지 않고 하는 가벼운 점검: 장마다 그림 함수를 불러 보고, 그림의 번호와 노트의 번호가 짝이 아닌 장, 설명이 넘친 장, 그림 밖으로 나간 글, 그림 가장자리에서 잘리는 도형을 알린다(파워포인트는 그림 밖을 잘라 낸다 — 미리보기.py에는 보이지 않는다). 쓰는 법: <py> 점검.py [<벌> …](없으면 모두)"""
+"""찍지 않고 하는 가벼운 점검: 장마다 그림 함수를 불러 보고, 글이 자리를 넘친 장, 그림 밖으로 나간 글, 그림 가장자리에서 잘리는 도형을 알린다(파워포인트는 그림 밖을 잘라 낸다 — 미리보기.py에는 보이지 않는다). 쓰는 법: <py> 점검.py [<벌> …](없으면 모두)"""
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -7,16 +7,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import 틀  # noqa: E402
 import 원고 as 원고틀  # noqa: E402
 나쁨 = 0
-찍힌, 원래 = [], 틀.아이콘
-
-
-def 엿듣기(이름, *a, **k):          # 번호()가 그림에 찍는 번호를 모은다 — 노트의 [1]과 짝인지 보려고
-    if str(이름).startswith('number-'):
-        찍힌.append(int(str(이름)[7:]))
-    return 원래(이름, *a, **k)
-
-
-틀.아이콘 = 엿듣기
 
 
 def 잘림(e, dx=0.0, dy=0.0, s=1.0):
@@ -51,12 +41,7 @@ for 벌 in sys.argv[1:] or 원고틀.벌들():
             나쁨 += 1
             print(f'{벌} {n}장 「{장["제목"]}」: 아직 지은 것이 없다(꼴도 그림도 안 적힘)')
             continue
-        찍힌.clear()
         f = getattr(그, 장['그림'])(장)
-        노 = [int(x) for x in re.findall(r'\[(\d)\]', ' '.join(장['노트']))]
-        if set(찍힌) != set(노) or 노 != sorted(노):
-            나쁨 += 1
-            print(f'{벌} {n}장 {장["그림"]}: 번호가 짝이 아니다 — 그림 {sorted(set(찍힌))}, 노트 {노}')
         for k, x, y, 밖 in 잘림(ET.fromstring('<g>' + '\n'.join(f.body) + '</g>')):
             나쁨 += 1
             print(f'{벌} {n}장 {장["그림"]}: 그림 가장자리에서 {밖:.1f}칸 잘림 — {k} ({x}, {y})')

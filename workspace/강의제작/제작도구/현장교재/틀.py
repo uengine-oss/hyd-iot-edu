@@ -1,6 +1,6 @@
-"""현장 교재가 함께 쓰는 틀. 그림이 장면을 말하고, 그림의 번호(앵커)와 설명의 번호가 짝이다 — 강사는 번호 차례로 짚으며 말한다.
+"""현장 교재가 함께 쓰는 바탕 — 그림 조각 · 물건 그림 · 줄 나누기 · 용어 장. 장의 짜임(큰 그림 하나와 그 아래 이름 · 한두 문장, 퀴즈)은 여유.py가 갖는다.
 모양은 4회차 교재(day04 만들기_새디자인.py)의 조각, 물건 그림은 2 · 3회차 교재(day02 · day03 만들기_카드.py)의 것을 불러 쓴다.
-글자: 이름 17 · 설명 14.5 · 그림 속 14 ~ 16. 제목 · 한 줄 · 설명 · 노트는 벌마다의 원고.json이 갖고, 그림 속 짧은 이름표는 그림 함수에 바로 적혀 있다."""
+제목 · 한 줄 · 설명 · 노트는 벌마다의 원고.json이 갖고, 그림 속 짧은 이름표는 그림 함수에 바로 적혀 있다."""
 import importlib.util
 import re
 import sys
@@ -45,10 +45,9 @@ C2 = _모듈('카드2', T / 'decks/integrated/day02/figures/만들기_카드.py'
 C3 = _모듈('카드3', T / 'decks/integrated/day03/figures/만들기_카드.py')
 B = _빌더()
 INK2 = '#34425A'
-넘침 = []          # 설명 열이 넘친 장 — 짓기.py 가 끝에 알린다
+넘침 = []          # 글이 자리를 넘친 장 — 점검.py와 짓기.py가 끝에 알린다
 옅파 = '#D0E6F9'
-앵커색 = NAVY
-코드꼴 = re.compile(r"^(MATCH \(|CREATE \(|MERGE \(|\(a:Asset\)|\(c:Component\)|c\.name$|s\.tag$|s\.limit$)")   # 이 첫머리로 시작하는 글만 쿼리로 보고 고정폭 글꼴로 바꾼다(짓기 · 미리보기가 함께 쓴다). 새 벌이 다른 쿼리를 쓰면 여기에 더한다
+코드꼴 = re.compile(r"^(MATCH \(|WHERE [a-z]\.|RETURN [a-z]\.|-\[:|CREATE \(|MERGE \(|\(a:Asset\)|\(c:Component\)|c\.name$|s\.tag$|s\.limit$)")   # 이 첫머리로 시작하는 글만 쿼리로 보고 고정폭 글꼴로 바꾼다(짓기 · 미리보기가 함께 쓴다). 새 벌이 다른 쿼리를 쓰면 여기에 더한다
 
 
 def 물건(kind, cx, cy, k=1.0, grey=False):
@@ -62,11 +61,6 @@ def 물건(kind, cx, cy, k=1.0, grey=False):
 def 받침(kind, cx, cy, r=44, fill=PALE, 테=None, k=None, grey=False):
     """옅은 동그라미 위의 물건."""
     return [circle(cx, cy, r, fill=fill, stroke=테 or 'none', sw=4 if 테 else 0)] + 물건(kind, cx, cy, k or r / 58, grey)
-
-
-def 번호(x, y, n, r=16, fill=None):
-    """앵커. 그림에서는 짚을 자리, 설명에서는 그 설명 앞."""
-    return [circle(x, y, r + 3, fill=WHITE, stroke='none', sw=0), circle(x, y, r, fill=fill or 앵커색, stroke='none', sw=0), 아이콘(f'number-{n}', x, y, r * 1.35, WHITE, 2.8)]
 
 
 # ── 줄 나누기 ─────────────────────────────────────────────────────────────
@@ -111,53 +105,6 @@ def 줄(글, w, pt):
             j = i
         out += 줄들[::-1]
     return ' / '.join(out).replace('\u00a0', ' ')
-
-
-줄수 = lambda s: s.count(' / ') + 1 if s else 0      # noqa: E731
-
-
-# ── 설명 ────────────────────────────────────────────────────────────────
-def 설명높이(글, w, pt=14.5, 이름=17):
-    return 줄높이(이름) + 줄수(줄(글, w, pt)) * 줄높이(pt)
-
-
-def 설명하나(f, n, 이름, 글, x, y, w, pt=14.5, t=17):
-    """번호 + 이름 + 설명 한 덩어리. (x, y)는 번호 왼쪽 위. 돌려주는 값은 아래 끝 y."""
-    if n:
-        f.add(번호(x + 16, y + 줄높이(t) / 2 + 1, n))
-    dx = 34 if n else 0
-    g = 줄(글, w - dx, pt) if 글 else ''
-    f.lab(이름, g, x + dx, y - 5, w - dx, t=t, d=pt, al='l', dc=INK2)
-    return y + 줄높이(t) + 줄수(g) * 줄높이(pt)
-
-
-def 설명(f, 장, x=738, w=462, y0=2, y1=511, pt=14.5, 최대틈=32, 선=True):
-    """오른쪽 설명 열: 장['설명'] = [(이름, 글)]."""
-    if 선:
-        f.add(line(x - 22, 4, x - 22, 507, stroke=GREY, sw=2))
-    항목 = 장['설명']
-    높 = [설명높이(d, w - 34, pt) for _, d in 항목]
-    틈 = min(최대틈, (y1 - y0 - sum(높)) / (len(항목) - 1))
-    if 틈 < 9:
-        넘침.append(f'{장["제목"]}: 설명 틈 {틈:.1f} (9 이상이어야 한다)')
-        틈 = max(틈, 0)
-    y = y0
-    for k, ((t, d), h) in enumerate(zip(항목, 높), 1):
-        설명하나(f, k, t, d, x, y, w, pt)
-        y += h + 틈
-
-
-def 칩(f, 글, cx, cy, w, h=34, fill=WHITE, 테=NAVY, tc=None, t=14.5, r=None, sw=2.6, 점선=False):
-    f.add(rect(cx - w / 2, cy - h / 2, w, h, h / 2 if r is None else r, fill=fill, stroke=테 or 'none', sw=sw if 테 else 0, **({'stroke_dasharray': '8 7'} if 점선 else {})))
-    f.lab(글, '', cx, cy, w + 14, t=t, tc=tc, mid=True)
-
-
-def 이름표(f, 글, cx, y, w, t=15, tc=None):
-    f.lab(글, '', cx, y, w, t=t, tc=tc)
-
-
-def 가위(x0, x1, y, color=MUTED):
-    return [아이콘('scissors', x0 + 12, y, 24, color, 1.9), line(x0 + 30, y, x1, y, stroke=color, sw=2.6, stroke_dasharray='9 8')]
 
 
 def 틀림(cx, cy, r=15):

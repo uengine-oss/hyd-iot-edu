@@ -23,13 +23,13 @@ def 빌더():          # 설명을 화면에 싣는 교재라 삽화 장의 글 
 
 새꼴.빌더 = 빌더
 (작업 / 'figures').mkdir(parents=True, exist_ok=True)
-out, 모양, 쪽, 자리, n = [], {}, {}, {}, 0
+out, 모양, 쪽, n = [], {}, {}, 0
 for 번, 장 in enumerate(원고.장들, 1):
     if 볼장 and 번 not in 볼장:
         continue
     n += 1
-    쪽[n], 자리[n] = 번, 장.get('자리')
-    노트 = ' / '.join(장['노트'])          # 이어 말하는 문단들. 글 안의 [1]은 그림의 번호
+    쪽[n] = 번
+    노트 = ' / '.join(장['노트'])          # 이어 말하는 문단들
     assert 노트.count(' / ') == len(장['노트']) - 1, (장['제목'], '노트에 빗금이 있다')
     if 장.get('꼴') == '표지':
         out.append('\n'.join([f'## SLIDE {n:02d} — {장["제목"]}', '### 화면 내용', '- 유형: 표지', '- 기관: 경남대학교 피지컬AI 사관학교', f'- 과정: {장["과정"]}', f'- 부제: {장["부제"]}', f'- 아이콘: {장["아이콘"]}',
@@ -81,13 +81,6 @@ def 뒤(prs):
             w = b.text_w(글, 13) + 0.44
             b.add_box(sl, b.MX + b.CW - w, 0.48, w, 0.36, b.SKY_SOFT, radius=0.5).name = '가이드 칸'
             b.add_text(sl, b.MX + b.CW - w, 0.5, w, 0.32, 글, 13, b.SKY_D, bold=True, align=b.PP_ALIGN.CENTER, name='가이드 번호', slide_no=n, max_lines=1)
-        if 자리[n]:
-            w, g = 1.0, 0.06
-            x0 = b.MX + b.CW - (len(원고.눈금) * w + (len(원고.눈금) - 1) * g)
-            for i, t in enumerate(원고.눈금):
-                지금 = i + 1 in 자리[n]
-                b.add_box(sl, x0 + i * (w + g), 0.86, w, 0.05, b.SKY_D if 지금 else b.LINE, shape=b.MSO_SHAPE.RECTANGLE).name = f'자리 눈금 {i + 1}'
-                b.add_text(sl, x0 + i * (w + g), 0.5, w, 0.32, t, 12, b.SKY_D if 지금 else b.MUTED, bold=지금, align=b.PP_ALIGN.CENTER, name=f'자리 {t}', slide_no=n, max_lines=1)
 
 
 if __name__ == '__main__':

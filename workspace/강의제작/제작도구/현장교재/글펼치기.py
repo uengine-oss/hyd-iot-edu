@@ -3,7 +3,7 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import 원고 as 원고틀  # noqa: E402
-뺄 = {'그림', '자리', '꼴', '번호', '아이콘', '과정', '구분', '단들', '머리들', '쓰는것', '고른것'}
+뺄 = {'그림', '꼴', '아이콘', '과정', '구분', '단들', '머리들'}
 
 
 def 펼침(값, 길=()):
