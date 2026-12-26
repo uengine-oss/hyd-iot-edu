@@ -315,6 +315,23 @@
       "sha256": "aeab697e3e59cbcf2746be05380d0566814769e3852fd33b8d708e211ddbfe99",
       "guide_web": "7-1",
       "layout": "project"
+    },
+    {
+      "id": "integrated-08-night",
+      "course": "통합반",
+      "session": "온라인 08회차",
+      "title": "하룻밤에 쏟아진 경보를 에이전트 여럿과 함께 처리하기",
+      "version": "v1-lab",
+      "folder": "night-alarm-lab",
+      "path": "workspace/강의제작/산출물/통합반/실습/08회차/랩/night-alarm-lab.zip",
+      "sha256": "acb76e3a5d0b99cc8e17d50e8f187c1da899f380c5630a21087def10b1f85312",
+      "guide_web": "8-2",
+      "siblings": [
+        "maintenance-system",
+        "past-nights",
+        "plant-data"
+      ],
+      "layout": "project"
     }
   ]
 }

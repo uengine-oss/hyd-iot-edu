@@ -1,0 +1,26 @@
+[
+ {
+  "incident": 1,
+  "alarms": [
+   1
+  ],
+  "by": "코드",
+  "why": ""
+ },
+ {
+  "incident": 2,
+  "alarms": [
+   2
+  ],
+  "by": "코드",
+  "why": ""
+ },
+ {
+  "incident": 3,
+  "alarms": [
+   3
+  ],
+  "by": "코드",
+  "why": ""
+ }
+]

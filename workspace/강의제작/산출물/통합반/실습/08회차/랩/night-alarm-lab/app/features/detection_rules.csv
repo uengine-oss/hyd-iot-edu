@@ -1,0 +1,9 @@
+# 감지 기준 표 — 한 줄이 기준 하나다. 조건이 hold_s초 동안 이어지면 경보가 울린다. 쓸 수 있는 이름은 app/utils/detect.py 맨 위 설명에 있다
+pattern,name,model,condition,hold_s,clear,source
+COOLER_DEGRADATION,쿨러 성능 저하,HPP-45A,TS1 > 55 and CE < 70 and slope(TS1) > 0,60,TS1 < 52 and slope(TS1) <= 0,HM-8.3
+COOLER_DEGRADATION,쿨러 성능 저하,HPP-45B,TS1 > 55 and TS2 > 52 and slope(TS1) > 0,60,TS1 < 52 and slope(TS1) <= 0,HX-45.2
+PUMP_LEAKAGE,펌프 내부 누설,HPP-45A,RUN_STATE == 'RUN' and LOAD >= 80 and PS1 < 165 and FS1 < 8.0,300,PS1 >= 168 and FS1 >= 8.0,PU-12.2
+FAN_VIBRATION,팬 진동 상승,HPP-45A,VS1 > 1.2 and slope(VS1) > 0,60,VS1 < 1.1,PM-2.9
+OVERHEAT_TRIP,과열 정지,,TRIP_REASON == 'OVERTEMP',0,RUN_STATE == 'RUN',HM-8.3
+LOW_PRESSURE_TRIP,저압 정지,,TRIP_REASON == 'LOW_PRESSURE',0,RUN_STATE == 'RUN',PU-12.2
+HIGH_VIBRATION_TRIP,고진동 정지,,TRIP_REASON == 'HIGH_VIBRATION',0,RUN_STATE == 'RUN',설비 보호 설정

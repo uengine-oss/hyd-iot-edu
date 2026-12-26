@@ -53,7 +53,7 @@
     "course": "integrated",
     "n": 8,
     "kind": "agent",
-    "title": "08 · 사람의 승인과 여러 에이전트"
+    "title": "08 · 에이전트 여럿과 경보 처리하기"
   },
   {
     "id": "401f0e285bb481b5bfd3fa6b6b64dca7",
@@ -130,7 +130,7 @@
     "course": "applied",
     "n": 8,
     "kind": "agent",
-    "title": "08 · 사람의 승인과 여러 에이전트"
+    "title": "08 · 에이전트 여럿과 경보 처리하기"
   },
   {
     "id": "436f0e285bb48198abddc09c801727ff",

@@ -26,6 +26,8 @@ jobs:
             /workspace/강의제작/제작도구/촬영/vscode/합성/*/단계표.md
             /workspace/강의제작/제작도구/촬영/arrows/build_ontology.py
             /workspace/강의제작/제작도구/촬영/arrows/대본원고.md
+            /workspace/강의제작/산출물/통합반/실습/08회차/대본/
+            /workspace/강의제작/산출물/실전반/실습/08회차/대본/
       - uses: actions/setup-python@v5
         with: {python-version: '3.14'}
       - run: pip install pillow

@@ -1,0 +1,1962 @@
+{
+  "run": "2026-11-30--incident-3",
+  "alarm": {
+    "id": "3",
+    "source": "맡긴 글",
+    "fields": {
+      "incident": 3
+    },
+    "kind": "incident",
+    "title": "사건 3"
+  },
+  "started_at": "2026-12-24T00:44:09+09:00",
+  "request": {
+    "url_path": "/chat/completions",
+    "model": "coding",
+    "answers": "model",
+    "max_completion_tokens": 32000,
+    "max_turns": 10,
+    "instructions_file": "app/features/investigator/instructions.md",
+    "tools_removed": [],
+    "tools": [
+      {
+        "type": "function",
+        "function": {
+          "name": "run_graph_query",
+          "description": "지식 그래프(설비 · 구성 요소 · 센서 · 이상 패턴 · 증상 · 고장 유형 · 원인 · 증거 · 조치 방법과 그 단계)에 읽기 전용 Cypher 쿼리를 보내 결과 줄을 돌려준다. 경보 이름에서 증상과 고장 유형을, 고장 유형에서 원인 후보와 그 증거, 조치 방법을 찾을 때 쓴다. 결과가 비었거나 쿼리가 틀리면 그래프에 있는 종류와 관계의 이름을 함께 돌려준다.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "query": {
+                "type": "string",
+                "description": "보낼 Cypher 읽기 쿼리 한 문장. 노드 종류 · 관계 이름은 그래프에 있는 이름 그대로 쓴다."
+              }
+            },
+            "required": [
+              "query"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "compare_evidence",
+          "description": "설비 하나의 값 기록에서 원인 후보 하나의 흔적이 있는지 본다. 그 원인에 이어진 증거를 지식 그래프에서 모두 찾아, 증거마다 정해진 구간의 평균을 기준과 견준다. 증거가 모두 맞으면 '흔적이 있다', 하나라도 어긋나면 '흔적이 없다', 어긋난 것은 없는데 값이 없는 증거가 있으면 '확인하지 못했다'를 돌려준다.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "asset": {
+                "type": "string",
+                "description": "설비 코드(예: HYD-16)."
+              },
+              "alarm_time": {
+                "type": "string",
+                "description": "그 설비의 경보가 울린 시각(예: 2026-12-04T02:19:25+09:00). 구간은 이 시각에서 끝난다. 경보가 울린 시각이 아니면 받지 않는다."
+              },
+              "cause_id": {
+                "type": "string",
+                "description": "볼 원인 후보의 id(그래프의 Cause 노드 id)."
+              }
+            },
+            "required": [
+              "asset",
+              "alarm_time",
+              "cause_id"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "read_values",
+          "description": "설비 하나의 센서 하나가 밤새 어떻게 움직였는지 읽는다. 구간을 여덟으로 나눠 평균과 가장 낮은 값 · 가장 높은 값을, 그리고 그 구간의 마지막에 잰 값을 돌려준다. 긴 구간의 평균은 그 끝에 잰 값과 다르니, 어느 때의 값을 알고 싶으면 그 때의 둘레를 짧게 읽는다. 값이 오르내린 모양이나 다른 설비와의 차이를 볼 때 쓴다.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "asset": {
+                "type": "string",
+                "description": "설비 코드(예: HYD-09)."
+              },
+              "tag": {
+                "type": "string",
+                "description": "센서 이름 하나(예: TS1). TS1은 유온, CE는 냉각 효율, VS1은 팬 진동, TS4는 캐비닛 온도, PS1은 토출 압력, FS1은 유량, FS2는 냉각수 유량이다."
+              },
+              "start": {
+                "type": "string",
+                "description": "구간의 처음 시각(예: 2026-12-04T01:00:00+09:00)."
+              },
+              "end": {
+                "type": "string",
+                "description": "구간의 끝 시각."
+              }
+            },
+            "required": [
+              "asset",
+              "tag",
+              "start",
+              "end"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "read_margin",
+          "description": "설비 하나의 센서 하나가 밤이 끝난 지금 얼마인지, 설비가 저절로 멈추는 값까지 얼마나 남았는지, 최근 30분의 빠르기로 그대로 가면 언제 거기에 닿는지 계산해 돌려준다. 설비가 지금 어떤지, 앞으로 얼마나 버틸지를 적을 때는 직접 셈하지 말고 이 도구가 낸 값을 그대로 쓴다.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "asset": {
+                "type": "string",
+                "description": "설비 코드(예: HYD-09)."
+              },
+              "tag": {
+                "type": "string",
+                "description": "센서 이름 하나(예: TS1)."
+              }
+            },
+            "required": [
+              "asset",
+              "tag"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "read_settings_log",
+          "description": "설비 하나의 가동 상태와 설정(팬 속도 · 펌프 부하)이 밤새 언제 어떻게 바뀌었는지 돌려준다. 운전원이 설정을 바꿨거나 설비가 스스로 멈춘 때를 볼 때 쓴다.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "asset": {
+                "type": "string",
+                "description": "설비 코드(예: HYD-02)."
+              }
+            },
+            "required": [
+              "asset"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "read_deadlines",
+          "description": "설비 하나에서 그 시각에 돌고 있던 생산 오더와 납기까지 남은 시간을 돌려준다.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "asset": {
+                "type": "string",
+                "description": "설비 코드(예: HYD-16)."
+              },
+              "alarm_time": {
+                "type": "string",
+                "description": "경보 시각(예: 2026-12-04T02:19:25+09:00)."
+              }
+            },
+            "required": [
+              "asset",
+              "alarm_time"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "type": "function",
+        "function": {
+          "name": "judge_actions",
+          "description": "쿨러 경보에서 설비를 세우지 않고 당장 할 수 있는 조치(팬 최대 운전 · 부하 낮추기)마다 지금 해도 되는지와 순위를 앞 회차에 만든 판단 기능에 맡겨 받아 온다. 판정과 순위는 그대로 쓴다. 쿨러 경보가 아니면 쓰지 않는다. 이 도구는 설비를 움직이지 않는다.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "asset": {
+                "type": "string",
+                "description": "설비 코드(예: HYD-02)."
+              },
+              "alarm_time": {
+                "type": "string",
+                "description": "경보 시각(예: 2026-12-04T01:04:55+09:00)."
+              }
+            },
+            "required": [
+              "asset",
+              "alarm_time"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    ],
+    "agent": "investigator",
+    "agent_label": "조사 에이전트"
+  },
+  "steps": [
+    {
+      "step": 1,
+      "sent": {
+        "message_count": 2,
+        "new_messages": [
+          {
+            "role": "system",
+            "content": "너는 밤사이 온 경보의 사건 하나를 맡아 원인과 할 일을 찾아내는 조사 에이전트다.\n\n## 지킬 것\n- 도구가 돌려준 결과와 숫자는 그대로 쓴다. 확인하지 못한 것은 짐작으로 채우지 않는다.\n- 설비를 움직이거나 정비 요청을 등록하는 일은 하지 않는다. 사람이 정할 수 있게 적기만 한다.\n- 한 사건에 경보가 여러 건이면, 경보마다 따로 답하지 말고 그 경보들을 함께 일으킨 원인 하나를 찾는다.\n\n## 그래프에 있는 것\n- 경보 이름에서 고장 유형으로: (AnomalyPattern {code})-[:DETECTS]->(Symptom)-[:INDICATES]->(FailureMode)-[:OCCURS_IN]->(Component), (Asset {id})-[:HAS_COMPONENT]->(Component)\n- 원인과 증거: (Cause {id, name, prior})-[:CAUSES]->(FailureMode), (Cause)-[:EVIDENCED_BY]->(Evidence {name, tag, rule})\n- 조치 방법: (FailureMode)-[:MITIGATED_BY]->(Skill {id, name, actionType}), (FailureMode)-[:REMEDIED_BY]->(Skill), (Skill)-[:ADDRESSES]->(Cause)\n- 설비가 스스로 멈추는 값: (Component)-[:MONITORED_BY]->(Sensor {id, tag, unit, normal, limit, limit_direction}) — 값이 limit을 넘거나(upper) 밑돌면(lower) 설비가 저절로 멈춘다. 얼마나 여유가 있는지는 이 값과 견준다\n\n## 차례\n1. 경보 이름에서 나온 고장 유형 가운데 그 설비에 달린 부품(HAS_COMPONENT)에서 생기는 것만 고르고, 그 원인 후보를 모두 그래프에서 읽는다. 같은 경보라도 설비가 기름을 식히는 방법에 따라 달린 부품과 원인이 다르다.\n2. 원인 후보마다 compare_evidence로 흔적을 본다. 둘 이상에 흔적이 있으면 read_values로 밤새 움직인 모양을 보고, 그 밤에 달라진 것이 무엇인지로 가른다.\n3. 경보 이름이 그래프에 없으면 부품의 고장이 아닌 다른 일로 울린 경보일 수 있다. 원인 후보를 하나씩 대 보지 말고, 그 설비의 값이 언제까지 어떻게 들어왔는지와 설정이 바뀐 기록을 본 뒤 본 대로 답한다.\n4. 원인에 맞는 정비를 정한다.\n\n## 결과의 형식 (app/features/investigator/result_fields.json)\n마지막 답은 아래 이름을 모두 맨 위에 둔 JSON 객체 하나로 낸다 — 다른 이름으로 한 번 더 감싸지 않는다. JSON 앞뒤에 다른 글은 적지 않는다. 이름은 큰따옴표까지 글자 그대로 쓰고, 이름마다 옆에 적힌 것을 적는다.\n- \"원인\": 이 사건의 경보들을 일으킨 것 한 문장. 가릴 수 없으면 「가릴 수 없음」과 가장 먼저 의심할 것\n- \"근거\": 그렇게 본 값과 그 값을 잰 시각. 도구가 돌려준 숫자 그대로 두세 줄\n- \"지금 할 조치\": 사람이 승인하면 설비를 세우지 않고 바로 할 수 있는 것. 없으면 「없음」\n- \"정비\": 정비팀이 할 일의 이름 목록 — 라인 환기 점검 · 쿨러 핀 세척 · 쿨러 팬 점검 · 쿨러 팬 벨트 교체 · 주 펌프(A) 체적 효율 측정 · 주 펌프(A) 축 씰 교체 · 릴리프 밸브 점검과 재설정 · 냉각수 밸브 점검 · 냉각수 스트레이너 청소 · 통신 점검 가운데서 고른다. 없으면 빈 목록\n- \"확인하지 못한 것\": 매뉴얼이 보라고 했는데 값이 없어 보지 못한 것과 그 까닭. 없으면 「없음」"
+          },
+          {
+            "role": "user",
+            "content": "사건 3을 조사해 주세요. 밤사이 온 아래 경보를 한 사건으로 묶었습니다.\n- 2026-12-01T04:08:40+09:00 HYD-17 쿨러 성능 저하(COOLER_DEGRADATION)\n\n무엇을 알아내나: 이 경보들이 왜 울렸는지, 정비팀이 무엇을 해야 하는지.\n어디까지 보나: 설비 HYD-17만 봅니다. 원인은 2026-12-01T03:08:40+09:00 ~ 2026-12-01T05:08:40+09:00 사이의 값에서 찾습니다. 그다음 밤이 끝나는 아침 6시까지 값을 이어서 보고, 지금 값이 얼마인지, 설비가 저절로 멈추는 값까지 얼마나 남았는지, 이대로 가면 언제쯤 닿을지를 read_margin으로 셈해 근거에 적습니다.\n어떤 도구를 쓰나: 원인 후보와 증거의 기준은 지식 그래프에서, 흔적이 있는지는 compare_evidence로, 값이 밤새 움직인 모양은 read_values로, 설정이 바뀐 때는 read_settings_log로 봅니다.\n어떤 칸에 적나: 결과의 형식에 적힌 칸을 모두 채웁니다."
+          }
+        ],
+        "tools": [
+          "run_graph_query",
+          "compare_evidence",
+          "read_values",
+          "read_margin",
+          "read_settings_log",
+          "read_deadlines",
+          "judge_actions"
+        ]
+      },
+      "request_key": "a92c651fb4e5518a",
+      "received": {
+        "text": null,
+        "finish_reason": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "toolu_01BbpCETrjhziKoN5BfWTMQR",
+            "tool": "run_graph_query",
+            "arguments": "{\"query\": \"MATCH (p:AnomalyPattern)-[:DETECTS]->(s:Symptom)-[:INDICATES]->(f:FailureMode)-[:OCCURS_IN]->(c:Component) OPTIONAL MATCH (a:Asset {id:'HYD-17'})-[:HAS_COMPONENT]->(c) RETURN p.code, s.name, f.name, f.id, c.name, c.id, a.id\"}"
+          },
+          {
+            "id": "toolu_01XTRbnrE7rTCFYRYiriZQDj",
+            "tool": "read_settings_log",
+            "arguments": "{\"asset\": \"HYD-17\"}"
+          }
+        ],
+        "response_model": "coding"
+      },
+      "tokens": {
+        "input": 4647,
+        "output": 297,
+        "reasoning": 46
+      },
+      "model_seconds": 2.45,
+      "tool_runs": [
+        {
+          "tool": "run_graph_query",
+          "arguments": {
+            "query": "MATCH (p:AnomalyPattern)-[:DETECTS]->(s:Symptom)-[:INDICATES]->(f:FailureMode)-[:OCCURS_IN]->(c:Component) OPTIONAL MATCH (a:Asset {id:'HYD-17'})-[:HAS_COMPONENT]->(c) RETURN p.code, s.name, f.name, f.id, c.name, c.id, a.id"
+          },
+          "status": "ok",
+          "result": {
+            "columns": [
+              "p.code",
+              "s.name",
+              "f.name",
+              "f.id",
+              "c.name",
+              "c.id",
+              "a.id"
+            ],
+            "rows": [
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-06:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-21:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-10:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-05:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-19:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-22:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-11:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-16:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-09:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-12:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-03:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-18:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-20:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-15:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-01:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-02:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-14:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "열교환기 냉각 성능 상실",
+                "fm:hx-cooling-loss",
+                "수냉 열교환기",
+                "HYD-23:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "열교환기 냉각 성능 상실",
+                "fm:hx-cooling-loss",
+                "수냉 열교환기",
+                "HYD-04:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "열교환기 냉각 성능 상실",
+                "fm:hx-cooling-loss",
+                "수냉 열교환기",
+                "HYD-13:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "열교환기 냉각 성능 상실",
+                "fm:hx-cooling-loss",
+                "수냉 열교환기",
+                "HYD-17:cooler",
+                "HYD-17"
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "유온 상승",
+                "열교환기 냉각 성능 상실",
+                "fm:hx-cooling-loss",
+                "수냉 열교환기",
+                "HYD-08:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-06:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-21:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-10:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-05:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-19:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-22:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-11:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-16:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-09:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-12:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-03:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-18:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-20:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-15:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-01:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-02:cooler",
+                null
+              ],
+              [
+                "COOLER_DEGRADATION",
+                "냉각 효율 저하",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-14:cooler",
+                null
+              ],
+              [
+                "OVERHEAT_TRIP",
+                "유온 상승",
+                "쿨러 냉각 성능 상실",
+                "fm:cooler-cooling-loss",
+                "오일 쿨러",
+                "HYD-06:cooler",
+                null
+              ]
+            ],
+            "row_count": 106,
+            "truncated": "106줄 가운데 앞 40줄만 돌려줍니다."
+          },
+          "seconds": 2.716
+        },
+        {
+          "tool": "read_settings_log",
+          "arguments": {
+            "asset": "HYD-17"
+          },
+          "status": "ok",
+          "result": {
+            "asset": "HYD-17",
+            "changes": [
+              {
+                "changed_at": "2026-11-30T23:00:00+09:00",
+                "run_state": "RUN",
+                "fan_speed_pct": "60",
+                "pump_load_pct": "90"
+              }
+            ]
+          },
+          "seconds": 0.001
+        }
+      ]
+    },
+    {
+      "step": 2,
+      "sent": {
+        "message_count": 5,
+        "new_messages": [
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "toolu_01BbpCETrjhziKoN5BfWTMQR",
+                "type": "function",
+                "function": {
+                  "name": "run_graph_query",
+                  "arguments": "{\"query\": \"MATCH (p:AnomalyPattern)-[:DETECTS]->(s:Symptom)-[:INDICATES]->(f:FailureMode)-[:OCCURS_IN]->(c:Component) OPTIONAL MATCH (a:Asset {id:'HYD-17'})-[:HAS_COMPONENT]->(c) RETURN p.code, s.name, f.name, f.id, c.name, c.id, a.id\"}"
+                }
+              },
+              {
+                "id": "toolu_01XTRbnrE7rTCFYRYiriZQDj",
+                "type": "function",
+                "function": {
+                  "name": "read_settings_log",
+                  "arguments": "{\"asset\": \"HYD-17\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01BbpCETrjhziKoN5BfWTMQR",
+            "content": "{\"columns\": [\"p.code\", \"s.name\", \"f.name\", \"f.id\", \"c.name\", \"c.id\", \"a.id\"], \"rows\": [[\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-06:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-21:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-10:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-05:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-19:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-22:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-11:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-16:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-09:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-12:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-03:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-18:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-20:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-15:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-01:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-02:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-14:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"열교환기 냉각 성능 상실\", \"fm:hx-cooling-loss\", \"수냉 열교환기\", \"HYD-23:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"열교환기 냉각 성능 상실\", \"fm:hx-cooling-loss\", \"수냉 열교환기\", \"HYD-04:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"열교환기 냉각 성능 상실\", \"fm:hx-cooling-loss\", \"수냉 열교환기\", \"HYD-13:cooler\", null], [\"COOLER_DEGRADATION\", \"유온 상승\", \"열교환기 냉각 성능 상실\", \"fm:hx-cooling-loss\", \"수냉 열교환기\", \"HYD-17:cooler\", \"HYD-17\"], [\"COOLER_DEGRADATION\", \"유온 상승\", \"열교환기 냉각 성능 상실\", \"fm:hx-cooling-loss\", \"수냉 열교환기\", \"HYD-08:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-06:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-21:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-10:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-05:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-19:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-22:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-11:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-16:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-09:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-12:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-03:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-18:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-20:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-15:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-01:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-02:cooler\", null], [\"COOLER_DEGRADATION\", \"냉각 효율 저하\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-14:cooler\", null], [\"OVERHEAT_TRIP\", \"유온 상승\", \"쿨러 냉각 성능 상실\", \"fm:cooler-cooling-loss\", \"오일 쿨러\", \"HYD-06:cooler\", null]], \"row_count\": 106, \"truncated\": \"106줄 가운데 앞 40줄만 돌려줍니다.\"}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01XTRbnrE7rTCFYRYiriZQDj",
+            "content": "{\"asset\": \"HYD-17\", \"changes\": [{\"changed_at\": \"2026-11-30T23:00:00+09:00\", \"run_state\": \"RUN\", \"fan_speed_pct\": \"60\", \"pump_load_pct\": \"90\"}]}"
+          }
+        ],
+        "tools": [
+          "run_graph_query",
+          "compare_evidence",
+          "read_values",
+          "read_margin",
+          "read_settings_log",
+          "read_deadlines",
+          "judge_actions"
+        ]
+      },
+      "request_key": "3edb892e52528615",
+      "received": {
+        "text": "HYD-17은 수냉 열교환기 방식이라, 달린 부품과 고장 유형이 오일 쿨러와 다릅니다. 이 부품의 고장 유형 원인 후보와 조치를 찾겠습니다.",
+        "finish_reason": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "toolu_019mjg1K89W78Dt6wR8amG6E",
+            "tool": "run_graph_query",
+            "arguments": "{\"query\": \"MATCH (f:FailureMode {id:'fm:hx-cooling-loss'})<-[:CAUSES]-(c:Cause) OPTIONAL MATCH (c)-[:EVIDENCED_BY]->(e:Evidence) OPTIONAL MATCH (f)-[:MITIGATED_BY|REMEDIED_BY]->(s:Skill) OPTIONAL MATCH (s2:Skill)-[:ADDRESSES]->(c) RETURN c.id, c.name, c.prior, e.name, e.tag, e.rule, s.id, s.name, s.actionType, s2.id, s2.name\"}"
+          },
+          {
+            "id": "toolu_011vkMWFzScmxzNXQqkabEYA",
+            "tool": "read_deadlines",
+            "arguments": "{\"asset\": \"HYD-17\", \"alarm_time\": \"2026-12-01T04:08:40+09:00\"}"
+          }
+        ],
+        "response_model": "coding"
+      },
+      "tokens": {
+        "input": 8199,
+        "output": 502,
+        "reasoning": 59
+      },
+      "model_seconds": 2.81,
+      "tool_runs": [
+        {
+          "tool": "run_graph_query",
+          "arguments": {
+            "query": "MATCH (f:FailureMode {id:'fm:hx-cooling-loss'})<-[:CAUSES]-(c:Cause) OPTIONAL MATCH (c)-[:EVIDENCED_BY]->(e:Evidence) OPTIONAL MATCH (f)-[:MITIGATED_BY|REMEDIED_BY]->(s:Skill) OPTIONAL MATCH (s2:Skill)-[:ADDRESSES]->(c) RETURN c.id, c.name, c.prior, e.name, e.tag, e.rule, s.id, s.name, s.actionType, s2.id, s2.name"
+          },
+          "status": "ok",
+          "result": {
+            "columns": [
+              "c.id",
+              "c.name",
+              "c.prior",
+              "e.name",
+              "e.tag",
+              "e.rule",
+              "s.id",
+              "s.name",
+              "s.actionType",
+              "s2.id",
+              "s2.name"
+            ],
+            "rows": [
+              [
+                "cause:hx-plate-scale",
+                "플레이트 스케일",
+                0.5,
+                "최근 2분 출구 유온 평균 상승",
+                "TS2",
+                "최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과",
+                "SOP-HX-12",
+                "냉각수 밸브 전개와 부하 80 %",
+                "원격 조치",
+                "SOP-HX-22",
+                "플레이트 팩 세척"
+              ],
+              [
+                "cause:hx-plate-scale",
+                "플레이트 스케일",
+                0.5,
+                "최근 2분 출구 유온 평균 상승",
+                "TS2",
+                "최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과",
+                "SOP-HX-21",
+                "냉각수 스트레이너 청소",
+                "정비 요청",
+                "SOP-HX-22",
+                "플레이트 팩 세척"
+              ],
+              [
+                "cause:hx-plate-scale",
+                "플레이트 스케일",
+                0.5,
+                "최근 2분 출구 유온 평균 상승",
+                "TS2",
+                "최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과",
+                "SOP-HX-22",
+                "플레이트 팩 세척",
+                "정비 요청",
+                "SOP-HX-22",
+                "플레이트 팩 세척"
+              ],
+              [
+                "cause:hx-plate-scale",
+                "플레이트 스케일",
+                0.5,
+                "최근 2분 출구 유온 평균 상승",
+                "TS2",
+                "최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과",
+                "SOP-HX-11",
+                "냉각수 밸브 전개",
+                "원격 조치",
+                "SOP-HX-22",
+                "플레이트 팩 세척"
+              ],
+              [
+                "cause:hx-plate-scale",
+                "플레이트 스케일",
+                0.5,
+                "최근 2분 냉각수 유량 평균 정상 범위",
+                "FS2",
+                "최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)",
+                "SOP-HX-12",
+                "냉각수 밸브 전개와 부하 80 %",
+                "원격 조치",
+                "SOP-HX-22",
+                "플레이트 팩 세척"
+              ],
+              [
+                "cause:hx-plate-scale",
+                "플레이트 스케일",
+                0.5,
+                "최근 2분 냉각수 유량 평균 정상 범위",
+                "FS2",
+                "최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)",
+                "SOP-HX-21",
+                "냉각수 스트레이너 청소",
+                "정비 요청",
+                "SOP-HX-22",
+                "플레이트 팩 세척"
+              ],
+              [
+                "cause:hx-plate-scale",
+                "플레이트 스케일",
+                0.5,
+                "최근 2분 냉각수 유량 평균 정상 범위",
+                "FS2",
+                "최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)",
+                "SOP-HX-22",
+                "플레이트 팩 세척",
+                "정비 요청",
+                "SOP-HX-22",
+                "플레이트 팩 세척"
+              ],
+              [
+                "cause:hx-plate-scale",
+                "플레이트 스케일",
+                0.5,
+                "최근 2분 냉각수 유량 평균 정상 범위",
+                "FS2",
+                "최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)",
+                "SOP-HX-11",
+                "냉각수 밸브 전개",
+                "원격 조치",
+                "SOP-HX-22",
+                "플레이트 팩 세척"
+              ],
+              [
+                "cause:hx-coolant-flow-low",
+                "냉각수 유량 부족",
+                0.5,
+                "최근 2분 냉각수 유량 평균 저하",
+                "FS2",
+                "최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)",
+                "SOP-HX-12",
+                "냉각수 밸브 전개와 부하 80 %",
+                "원격 조치",
+                "SOP-HX-21",
+                "냉각수 스트레이너 청소"
+              ],
+              [
+                "cause:hx-coolant-flow-low",
+                "냉각수 유량 부족",
+                0.5,
+                "최근 2분 냉각수 유량 평균 저하",
+                "FS2",
+                "최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)",
+                "SOP-HX-21",
+                "냉각수 스트레이너 청소",
+                "정비 요청",
+                "SOP-HX-21",
+                "냉각수 스트레이너 청소"
+              ],
+              [
+                "cause:hx-coolant-flow-low",
+                "냉각수 유량 부족",
+                0.5,
+                "최근 2분 냉각수 유량 평균 저하",
+                "FS2",
+                "최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)",
+                "SOP-HX-22",
+                "플레이트 팩 세척",
+                "정비 요청",
+                "SOP-HX-21",
+                "냉각수 스트레이너 청소"
+              ],
+              [
+                "cause:hx-coolant-flow-low",
+                "냉각수 유량 부족",
+                0.5,
+                "최근 2분 냉각수 유량 평균 저하",
+                "FS2",
+                "최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)",
+                "SOP-HX-11",
+                "냉각수 밸브 전개",
+                "원격 조치",
+                "SOP-HX-21",
+                "냉각수 스트레이너 청소"
+              ]
+            ],
+            "row_count": 12
+          },
+          "seconds": 2.763
+        },
+        {
+          "tool": "read_deadlines",
+          "arguments": {
+            "asset": "HYD-17",
+            "alarm_time": "2026-12-01T04:08:40+09:00"
+          },
+          "status": "ok",
+          "result": {
+            "asset": "HYD-17",
+            "orders": [
+              {
+                "order_id": "MO-1130-17",
+                "item": "FG-AUTO-9 (실린더 블록)",
+                "customer": "가나자동차",
+                "quantity": "5900",
+                "due_at": "2026-12-01T18:00:00+09:00",
+                "hours_to_due": 13.9
+              }
+            ]
+          },
+          "seconds": 0.001
+        }
+      ]
+    },
+    {
+      "step": 3,
+      "sent": {
+        "message_count": 8,
+        "new_messages": [
+          {
+            "role": "assistant",
+            "content": "HYD-17은 수냉 열교환기 방식이라, 달린 부품과 고장 유형이 오일 쿨러와 다릅니다. 이 부품의 고장 유형 원인 후보와 조치를 찾겠습니다.",
+            "tool_calls": [
+              {
+                "id": "toolu_019mjg1K89W78Dt6wR8amG6E",
+                "type": "function",
+                "function": {
+                  "name": "run_graph_query",
+                  "arguments": "{\"query\": \"MATCH (f:FailureMode {id:'fm:hx-cooling-loss'})<-[:CAUSES]-(c:Cause) OPTIONAL MATCH (c)-[:EVIDENCED_BY]->(e:Evidence) OPTIONAL MATCH (f)-[:MITIGATED_BY|REMEDIED_BY]->(s:Skill) OPTIONAL MATCH (s2:Skill)-[:ADDRESSES]->(c) RETURN c.id, c.name, c.prior, e.name, e.tag, e.rule, s.id, s.name, s.actionType, s2.id, s2.name\"}"
+                }
+              },
+              {
+                "id": "toolu_011vkMWFzScmxzNXQqkabEYA",
+                "type": "function",
+                "function": {
+                  "name": "read_deadlines",
+                  "arguments": "{\"asset\": \"HYD-17\", \"alarm_time\": \"2026-12-01T04:08:40+09:00\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_019mjg1K89W78Dt6wR8amG6E",
+            "content": "{\"columns\": [\"c.id\", \"c.name\", \"c.prior\", \"e.name\", \"e.tag\", \"e.rule\", \"s.id\", \"s.name\", \"s.actionType\", \"s2.id\", \"s2.name\"], \"rows\": [[\"cause:hx-plate-scale\", \"플레이트 스케일\", 0.5, \"최근 2분 출구 유온 평균 상승\", \"TS2\", \"최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과\", \"SOP-HX-12\", \"냉각수 밸브 전개와 부하 80 %\", \"원격 조치\", \"SOP-HX-22\", \"플레이트 팩 세척\"], [\"cause:hx-plate-scale\", \"플레이트 스케일\", 0.5, \"최근 2분 출구 유온 평균 상승\", \"TS2\", \"최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과\", \"SOP-HX-21\", \"냉각수 스트레이너 청소\", \"정비 요청\", \"SOP-HX-22\", \"플레이트 팩 세척\"], [\"cause:hx-plate-scale\", \"플레이트 스케일\", 0.5, \"최근 2분 출구 유온 평균 상승\", \"TS2\", \"최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과\", \"SOP-HX-22\", \"플레이트 팩 세척\", \"정비 요청\", \"SOP-HX-22\", \"플레이트 팩 세척\"], [\"cause:hx-plate-scale\", \"플레이트 스케일\", 0.5, \"최근 2분 출구 유온 평균 상승\", \"TS2\", \"최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과\", \"SOP-HX-11\", \"냉각수 밸브 전개\", \"원격 조치\", \"SOP-HX-22\", \"플레이트 팩 세척\"], [\"cause:hx-plate-scale\", \"플레이트 스케일\", 0.5, \"최근 2분 냉각수 유량 평균 정상 범위\", \"FS2\", \"최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)\", \"SOP-HX-12\", \"냉각수 밸브 전개와 부하 80 %\", \"원격 조치\", \"SOP-HX-22\", \"플레이트 팩 세척\"], [\"cause:hx-plate-scale\", \"플레이트 스케일\", 0.5, \"최근 2분 냉각수 유량 평균 정상 범위\", \"FS2\", \"최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)\", \"SOP-HX-21\", \"냉각수 스트레이너 청소\", \"정비 요청\", \"SOP-HX-22\", \"플레이트 팩 세척\"], [\"cause:hx-plate-scale\", \"플레이트 스케일\", 0.5, \"최근 2분 냉각수 유량 평균 정상 범위\", \"FS2\", \"최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)\", \"SOP-HX-22\", \"플레이트 팩 세척\", \"정비 요청\", \"SOP-HX-22\", \"플레이트 팩 세척\"], [\"cause:hx-plate-scale\", \"플레이트 스케일\", 0.5, \"최근 2분 냉각수 유량 평균 정상 범위\", \"FS2\", \"최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)\", \"SOP-HX-11\", \"냉각수 밸브 전개\", \"원격 조치\", \"SOP-HX-22\", \"플레이트 팩 세척\"], [\"cause:hx-coolant-flow-low\", \"냉각수 유량 부족\", 0.5, \"최근 2분 냉각수 유량 평균 저하\", \"FS2\", \"최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)\", \"SOP-HX-12\", \"냉각수 밸브 전개와 부하 80 %\", \"원격 조치\", \"SOP-HX-21\", \"냉각수 스트레이너 청소\"], [\"cause:hx-coolant-flow-low\", \"냉각수 유량 부족\", 0.5, \"최근 2분 냉각수 유량 평균 저하\", \"FS2\", \"최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)\", \"SOP-HX-21\", \"냉각수 스트레이너 청소\", \"정비 요청\", \"SOP-HX-21\", \"냉각수 스트레이너 청소\"], [\"cause:hx-coolant-flow-low\", \"냉각수 유량 부족\", 0.5, \"최근 2분 냉각수 유량 평균 저하\", \"FS2\", \"최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)\", \"SOP-HX-22\", \"플레이트 팩 세척\", \"정비 요청\", \"SOP-HX-21\", \"냉각수 스트레이너 청소\"], [\"cause:hx-coolant-flow-low\", \"냉각수 유량 부족\", 0.5, \"최근 2분 냉각수 유량 평균 저하\", \"FS2\", \"최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)\", \"SOP-HX-11\", \"냉각수 밸브 전개\", \"원격 조치\", \"SOP-HX-21\", \"냉각수 스트레이너 청소\"]], \"row_count\": 12}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_011vkMWFzScmxzNXQqkabEYA",
+            "content": "{\"asset\": \"HYD-17\", \"orders\": [{\"order_id\": \"MO-1130-17\", \"item\": \"FG-AUTO-9 (실린더 블록)\", \"customer\": \"가나자동차\", \"quantity\": \"5900\", \"due_at\": \"2026-12-01T18:00:00+09:00\", \"hours_to_due\": 13.9}]}"
+          }
+        ],
+        "tools": [
+          "run_graph_query",
+          "compare_evidence",
+          "read_values",
+          "read_margin",
+          "read_settings_log",
+          "read_deadlines",
+          "judge_actions"
+        ]
+      },
+      "request_key": "ae68b9ffcebf2504",
+      "received": {
+        "text": "원인 후보는 플레이트 스케일과 냉각수 유량 부족 두 가지입니다. 둘 다 흔적을 봅니다.",
+        "finish_reason": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "toolu_0114YsV8W2pY9ciBAnH26tEN",
+            "tool": "compare_evidence",
+            "arguments": "{\"asset\": \"HYD-17\", \"alarm_time\": \"2026-12-01T04:08:40+09:00\", \"cause_id\": \"cause:hx-plate-scale\"}"
+          },
+          {
+            "id": "toolu_01V3eE3zx8MH2z12rMqe5uzp",
+            "tool": "compare_evidence",
+            "arguments": "{\"asset\": \"HYD-17\", \"alarm_time\": \"2026-12-01T04:08:40+09:00\", \"cause_id\": \"cause:hx-coolant-flow-low\"}"
+          }
+        ],
+        "response_model": "coding"
+      },
+      "tokens": {
+        "input": 10846,
+        "output": 438,
+        "reasoning": 127
+      },
+      "model_seconds": 2.45,
+      "tool_runs": [
+        {
+          "tool": "compare_evidence",
+          "arguments": {
+            "asset": "HYD-17",
+            "alarm_time": "2026-12-01T04:08:40+09:00",
+            "cause_id": "cause:hx-plate-scale"
+          },
+          "status": "ok",
+          "result": {
+            "cause": "cause:hx-plate-scale",
+            "name": "플레이트 스케일",
+            "result": "흔적이 없다",
+            "evidence": [
+              {
+                "evidence": "최근 2분 냉각수 유량 평균 정상 범위",
+                "rule": "최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)",
+                "tag": "FS2",
+                "from": "2026-12-01T04:06:40+09:00",
+                "to": "2026-12-01T04:08:40+09:00",
+                "count": 25,
+                "average": 10.77,
+                "result": "어긋남"
+              },
+              {
+                "evidence": "최근 2분 출구 유온 평균 상승",
+                "rule": "최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과",
+                "tag": "TS2",
+                "from": "2026-12-01T04:06:40+09:00",
+                "to": "2026-12-01T04:08:40+09:00",
+                "count": 25,
+                "average": 52.95,
+                "result": "맞음"
+              }
+            ]
+          },
+          "seconds": 0.318
+        },
+        {
+          "tool": "compare_evidence",
+          "arguments": {
+            "asset": "HYD-17",
+            "alarm_time": "2026-12-01T04:08:40+09:00",
+            "cause_id": "cause:hx-coolant-flow-low"
+          },
+          "status": "ok",
+          "result": {
+            "cause": "cause:hx-coolant-flow-low",
+            "name": "냉각수 유량 부족",
+            "result": "흔적이 있다",
+            "evidence": [
+              {
+                "evidence": "최근 2분 냉각수 유량 평균 저하",
+                "rule": "최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)",
+                "tag": "FS2",
+                "from": "2026-12-01T04:06:40+09:00",
+                "to": "2026-12-01T04:08:40+09:00",
+                "count": 25,
+                "average": 10.77,
+                "result": "맞음"
+              }
+            ]
+          },
+          "seconds": 0.075
+        }
+      ]
+    },
+    {
+      "step": 4,
+      "sent": {
+        "message_count": 11,
+        "new_messages": [
+          {
+            "role": "assistant",
+            "content": "원인 후보는 플레이트 스케일과 냉각수 유량 부족 두 가지입니다. 둘 다 흔적을 봅니다.",
+            "tool_calls": [
+              {
+                "id": "toolu_0114YsV8W2pY9ciBAnH26tEN",
+                "type": "function",
+                "function": {
+                  "name": "compare_evidence",
+                  "arguments": "{\"asset\": \"HYD-17\", \"alarm_time\": \"2026-12-01T04:08:40+09:00\", \"cause_id\": \"cause:hx-plate-scale\"}"
+                }
+              },
+              {
+                "id": "toolu_01V3eE3zx8MH2z12rMqe5uzp",
+                "type": "function",
+                "function": {
+                  "name": "compare_evidence",
+                  "arguments": "{\"asset\": \"HYD-17\", \"alarm_time\": \"2026-12-01T04:08:40+09:00\", \"cause_id\": \"cause:hx-coolant-flow-low\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_0114YsV8W2pY9ciBAnH26tEN",
+            "content": "{\"cause\": \"cause:hx-plate-scale\", \"name\": \"플레이트 스케일\", \"result\": \"흔적이 없다\", \"evidence\": [{\"evidence\": \"최근 2분 냉각수 유량 평균 정상 범위\", \"rule\": \"최근 2분 냉각수 유량 FS2 평균이 16 L/min 이상(냉각수 유량은 정상)\", \"tag\": \"FS2\", \"from\": \"2026-12-01T04:06:40+09:00\", \"to\": \"2026-12-01T04:08:40+09:00\", \"count\": 25, \"average\": 10.77, \"result\": \"어긋남\"}, {\"evidence\": \"최근 2분 출구 유온 평균 상승\", \"rule\": \"최근 2분 열교환기 출구 유온 TS2 평균이 52 ℃ 초과\", \"tag\": \"TS2\", \"from\": \"2026-12-01T04:06:40+09:00\", \"to\": \"2026-12-01T04:08:40+09:00\", \"count\": 25, \"average\": 52.95, \"result\": \"맞음\"}]}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01V3eE3zx8MH2z12rMqe5uzp",
+            "content": "{\"cause\": \"cause:hx-coolant-flow-low\", \"name\": \"냉각수 유량 부족\", \"result\": \"흔적이 있다\", \"evidence\": [{\"evidence\": \"최근 2분 냉각수 유량 평균 저하\", \"rule\": \"최근 2분 냉각수 유량 FS2 평균이 12 L/min 미만(냉각수 밸브가 덜 열림 · 냉각수 스트레이너 막힘)\", \"tag\": \"FS2\", \"from\": \"2026-12-01T04:06:40+09:00\", \"to\": \"2026-12-01T04:08:40+09:00\", \"count\": 25, \"average\": 10.77, \"result\": \"맞음\"}]}"
+          }
+        ],
+        "tools": [
+          "run_graph_query",
+          "compare_evidence",
+          "read_values",
+          "read_margin",
+          "read_settings_log",
+          "read_deadlines",
+          "judge_actions"
+        ]
+      },
+      "request_key": "91c2490e372e09a0",
+      "received": {
+        "text": "냉각수 유량 부족에만 흔적이 있습니다. 밤새 값이 어떻게 움직였는지 봅니다.",
+        "finish_reason": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "toolu_019mhQmGmjFJH9GJHHT2HTSi",
+            "tool": "read_values",
+            "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"FS2\", \"start\": \"2026-12-01T03:08:40+09:00\", \"end\": \"2026-12-01T05:08:40+09:00\"}"
+          },
+          {
+            "id": "toolu_01WS3Ayef51Yhs4Y78nFZWrQ",
+            "tool": "read_values",
+            "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"TS2\", \"start\": \"2026-12-01T03:08:40+09:00\", \"end\": \"2026-12-01T05:08:40+09:00\"}"
+          },
+          {
+            "id": "toolu_01Gnkz5rtmqvUk4FZuQkR57r",
+            "tool": "read_values",
+            "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"PS1\", \"start\": \"2026-12-01T03:08:40+09:00\", \"end\": \"2026-12-01T05:08:40+09:00\"}"
+          }
+        ],
+        "response_model": "coding"
+      },
+      "tokens": {
+        "input": 11791,
+        "output": 665,
+        "reasoning": 179
+      },
+      "model_seconds": 3.14,
+      "tool_runs": [
+        {
+          "tool": "read_values",
+          "arguments": {
+            "asset": "HYD-17",
+            "tag": "FS2",
+            "start": "2026-12-01T03:08:40+09:00",
+            "end": "2026-12-01T05:08:40+09:00"
+          },
+          "status": "ok",
+          "result": {
+            "asset": "HYD-17",
+            "tag": "FS2",
+            "parts": [
+              {
+                "from": "2026-12-01T03:08:40+09:00",
+                "to": "2026-12-01T03:23:40+09:00",
+                "average": 17.53,
+                "lowest": 16.95,
+                "highest": 17.76
+              },
+              {
+                "from": "2026-12-01T03:23:45+09:00",
+                "to": "2026-12-01T03:38:45+09:00",
+                "average": 15.69,
+                "lowest": 14.33,
+                "highest": 17.02
+              },
+              {
+                "from": "2026-12-01T03:38:50+09:00",
+                "to": "2026-12-01T03:53:50+09:00",
+                "average": 13.12,
+                "lowest": 11.77,
+                "highest": 14.45
+              },
+              {
+                "from": "2026-12-01T03:53:55+09:00",
+                "to": "2026-12-01T04:08:55+09:00",
+                "average": 10.99,
+                "lowest": 10.63,
+                "highest": 11.91
+              },
+              {
+                "from": "2026-12-01T04:09:00+09:00",
+                "to": "2026-12-01T04:24:00+09:00",
+                "average": 10.71,
+                "lowest": 10.57,
+                "highest": 10.86
+              },
+              {
+                "from": "2026-12-01T04:24:05+09:00",
+                "to": "2026-12-01T04:39:05+09:00",
+                "average": 10.64,
+                "lowest": 10.48,
+                "highest": 10.77
+              },
+              {
+                "from": "2026-12-01T04:39:10+09:00",
+                "to": "2026-12-01T04:54:10+09:00",
+                "average": 10.56,
+                "lowest": 10.38,
+                "highest": 10.77
+              },
+              {
+                "from": "2026-12-01T04:54:15+09:00",
+                "to": "2026-12-01T05:08:40+09:00",
+                "average": 10.49,
+                "lowest": 10.32,
+                "highest": 10.65
+              }
+            ],
+            "last": {
+              "measured_at": "2026-12-01T05:08:40+09:00",
+              "value": 10.46
+            }
+          },
+          "seconds": 0.004
+        },
+        {
+          "tool": "read_values",
+          "arguments": {
+            "asset": "HYD-17",
+            "tag": "TS2",
+            "start": "2026-12-01T03:08:40+09:00",
+            "end": "2026-12-01T05:08:40+09:00"
+          },
+          "status": "ok",
+          "result": {
+            "asset": "HYD-17",
+            "tag": "TS2",
+            "parts": [
+              {
+                "from": "2026-12-01T03:08:40+09:00",
+                "to": "2026-12-01T03:23:40+09:00",
+                "average": 44.0,
+                "lowest": 43.93,
+                "highest": 44.08
+              },
+              {
+                "from": "2026-12-01T03:23:45+09:00",
+                "to": "2026-12-01T03:38:45+09:00",
+                "average": 44.24,
+                "lowest": 43.94,
+                "highest": 45.07
+              },
+              {
+                "from": "2026-12-01T03:38:50+09:00",
+                "to": "2026-12-01T03:53:50+09:00",
+                "average": 46.94,
+                "lowest": 45.08,
+                "highest": 49.06
+              },
+              {
+                "from": "2026-12-01T03:53:55+09:00",
+                "to": "2026-12-01T04:08:55+09:00",
+                "average": 51.37,
+                "lowest": 49.12,
+                "highest": 53.21
+              },
+              {
+                "from": "2026-12-01T04:09:00+09:00",
+                "to": "2026-12-01T04:24:00+09:00",
+                "average": 54.0,
+                "lowest": 53.2,
+                "highest": 54.6
+              },
+              {
+                "from": "2026-12-01T04:24:05+09:00",
+                "to": "2026-12-01T04:39:05+09:00",
+                "average": 54.86,
+                "lowest": 54.55,
+                "highest": 55.14
+              },
+              {
+                "from": "2026-12-01T04:39:10+09:00",
+                "to": "2026-12-01T04:54:10+09:00",
+                "average": 55.21,
+                "lowest": 55.05,
+                "highest": 55.36
+              },
+              {
+                "from": "2026-12-01T04:54:15+09:00",
+                "to": "2026-12-01T05:08:40+09:00",
+                "average": 55.43,
+                "lowest": 55.26,
+                "highest": 55.56
+              }
+            ],
+            "last": {
+              "measured_at": "2026-12-01T05:08:40+09:00",
+              "value": 55.47
+            }
+          },
+          "seconds": 0.004
+        },
+        {
+          "tool": "read_values",
+          "arguments": {
+            "asset": "HYD-17",
+            "tag": "PS1",
+            "start": "2026-12-01T03:08:40+09:00",
+            "end": "2026-12-01T05:08:40+09:00"
+          },
+          "status": "ok",
+          "result": {
+            "asset": "HYD-17",
+            "tag": "PS1",
+            "parts": [
+              {
+                "from": "2026-12-01T03:08:40+09:00",
+                "to": "2026-12-01T03:23:40+09:00",
+                "average": 190.02,
+                "lowest": 189.6,
+                "highest": 190.5
+              },
+              {
+                "from": "2026-12-01T03:23:45+09:00",
+                "to": "2026-12-01T03:38:45+09:00",
+                "average": 190.02,
+                "lowest": 189.7,
+                "highest": 190.5
+              },
+              {
+                "from": "2026-12-01T03:38:50+09:00",
+                "to": "2026-12-01T03:53:50+09:00",
+                "average": 190.01,
+                "lowest": 189.6,
+                "highest": 190.5
+              },
+              {
+                "from": "2026-12-01T03:53:55+09:00",
+                "to": "2026-12-01T04:08:55+09:00",
+                "average": 189.99,
+                "lowest": 189.5,
+                "highest": 190.4
+              },
+              {
+                "from": "2026-12-01T04:09:00+09:00",
+                "to": "2026-12-01T04:24:00+09:00",
+                "average": 189.99,
+                "lowest": 189.6,
+                "highest": 190.4
+              },
+              {
+                "from": "2026-12-01T04:24:05+09:00",
+                "to": "2026-12-01T04:39:05+09:00",
+                "average": 190.0,
+                "lowest": 189.4,
+                "highest": 190.4
+              },
+              {
+                "from": "2026-12-01T04:39:10+09:00",
+                "to": "2026-12-01T04:54:10+09:00",
+                "average": 189.97,
+                "lowest": 189.5,
+                "highest": 190.6
+              },
+              {
+                "from": "2026-12-01T04:54:15+09:00",
+                "to": "2026-12-01T05:08:40+09:00",
+                "average": 190.01,
+                "lowest": 189.5,
+                "highest": 190.4
+              }
+            ],
+            "last": {
+              "measured_at": "2026-12-01T05:08:40+09:00",
+              "value": 190.0
+            }
+          },
+          "seconds": 0.003
+        }
+      ]
+    },
+    {
+      "step": 5,
+      "sent": {
+        "message_count": 15,
+        "new_messages": [
+          {
+            "role": "assistant",
+            "content": "냉각수 유량 부족에만 흔적이 있습니다. 밤새 값이 어떻게 움직였는지 봅니다.",
+            "tool_calls": [
+              {
+                "id": "toolu_019mhQmGmjFJH9GJHHT2HTSi",
+                "type": "function",
+                "function": {
+                  "name": "read_values",
+                  "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"FS2\", \"start\": \"2026-12-01T03:08:40+09:00\", \"end\": \"2026-12-01T05:08:40+09:00\"}"
+                }
+              },
+              {
+                "id": "toolu_01WS3Ayef51Yhs4Y78nFZWrQ",
+                "type": "function",
+                "function": {
+                  "name": "read_values",
+                  "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"TS2\", \"start\": \"2026-12-01T03:08:40+09:00\", \"end\": \"2026-12-01T05:08:40+09:00\"}"
+                }
+              },
+              {
+                "id": "toolu_01Gnkz5rtmqvUk4FZuQkR57r",
+                "type": "function",
+                "function": {
+                  "name": "read_values",
+                  "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"PS1\", \"start\": \"2026-12-01T03:08:40+09:00\", \"end\": \"2026-12-01T05:08:40+09:00\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_019mhQmGmjFJH9GJHHT2HTSi",
+            "content": "{\"asset\": \"HYD-17\", \"tag\": \"FS2\", \"parts\": [{\"from\": \"2026-12-01T03:08:40+09:00\", \"to\": \"2026-12-01T03:23:40+09:00\", \"average\": 17.53, \"lowest\": 16.95, \"highest\": 17.76}, {\"from\": \"2026-12-01T03:23:45+09:00\", \"to\": \"2026-12-01T03:38:45+09:00\", \"average\": 15.69, \"lowest\": 14.33, \"highest\": 17.02}, {\"from\": \"2026-12-01T03:38:50+09:00\", \"to\": \"2026-12-01T03:53:50+09:00\", \"average\": 13.12, \"lowest\": 11.77, \"highest\": 14.45}, {\"from\": \"2026-12-01T03:53:55+09:00\", \"to\": \"2026-12-01T04:08:55+09:00\", \"average\": 10.99, \"lowest\": 10.63, \"highest\": 11.91}, {\"from\": \"2026-12-01T04:09:00+09:00\", \"to\": \"2026-12-01T04:24:00+09:00\", \"average\": 10.71, \"lowest\": 10.57, \"highest\": 10.86}, {\"from\": \"2026-12-01T04:24:05+09:00\", \"to\": \"2026-12-01T04:39:05+09:00\", \"average\": 10.64, \"lowest\": 10.48, \"highest\": 10.77}, {\"from\": \"2026-12-01T04:39:10+09:00\", \"to\": \"2026-12-01T04:54:10+09:00\", \"average\": 10.56, \"lowest\": 10.38, \"highest\": 10.77}, {\"from\": \"2026-12-01T04:54:15+09:00\", \"to\": \"2026-12-01T05:08:40+09:00\", \"average\": 10.49, \"lowest\": 10.32, \"highest\": 10.65}], \"last\": {\"measured_at\": \"2026-12-01T05:08:40+09:00\", \"value\": 10.46}}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01WS3Ayef51Yhs4Y78nFZWrQ",
+            "content": "{\"asset\": \"HYD-17\", \"tag\": \"TS2\", \"parts\": [{\"from\": \"2026-12-01T03:08:40+09:00\", \"to\": \"2026-12-01T03:23:40+09:00\", \"average\": 44.0, \"lowest\": 43.93, \"highest\": 44.08}, {\"from\": \"2026-12-01T03:23:45+09:00\", \"to\": \"2026-12-01T03:38:45+09:00\", \"average\": 44.24, \"lowest\": 43.94, \"highest\": 45.07}, {\"from\": \"2026-12-01T03:38:50+09:00\", \"to\": \"2026-12-01T03:53:50+09:00\", \"average\": 46.94, \"lowest\": 45.08, \"highest\": 49.06}, {\"from\": \"2026-12-01T03:53:55+09:00\", \"to\": \"2026-12-01T04:08:55+09:00\", \"average\": 51.37, \"lowest\": 49.12, \"highest\": 53.21}, {\"from\": \"2026-12-01T04:09:00+09:00\", \"to\": \"2026-12-01T04:24:00+09:00\", \"average\": 54.0, \"lowest\": 53.2, \"highest\": 54.6}, {\"from\": \"2026-12-01T04:24:05+09:00\", \"to\": \"2026-12-01T04:39:05+09:00\", \"average\": 54.86, \"lowest\": 54.55, \"highest\": 55.14}, {\"from\": \"2026-12-01T04:39:10+09:00\", \"to\": \"2026-12-01T04:54:10+09:00\", \"average\": 55.21, \"lowest\": 55.05, \"highest\": 55.36}, {\"from\": \"2026-12-01T04:54:15+09:00\", \"to\": \"2026-12-01T05:08:40+09:00\", \"average\": 55.43, \"lowest\": 55.26, \"highest\": 55.56}], \"last\": {\"measured_at\": \"2026-12-01T05:08:40+09:00\", \"value\": 55.47}}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01Gnkz5rtmqvUk4FZuQkR57r",
+            "content": "{\"asset\": \"HYD-17\", \"tag\": \"PS1\", \"parts\": [{\"from\": \"2026-12-01T03:08:40+09:00\", \"to\": \"2026-12-01T03:23:40+09:00\", \"average\": 190.02, \"lowest\": 189.6, \"highest\": 190.5}, {\"from\": \"2026-12-01T03:23:45+09:00\", \"to\": \"2026-12-01T03:38:45+09:00\", \"average\": 190.02, \"lowest\": 189.7, \"highest\": 190.5}, {\"from\": \"2026-12-01T03:38:50+09:00\", \"to\": \"2026-12-01T03:53:50+09:00\", \"average\": 190.01, \"lowest\": 189.6, \"highest\": 190.5}, {\"from\": \"2026-12-01T03:53:55+09:00\", \"to\": \"2026-12-01T04:08:55+09:00\", \"average\": 189.99, \"lowest\": 189.5, \"highest\": 190.4}, {\"from\": \"2026-12-01T04:09:00+09:00\", \"to\": \"2026-12-01T04:24:00+09:00\", \"average\": 189.99, \"lowest\": 189.6, \"highest\": 190.4}, {\"from\": \"2026-12-01T04:24:05+09:00\", \"to\": \"2026-12-01T04:39:05+09:00\", \"average\": 190.0, \"lowest\": 189.4, \"highest\": 190.4}, {\"from\": \"2026-12-01T04:39:10+09:00\", \"to\": \"2026-12-01T04:54:10+09:00\", \"average\": 189.97, \"lowest\": 189.5, \"highest\": 190.6}, {\"from\": \"2026-12-01T04:54:15+09:00\", \"to\": \"2026-12-01T05:08:40+09:00\", \"average\": 190.01, \"lowest\": 189.5, \"highest\": 190.4}], \"last\": {\"measured_at\": \"2026-12-01T05:08:40+09:00\", \"value\": 190.0}}"
+          }
+        ],
+        "tools": [
+          "run_graph_query",
+          "compare_evidence",
+          "read_values",
+          "read_margin",
+          "read_settings_log",
+          "read_deadlines",
+          "judge_actions"
+        ]
+      },
+      "request_key": "ae9c14ab90b8961b",
+      "received": {
+        "text": "냉각수 유량은 03:08 무렵 17.5 L/min에서 04:08 무렵 10.8 L/min으로 떨어졌고, 출구 유온 TS2는 44 ℃에서 53 ℃ 위로 올랐습니다. 설정은 23:00 이후 바뀐 기록이 없습니다. 이제 여유와 당장 할 수 있는 조치를 봅니다.",
+        "finish_reason": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "toolu_01WEGoFz5Zu7uAs3mhFt44fW",
+            "tool": "read_margin",
+            "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"TS2\"}"
+          },
+          {
+            "id": "toolu_01VReynNNWVPn9c7HuxB6pKf",
+            "tool": "read_margin",
+            "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"FS2\"}"
+          },
+          {
+            "id": "toolu_01Mtnzc1MWiqDqoUboXNG2TW",
+            "tool": "judge_actions",
+            "arguments": "{\"asset\": \"HYD-17\", \"alarm_time\": \"2026-12-01T04:08:40+09:00\"}"
+          },
+          {
+            "id": "toolu_01RBpsobxR6X4rNRHeQiRruZ",
+            "tool": "run_graph_query",
+            "arguments": "{\"query\": \"MATCH (a:Asset {id:'HYD-17'})-[:HAS_COMPONENT]->(c:Component)-[:MONITORED_BY]->(s:Sensor) RETURN c.name, s.id, s.tag, s.unit, s.normal, s.limit, s.limit_direction\"}"
+          }
+        ],
+        "response_model": "coding"
+      },
+      "tokens": {
+        "input": 14251,
+        "output": 1053,
+        "reasoning": 520
+      },
+      "model_seconds": 5.04,
+      "tool_runs": [
+        {
+          "tool": "read_margin",
+          "arguments": {
+            "asset": "HYD-17",
+            "tag": "TS2"
+          },
+          "status": "ok",
+          "result": {
+            "asset": "HYD-17",
+            "tag": "TS2",
+            "last_measured_at": "2026-12-01T06:00:00+09:00",
+            "now": 56.03,
+            "now_is": "마지막 5분에 실제로 잰 값의 평균",
+            "change_per_hour": 0.63,
+            "stops_at": null,
+            "note": "이 센서에는 설비가 저절로 멈추는 값이 정해져 있지 않다."
+          },
+          "seconds": 0.102
+        },
+        {
+          "tool": "read_margin",
+          "arguments": {
+            "asset": "HYD-17",
+            "tag": "FS2"
+          },
+          "status": "ok",
+          "result": {
+            "asset": "HYD-17",
+            "tag": "FS2",
+            "last_measured_at": "2026-12-01T06:00:00+09:00",
+            "now": 10.21,
+            "now_is": "마지막 5분에 실제로 잰 값의 평균",
+            "change_per_hour": -0.32,
+            "stops_at": null,
+            "note": "이 센서에는 설비가 저절로 멈추는 값이 정해져 있지 않다."
+          },
+          "seconds": 0.055
+        },
+        {
+          "tool": "judge_actions",
+          "arguments": {
+            "asset": "HYD-17",
+            "alarm_time": "2026-12-01T04:08:40+09:00"
+          },
+          "status": "ok",
+          "result": {
+            "조치_이름": {
+              "SOP-HX-11": "냉각수 밸브 전개",
+              "SOP-HX-12": "냉각수 밸브 전개와 부하 80 %"
+            },
+            "판단_기능이_낸_것": {
+              "후보마다_판정": [
+                {
+                  "조치": "SOP-HX-11",
+                  "조치_종류": "원격 조치",
+                  "예상_유온": null,
+                  "해도_되나": "판정할 수 없다",
+                  "판정": "판정할 수 없음",
+                  "감점액": 0,
+                  "맞은_규칙": [],
+                  "근거_문장": [],
+                  "까닭": "모르는 값이 있어 판정하지 않았다: 지금 해도 되나 4(예상_유온)"
+                },
+                {
+                  "조치": "SOP-HX-12",
+                  "조치_종류": "원격 조치",
+                  "예상_유온": null,
+                  "해도_되나": "판정할 수 없다",
+                  "판정": "판정할 수 없음",
+                  "감점액": 0,
+                  "맞은_규칙": [],
+                  "근거_문장": [],
+                  "까닭": "모르는 값이 있어 판정하지 않았다: 지금 해도 되나 4(예상_유온)"
+                }
+              ],
+              "순위": [],
+              "해도_되는_조치_없음": "해도 되는 조치가 없습니다 — 후보가 모두 제외되었거나 판정할 수 없습니다",
+              "지금_설정을_그대로_두면_예상_유온_℃": 51.4
+            },
+            "넣은_입력_데이터": {
+              "설비코드": "HYD-17",
+              "후보": [
+                {
+                  "조치": "SOP-HX-11",
+                  "조치_종류": "원격 조치"
+                },
+                {
+                  "조치": "SOP-HX-12",
+                  "조치_종류": "원격 조치"
+                }
+              ],
+              "운전_모드": "원격 자동",
+              "팬100_연속_시간": 0.0,
+              "지금_설정": {
+                "팬_속도": 60.0,
+                "펌프_부하": 90.0
+              },
+              "쿨러_상태": 0.948,
+              "주변_온도": 27.33,
+              "시간당_생산량": 300.0,
+              "납기까지_시간": 13.9
+            },
+            "알림": "예상 유온과 여유는 조치를 했을 때의 예상이다. 지금 유온과 지금 여유는 read_values로 읽은 값으로 적는다."
+          },
+          "seconds": 0.078
+        },
+        {
+          "tool": "run_graph_query",
+          "arguments": {
+            "query": "MATCH (a:Asset {id:'HYD-17'})-[:HAS_COMPONENT]->(c:Component)-[:MONITORED_BY]->(s:Sensor) RETURN c.name, s.id, s.tag, s.unit, s.normal, s.limit, s.limit_direction"
+          },
+          "status": "ok",
+          "result": {
+            "columns": [
+              "c.name",
+              "s.id",
+              "s.tag",
+              "s.unit",
+              "s.normal",
+              "s.limit",
+              "s.limit_direction"
+            ],
+            "rows": [
+              [
+                "구동 모터",
+                "HYD-17:EPS1",
+                "EPS1",
+                "kW",
+                3.1,
+                null,
+                null
+              ],
+              [
+                "주 펌프 (A)",
+                "HYD-17:PS1",
+                "PS1",
+                "bar",
+                190.0,
+                140.0,
+                "lower"
+              ],
+              [
+                "주 펌프 (A)",
+                "HYD-17:LoadSP",
+                "LoadSP",
+                "%",
+                90.0,
+                null,
+                null
+              ],
+              [
+                "주 펌프 (A)",
+                "HYD-17:FS1",
+                "FS1",
+                "L/min",
+                11.0,
+                null,
+                null
+              ],
+              [
+                "전환 밸브",
+                "HYD-17:PS6",
+                "PS6",
+                "bar",
+                8.2,
+                null,
+                null
+              ],
+              [
+                "전환 밸브",
+                "HYD-17:PS5",
+                "PS5",
+                "bar",
+                8.5,
+                null,
+                null
+              ],
+              [
+                "전환 밸브",
+                "HYD-17:PS2",
+                "PS2",
+                "bar",
+                150.0,
+                null,
+                null
+              ],
+              [
+                "리턴 필터",
+                "HYD-17:PS3",
+                "PS3",
+                "bar",
+                2.0,
+                null,
+                null
+              ],
+              [
+                "리턴 필터",
+                "HYD-17:PS4",
+                "PS4",
+                "bar",
+                1.5,
+                null,
+                null
+              ],
+              [
+                "작동유 탱크",
+                "HYD-17:TS3",
+                "TS3",
+                "℃",
+                40.0,
+                null,
+                null
+              ],
+              [
+                "제어반",
+                "HYD-17:TS4",
+                "TS4",
+                "℃",
+                42.0,
+                null,
+                null
+              ],
+              [
+                "수냉 열교환기",
+                "HYD-17:CE",
+                "CE",
+                "%",
+                88.0,
+                null,
+                null
+              ],
+              [
+                "수냉 열교환기",
+                "HYD-17:FS2",
+                "FS2",
+                "L/min",
+                18.0,
+                null,
+                null
+              ],
+              [
+                "수냉 열교환기",
+                "HYD-17:TS2",
+                "TS2",
+                "℃",
+                44.0,
+                null,
+                null
+              ],
+              [
+                "수냉 열교환기",
+                "HYD-17:TS1",
+                "TS1",
+                "℃",
+                46.0,
+                65.0,
+                "upper"
+              ],
+              [
+                "수냉 열교환기",
+                "HYD-17:CP",
+                "CP",
+                "kW",
+                1.5,
+                null,
+                null
+              ]
+            ],
+            "row_count": 16
+          },
+          "seconds": 0.074
+        }
+      ]
+    },
+    {
+      "step": 6,
+      "sent": {
+        "message_count": 20,
+        "new_messages": [
+          {
+            "role": "assistant",
+            "content": "냉각수 유량은 03:08 무렵 17.5 L/min에서 04:08 무렵 10.8 L/min으로 떨어졌고, 출구 유온 TS2는 44 ℃에서 53 ℃ 위로 올랐습니다. 설정은 23:00 이후 바뀐 기록이 없습니다. 이제 여유와 당장 할 수 있는 조치를 봅니다.",
+            "tool_calls": [
+              {
+                "id": "toolu_01WEGoFz5Zu7uAs3mhFt44fW",
+                "type": "function",
+                "function": {
+                  "name": "read_margin",
+                  "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"TS2\"}"
+                }
+              },
+              {
+                "id": "toolu_01VReynNNWVPn9c7HuxB6pKf",
+                "type": "function",
+                "function": {
+                  "name": "read_margin",
+                  "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"FS2\"}"
+                }
+              },
+              {
+                "id": "toolu_01Mtnzc1MWiqDqoUboXNG2TW",
+                "type": "function",
+                "function": {
+                  "name": "judge_actions",
+                  "arguments": "{\"asset\": \"HYD-17\", \"alarm_time\": \"2026-12-01T04:08:40+09:00\"}"
+                }
+              },
+              {
+                "id": "toolu_01RBpsobxR6X4rNRHeQiRruZ",
+                "type": "function",
+                "function": {
+                  "name": "run_graph_query",
+                  "arguments": "{\"query\": \"MATCH (a:Asset {id:'HYD-17'})-[:HAS_COMPONENT]->(c:Component)-[:MONITORED_BY]->(s:Sensor) RETURN c.name, s.id, s.tag, s.unit, s.normal, s.limit, s.limit_direction\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01WEGoFz5Zu7uAs3mhFt44fW",
+            "content": "{\"asset\": \"HYD-17\", \"tag\": \"TS2\", \"last_measured_at\": \"2026-12-01T06:00:00+09:00\", \"now\": 56.03, \"now_is\": \"마지막 5분에 실제로 잰 값의 평균\", \"change_per_hour\": 0.63, \"stops_at\": null, \"note\": \"이 센서에는 설비가 저절로 멈추는 값이 정해져 있지 않다.\"}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01VReynNNWVPn9c7HuxB6pKf",
+            "content": "{\"asset\": \"HYD-17\", \"tag\": \"FS2\", \"last_measured_at\": \"2026-12-01T06:00:00+09:00\", \"now\": 10.21, \"now_is\": \"마지막 5분에 실제로 잰 값의 평균\", \"change_per_hour\": -0.32, \"stops_at\": null, \"note\": \"이 센서에는 설비가 저절로 멈추는 값이 정해져 있지 않다.\"}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01Mtnzc1MWiqDqoUboXNG2TW",
+            "content": "{\"조치_이름\": {\"SOP-HX-11\": \"냉각수 밸브 전개\", \"SOP-HX-12\": \"냉각수 밸브 전개와 부하 80 %\"}, \"판단_기능이_낸_것\": {\"후보마다_판정\": [{\"조치\": \"SOP-HX-11\", \"조치_종류\": \"원격 조치\", \"예상_유온\": null, \"해도_되나\": \"판정할 수 없다\", \"판정\": \"판정할 수 없음\", \"감점액\": 0, \"맞은_규칙\": [], \"근거_문장\": [], \"까닭\": \"모르는 값이 있어 판정하지 않았다: 지금 해도 되나 4(예상_유온)\"}, {\"조치\": \"SOP-HX-12\", \"조치_종류\": \"원격 조치\", \"예상_유온\": null, \"해도_되나\": \"판정할 수 없다\", \"판정\": \"판정할 수 없음\", \"감점액\": 0, \"맞은_규칙\": [], \"근거_문장\": [], \"까닭\": \"모르는 값이 있어 판정하지 않았다: 지금 해도 되나 4(예상_유온)\"}], \"순위\": [], \"해도_되는_조치_없음\": \"해도 되는 조치가 없습니다 — 후보가 모두 제외되었거나 판정할 수 없습니다\", \"지금_설정을_그대로_두면_예상_유온_℃\": 51.4}, \"넣은_입력_데이터\": {\"설비코드\": \"HYD-17\", \"후보\": [{\"조치\": \"SOP-HX-11\", \"조치_종류\": \"원격 조치\"}, {\"조치\": \"SOP-HX-12\", \"조치_종류\": \"원격 조치\"}], \"운전_모드\": \"원격 자동\", \"팬100_연속_시간\": 0.0, \"지금_설정\": {\"팬_속도\": 60.0, \"펌프_부하\": 90.0}, \"쿨러_상태\": 0.948, \"주변_온도\": 27.33, \"시간당_생산량\": 300.0, \"납기까지_시간\": 13.9}, \"알림\": \"예상 유온과 여유는 조치를 했을 때의 예상이다. 지금 유온과 지금 여유는 read_values로 읽은 값으로 적는다.\"}"
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01RBpsobxR6X4rNRHeQiRruZ",
+            "content": "{\"columns\": [\"c.name\", \"s.id\", \"s.tag\", \"s.unit\", \"s.normal\", \"s.limit\", \"s.limit_direction\"], \"rows\": [[\"구동 모터\", \"HYD-17:EPS1\", \"EPS1\", \"kW\", 3.1, null, null], [\"주 펌프 (A)\", \"HYD-17:PS1\", \"PS1\", \"bar\", 190.0, 140.0, \"lower\"], [\"주 펌프 (A)\", \"HYD-17:LoadSP\", \"LoadSP\", \"%\", 90.0, null, null], [\"주 펌프 (A)\", \"HYD-17:FS1\", \"FS1\", \"L/min\", 11.0, null, null], [\"전환 밸브\", \"HYD-17:PS6\", \"PS6\", \"bar\", 8.2, null, null], [\"전환 밸브\", \"HYD-17:PS5\", \"PS5\", \"bar\", 8.5, null, null], [\"전환 밸브\", \"HYD-17:PS2\", \"PS2\", \"bar\", 150.0, null, null], [\"리턴 필터\", \"HYD-17:PS3\", \"PS3\", \"bar\", 2.0, null, null], [\"리턴 필터\", \"HYD-17:PS4\", \"PS4\", \"bar\", 1.5, null, null], [\"작동유 탱크\", \"HYD-17:TS3\", \"TS3\", \"℃\", 40.0, null, null], [\"제어반\", \"HYD-17:TS4\", \"TS4\", \"℃\", 42.0, null, null], [\"수냉 열교환기\", \"HYD-17:CE\", \"CE\", \"%\", 88.0, null, null], [\"수냉 열교환기\", \"HYD-17:FS2\", \"FS2\", \"L/min\", 18.0, null, null], [\"수냉 열교환기\", \"HYD-17:TS2\", \"TS2\", \"℃\", 44.0, null, null], [\"수냉 열교환기\", \"HYD-17:TS1\", \"TS1\", \"℃\", 46.0, 65.0, \"upper\"], [\"수냉 열교환기\", \"HYD-17:CP\", \"CP\", \"kW\", 1.5, null, null]], \"row_count\": 16}"
+          }
+        ],
+        "tools": [
+          "run_graph_query",
+          "compare_evidence",
+          "read_values",
+          "read_margin",
+          "read_settings_log",
+          "read_deadlines",
+          "judge_actions"
+        ]
+      },
+      "request_key": "d5cf868bdf707c7d",
+      "received": {
+        "text": null,
+        "finish_reason": "tool_calls",
+        "tool_calls": [
+          {
+            "id": "toolu_01Q99DpB4y9Ro9t6bbGe4AFc",
+            "tool": "read_margin",
+            "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"TS1\"}"
+          }
+        ],
+        "response_model": "coding"
+      },
+      "tokens": {
+        "input": 16623,
+        "output": 828,
+        "reasoning": 750
+      },
+      "model_seconds": 4.53,
+      "tool_runs": [
+        {
+          "tool": "read_margin",
+          "arguments": {
+            "asset": "HYD-17",
+            "tag": "TS1"
+          },
+          "status": "ok",
+          "result": {
+            "asset": "HYD-17",
+            "tag": "TS1",
+            "last_measured_at": "2026-12-01T06:00:00+09:00",
+            "now": 58.03,
+            "now_is": "마지막 5분에 실제로 잰 값의 평균",
+            "change_per_hour": 0.64,
+            "stops_at": 65.0,
+            "left": 6.97,
+            "reaches_at": "2026-12-01T16:50+09:00",
+            "note": "닿을 때는 최근 30분에 잰 값의 빠르기가 그대로 이어진다고 보고 셈한 어림이다."
+          },
+          "seconds": 0.905
+        }
+      ]
+    },
+    {
+      "step": 7,
+      "sent": {
+        "message_count": 22,
+        "new_messages": [
+          {
+            "role": "assistant",
+            "content": null,
+            "tool_calls": [
+              {
+                "id": "toolu_01Q99DpB4y9Ro9t6bbGe4AFc",
+                "type": "function",
+                "function": {
+                  "name": "read_margin",
+                  "arguments": "{\"asset\": \"HYD-17\", \"tag\": \"TS1\"}"
+                }
+              }
+            ]
+          },
+          {
+            "role": "tool",
+            "tool_call_id": "toolu_01Q99DpB4y9Ro9t6bbGe4AFc",
+            "content": "{\"asset\": \"HYD-17\", \"tag\": \"TS1\", \"last_measured_at\": \"2026-12-01T06:00:00+09:00\", \"now\": 58.03, \"now_is\": \"마지막 5분에 실제로 잰 값의 평균\", \"change_per_hour\": 0.64, \"stops_at\": 65.0, \"left\": 6.97, \"reaches_at\": \"2026-12-01T16:50+09:00\", \"note\": \"닿을 때는 최근 30분에 잰 값의 빠르기가 그대로 이어진다고 보고 셈한 어림이다.\"}"
+          }
+        ],
+        "tools": [
+          "run_graph_query",
+          "compare_evidence",
+          "read_values",
+          "read_margin",
+          "read_settings_log",
+          "read_deadlines",
+          "judge_actions"
+        ]
+      },
+      "request_key": "adc043c3a24127f4",
+      "received": {
+        "text": "```json\n{\n  \"원인\": \"냉각수 유량 부족이 이 사건의 경보를 일으켰다. 냉각수 유량이 17.5 L/min에서 10.8 L/min으로 떨어져 수냉 열교환기 냉각 성능이 상실되었고, 출구 유온 TS2가 44 ℃에서 53 ℃ 위로 올랐다. 밸브가 덜 열린 것인지 스트레이너가 막힌 것인지는 가릴 수 없다.\",\n  \"근거\": \"2026-12-01T04:06:40~04:08:40 최근 2분 냉각수 유량 FS2 평균 10.77 L/min (기준 12 L/min 미만, 맞음). 같은 구간 출구 유온 TS2 평균 52.95 ℃ (기준 52 ℃ 초과, 맞음). 플레이트 스케일은 FS2 평균 10.77 L/min이 정상 기준 16 L/min 이상에 어긋나 흔적이 없다.\\n밤새 흐름: FS2 03:08:40~03:23:40 평균 17.53 → 03:53:55~04:08:55 평균 10.99 → 05:08:15 마지막 10.46 L/min. TS2 03:08:40~03:23:40 평균 44.0 → 04:09~04:24 평균 54.0 → 05:08:40 마지막 55.47 ℃. PS1은 190 bar 안정. 설정은 2026-11-30T23:00 이후 바뀐 기록이 없다(팬 60 %, 펌프 부하 90 %).\\n아침 6시 기준 read_margin: TS1(설비 자동 정지 기준 상한 65 ℃) 지금 58.03 ℃, 여유 6.97 ℃, 최근 30분 빠르기(+0.64 ℃/h)로 2026-12-01T16:50 무렵 닿음. FS2 지금 10.21 L/min(-0.32 L/min/h), 자동 정지 기준 없음. TS2 지금 56.03 ℃(+0.63 ℃/h), 자동 정지 기준 없음.\",\n  \"지금 할 조치\": \"없음\",\n  \"정비\": [\"냉각수 스트레이너 청소\", \"냉각수 밸브 점검\"],\n  \"확인하지 못한 것\": \"judge_actions가 후보 SOP-HX-11(냉각수 밸브 전개), SOP-HX-12(냉각수 밸브 전개와 부하 80 %) 모두를 '판정할 수 없음'으로 돌려줬다. 까닭은 예상 유온 값이 없어서다(지금 설정 그대로 두면 예상 51.4 ℃라고만 나옴). 그래서 지금 해도 되는지 확정하지 못했고 순위도 없다. 밸브 개도 값이 그래프와 값 기록에 없어 밸브가 덜 열린 것과 스트레이너 막힘을 구분하지 못했다. 설정은 23:00 이후 바뀌지 않았다.\"\n}\n```",
+        "finish_reason": "stop",
+        "tool_calls": [],
+        "response_model": "coding"
+      },
+      "tokens": {
+        "input": 16895,
+        "output": 3048,
+        "reasoning": 1995
+      },
+      "model_seconds": 14.04
+    }
+  ],
+  "final_answer": "```json\n{\n  \"원인\": \"냉각수 유량 부족이 이 사건의 경보를 일으켰다. 냉각수 유량이 17.5 L/min에서 10.8 L/min으로 떨어져 수냉 열교환기 냉각 성능이 상실되었고, 출구 유온 TS2가 44 ℃에서 53 ℃ 위로 올랐다. 밸브가 덜 열린 것인지 스트레이너가 막힌 것인지는 가릴 수 없다.\",\n  \"근거\": \"2026-12-01T04:06:40~04:08:40 최근 2분 냉각수 유량 FS2 평균 10.77 L/min (기준 12 L/min 미만, 맞음). 같은 구간 출구 유온 TS2 평균 52.95 ℃ (기준 52 ℃ 초과, 맞음). 플레이트 스케일은 FS2 평균 10.77 L/min이 정상 기준 16 L/min 이상에 어긋나 흔적이 없다.\\n밤새 흐름: FS2 03:08:40~03:23:40 평균 17.53 → 03:53:55~04:08:55 평균 10.99 → 05:08:15 마지막 10.46 L/min. TS2 03:08:40~03:23:40 평균 44.0 → 04:09~04:24 평균 54.0 → 05:08:40 마지막 55.47 ℃. PS1은 190 bar 안정. 설정은 2026-11-30T23:00 이후 바뀐 기록이 없다(팬 60 %, 펌프 부하 90 %).\\n아침 6시 기준 read_margin: TS1(설비 자동 정지 기준 상한 65 ℃) 지금 58.03 ℃, 여유 6.97 ℃, 최근 30분 빠르기(+0.64 ℃/h)로 2026-12-01T16:50 무렵 닿음. FS2 지금 10.21 L/min(-0.32 L/min/h), 자동 정지 기준 없음. TS2 지금 56.03 ℃(+0.63 ℃/h), 자동 정지 기준 없음.\",\n  \"지금 할 조치\": \"없음\",\n  \"정비\": [\"냉각수 스트레이너 청소\", \"냉각수 밸브 점검\"],\n  \"확인하지 못한 것\": \"judge_actions가 후보 SOP-HX-11(냉각수 밸브 전개), SOP-HX-12(냉각수 밸브 전개와 부하 80 %) 모두를 '판정할 수 없음'으로 돌려줬다. 까닭은 예상 유온 값이 없어서다(지금 설정 그대로 두면 예상 51.4 ℃라고만 나옴). 그래서 지금 해도 되는지 확정하지 못했고 순위도 없다. 밸브 개도 값이 그래프와 값 기록에 없어 밸브가 덜 열린 것과 스트레이너 막힘을 구분하지 못했다. 설정은 23:00 이후 바뀌지 않았다.\"\n}\n```",
+  "stopped": {
+    "reason": "answered",
+    "text": "LLM이 도구 요청 없이 답해 끝났습니다(걸음 7)."
+  },
+  "totals": {
+    "model_calls": 7,
+    "tool_runs": 14,
+    "tool_runs_by_status": {
+      "ok": 14
+    },
+    "input_tokens": 83252,
+    "output_tokens": 6831,
+    "reasoning_tokens": 3676,
+    "seconds": 41.56
+  },
+  "result": {
+    "fields": [
+      "원인",
+      "근거",
+      "지금 할 조치",
+      "정비",
+      "확인하지 못한 것"
+    ],
+    "values": {
+      "원인": "냉각수 유량 부족이 이 사건의 경보를 일으켰다. 냉각수 유량이 17.5 L/min에서 10.8 L/min으로 떨어져 수냉 열교환기 냉각 성능이 상실되었고, 출구 유온 TS2가 44 ℃에서 53 ℃ 위로 올랐다. 밸브가 덜 열린 것인지 스트레이너가 막힌 것인지는 가릴 수 없다.",
+      "근거": "2026-12-01T04:06:40~04:08:40 최근 2분 냉각수 유량 FS2 평균 10.77 L/min (기준 12 L/min 미만, 맞음). 같은 구간 출구 유온 TS2 평균 52.95 ℃ (기준 52 ℃ 초과, 맞음). 플레이트 스케일은 FS2 평균 10.77 L/min이 정상 기준 16 L/min 이상에 어긋나 흔적이 없다.\n밤새 흐름: FS2 03:08:40~03:23:40 평균 17.53 → 03:53:55~04:08:55 평균 10.99 → 05:08:15 마지막 10.46 L/min. TS2 03:08:40~03:23:40 평균 44.0 → 04:09~04:24 평균 54.0 → 05:08:40 마지막 55.47 ℃. PS1은 190 bar 안정. 설정은 2026-11-30T23:00 이후 바뀐 기록이 없다(팬 60 %, 펌프 부하 90 %).\n아침 6시 기준 read_margin: TS1(설비 자동 정지 기준 상한 65 ℃) 지금 58.03 ℃, 여유 6.97 ℃, 최근 30분 빠르기(+0.64 ℃/h)로 2026-12-01T16:50 무렵 닿음. FS2 지금 10.21 L/min(-0.32 L/min/h), 자동 정지 기준 없음. TS2 지금 56.03 ℃(+0.63 ℃/h), 자동 정지 기준 없음.",
+      "지금 할 조치": "없음",
+      "정비": [
+        "냉각수 스트레이너 청소",
+        "냉각수 밸브 점검"
+      ],
+      "확인하지 못한 것": "judge_actions가 후보 SOP-HX-11(냉각수 밸브 전개), SOP-HX-12(냉각수 밸브 전개와 부하 80 %) 모두를 '판정할 수 없음'으로 돌려줬다. 까닭은 예상 유온 값이 없어서다(지금 설정 그대로 두면 예상 51.4 ℃라고만 나옴). 그래서 지금 해도 되는지 확정하지 못했고 순위도 없다. 밸브 개도 값이 그래프와 값 기록에 없어 밸브가 덜 열린 것과 스트레이너 막힘을 구분하지 못했다. 설정은 23:00 이후 바뀌지 않았다."
+    },
+    "problems": []
+  }
+}
