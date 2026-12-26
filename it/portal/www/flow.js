@@ -85,6 +85,14 @@
 
   /* ---------------------------------------------------------------- 요소마다의 상태: 끝남(done) · 지금(now) · 보류(hold) · 멈춤(fail) · 남음(todo)
      단계는 가장 최근 작업 행의 상태, 갈림과 선은 실제로 지나간 것만 끝남(가지 않은 가지는 남음으로 흐리게), 끝 이벤트는 처리 건이 닿은 것만 끝남. */
+  // 갈림에서 간 선. rec = 그 갈림을 지나게 한 작업 행의 판정 기록(gateway_decisions — engine._judge 가 이어진 갈림까지 하나씩 적는다). 고르는 규칙은 엔진(_allowed_targets)과 같다:
+  // 배타 갈림은 참인 선 하나(여럿이면 priority, 그다음 id), 없으면 기본 선. 그 밖의 갈림은 조건이 없거나 참인 선 모두
+  function takenOf(type, rec, outs) {
+    if ((type || 'exclusiveGateway') !== 'exclusiveGateway') return outs.filter(q => (rec.sequences[q.id] || { eval: true }).eval);
+    const rank = q => Number(((typeof q.properties === 'string' ? JSON.parse(q.properties) : q.properties) || {}).priority || 0);
+    const hit = outs.filter(q => rec.selected.includes(q.id)).sort((a, b) => rank(a) - rank(b) || (a.id < b.id ? -1 : 1))[0];
+    return outs.filter(q => q.id === (hit ? hit.id : rec.default));
+  }
   function marksOf(view) {
     const def = view.definition || {}, inst = view.instance || {}, st = {};
     const ids = new Set([...(def.activities || []), ...(def.events || []), ...(def.gateways || [])].map(x => x.id));
@@ -96,17 +104,20 @@
     const started = latest.size > 0 || inst.status === 'RUNNING' || inst.status === 'COMPLETED';
     if (start && started) st[start.id] = 'done';
     (def.events || []).forEach(x => { if (x.type === 'endEvent' && inst.end_event === x.id) st[x.id] = 'done'; });
-    const seqs = def.sequences || [], visited = id => !!st[id];
-    // 갈림은 작업 행이 없다: 들어온 쪽이 끝났고 나간 쪽 가운데 하나라도 지나갔으면 끝남. 갈림이 이어지면(갈림 → 갈림) 한 번 더 본다
-    for (let pass = 0; pass < 4; pass++) {
-      (def.gateways || []).forEach(g => {
-        if (st[g.id]) return;
-        const ins = seqs.filter(q => q.target === g.id), outs = seqs.filter(q => q.source === g.id);
-        if (ins.some(q => st[q.source] === 'done') && outs.some(q => visited(q.target))) st[g.id] = 'done';
-      });
-    }
-    // 경계 타이머의 선은 타이머가 울렸을 때(그 작업 행이 끝났을 때)만 지나간 것이다
-    seqs.forEach(q => { if (st[q.source] === 'done' && visited(q.target)) st[q.id] = 'done'; });
+    // 지나온 길: 끝난 곳에서 나가는 선을 따라간다. 갈림은 작업 행이 없어 앞 단계의 행에 적힌 대로 간다 — 양 끝만 보고 짐작하면 이어진 갈림은 서로를 기다려 칠해지지 않고,
+    // 같은 단계로 들어가는 가지 않은 선까지 칠해진다(2026-12-26 10회차: 승인? → 300만 원 이하?). 기록이 없는 갈림(시작 바로 뒤 — 시작에는 작업 행이 없다)만 지나간 곳으로 이어지는 선을 간 것으로 본다
+    const gates = new Map((def.gateways || []).map(g => [g.id, g]));
+    const walk = (id, log, seen) => {      // 하나라도 지나갔으면 true
+      const g = gates.get(id), outs = (def.sequences || []).filter(q => q.source === id);
+      return (g && log[id] ? takenOf(g.type, log[id], outs) : outs).filter(q => {
+        const on = !gates.has(q.target) ? !!st[q.target] : !seen.has(q.target) && (walk(q.target, log, new Set([...seen, q.target])) || !!log[q.target]);
+        if (on) { st[q.id] = 'done'; if (gates.has(q.target)) st[q.target] = 'done'; }
+        return on;
+      }).length > 0;
+    };
+    // 되돌아가는 흐름에서는 한 단계를 여러 번 끝낸다 — 지금 차수의 끝난 행마다 그때 간 길이 있다. 울리지 않은 타이머는 끝난 행이 없어 그 선도 칠하지 않는다
+    const logsOf = id => (latest.has(id) ? view.workitems.filter(w => w.activity_id === id && (w.generation || 0) === (latest.get(id).generation || 0) && rowState(w) === 'done').map(w => w.gateway_decisions || {}) : [{}]);
+    Object.keys(st).filter(id => st[id] === 'done').forEach(id => logsOf(id).forEach(log => walk(id, log, new Set())));
     const now = [...latest.entries()].filter(([id, w]) => !evIds.has(id) && ['now', 'hold', 'fail'].includes(rowState(w)) && w.status !== 'CANCELLED')
       .sort((a, b) => String(a[1].start_date || '').localeCompare(String(b[1].start_date || ''))).map(([id]) => id);
     // 끝난 건에서 그림이 처음 보일 자리: 마지막으로 지나온 단계(끝 이벤트 바로 앞)
