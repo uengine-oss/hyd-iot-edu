@@ -1,0 +1,36 @@
+# 0장
+=엮기_br-00.json
+# 1장
+b7_02-br-01a-손
+=엮기_br-01p.json
+b7_02-br-01b
+=엮기_br-01q.json
+=엮기_br-01r.json
+# 2장
+=엮기_br-02p.json
+=엮기_br-02q.json
+b7_02-br-02a-손-줄임
+b7_02-br-02b
+# 3장
+b7_02-br-03a-손
+b7_02-br-03b-줄임
+b7_02-br-03c
+=엮기_br-03p.json
+b7_02-br-03d-손
+=엮기_br-03q.json
+# 4장
+b7_02-br-04a
+b7_02-br-04b
+b7_02-br-04c-줄임
+b7_02-br-04d
+# 5장
+b7_02-br-05a-손-줄임
+=엮기_br-05p.json
+b7_02-br-05b
+=엮기_br-05q.json
+# 6장
+=엮기_br-06p.json
+b7_02-br-06a
+b7_02-br-06b-줄임
+b7_02-br-06c-손-줄임
+=엮기_br-06q.json

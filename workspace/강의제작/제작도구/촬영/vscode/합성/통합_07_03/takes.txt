@@ -1,0 +1,42 @@
+# 0장
+=엮기_rp-00.json
+# 7장
+b7_03-rp-07a-손
+=엮기_rp-07p.json
+b7_03-rp-07b-줄임
+=엮기_rp-07q.json
+b7_03-rp-07c-줄임
+=엮기_rp-07r.json
+b7_03-rp-07d
+b7_03-rp-07h-줄임
+b7_03-rp-07i
+=엮기_rp-07s.json
+b7_03-rp-07e-줄임
+b7_03-rp-07j
+=엮기_rp-07t.json
+b7_03-rp-07f
+b7_03-rp-07k-손
+=엮기_rp-07u.json
+b7_03-rp-07g-손
+# 8장
+b7_03-rp-08a-줄임
+b7_03-rp-08b
+b7_03-rp-08d-손-줄임
+b7_03-rp-08e
+b7_03-rp-08c-손-줄임
+=엮기_rp-08p.json
+# 9장
+=엮기_rp-09p.json
+b7_03-rp-09a-손-줄임
+b7_03-rp-09d-손
+b7_03-rp-09b-줄임
+b7_03-rp-09c
+b7_03-rp-09e-손-줄임
+=엮기_rp-09q.json
+# 10장
+=엮기_rp-10p.json
+=엮기_rp-10q.json
+# 11장
+=엮기_rp-11p.json
+b7_03-rp-11a
+b7_03-rp-11b

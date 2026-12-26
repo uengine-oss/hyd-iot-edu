@@ -141,9 +141,10 @@ const termView = (c, ctx, text) => c.serial(() => ctx.p.evaluate(text => {
  return {at: text == null ? -1 : shown.findIndex(r => r.t.includes(text)), last: rows.map(r => r.t.trimEnd()).filter(Boolean).at(-1) ?? '', key: rows.map(r => r.t).join('\n'), x: wb.x + wb.width * 0.6, y: wb.y + wb.height / 2};
 }, text));
 // 휠 한 번 — 줄이 바뀌어 그려질 때까지(0.3초 안) 기다려 다음 화면을 돌려준다. 바뀌지 않으면 끝에 닿은 것이다(moved: false)
-const termWheel = async (c, ctx, text, v, down) => {
- await c.serial(() => ctx.p.mouse.wheel(0, down ? 120 : -120)); await ctx.sleep(110);
- for (let k = 0; ; k++) { const n = await termView(c, ctx, text); if (n.key !== v.key) return {...n, moved: true}; if (k >= 5) return {...n, moved: false}; await ctx.sleep(40); }
+//   k = 잇달아 굴리는 수(터미널은 휠 값이 커도 한 번에 세 줄이다). 열 번을 굴려도 찾지 못하면 네 번씩(열두 줄) 굴린다 — 칸이 열여섯 줄이라 줄을 건너뛰지 않는다. 여섯 서버의 도구 목록(370줄, 7회차 VS Code 2)은 세 줄씩 여든 번으로 맨 위에 닿지 않았고 영상에서도 길었다(2026-12-26)
+const termWheel = async (c, ctx, text, v, down, k = 1) => {
+ await c.serial(async () => { for (let i = 0; i < k; i++) await ctx.p.mouse.wheel(0, down ? 120 : -120); }); await ctx.sleep(110);
+ for (let i = 0; ; i++) { const n = await termView(c, ctx, text); if (n.key !== v.key) return {...n, moved: true}; if (i >= 5) return {...n, moved: false}; await ctx.sleep(40); }
 };
 // 그 줄이 보이게 굴린다. 맨 아래에 있으면 위로 찾고, 이미 위로 굴려 둔 터미널이면 먼저 아래로 찾는다 — 전에는 늘 위로만 찾아, 다음 결과로 내려가려면 「터미널 맨 아래로」를 거쳐야 했고
 //   볼 자리를 지나 맨 아래까지 내려갔다가 다시 올라오는 것이 영상에 찍혔다(2회차 07 · 07덧, 화면 대조 12-17 — 말이 나올 때 엉뚱한 질문의 결과가 보였다).
@@ -152,20 +153,20 @@ export async function termScrollTo(c, ctx, text, prompt, top = false) {
  let v = await termView(c, ctx, text); if (v.at >= 0 && !(top && v.at > 2)) return;
  await c.move(v.x, v.y); await c.gate();
  const atEnd = () => v.last.endsWith(prompt);
- for (let n = 0; n < 80 && v.at < 0 && !atEnd() && v.moved !== false; n++) v = await termWheel(c, ctx, text, v, true);
+ for (let n = 0; n < 80 && v.at < 0 && !atEnd() && v.moved !== false; n++) v = await termWheel(c, ctx, text, v, true, n < 10 ? 1 : 4);
  if (v.at >= 0) {   // 아래에서 들어온 줄은 칸 맨 아래에 걸린다 — 위쪽에 설 때까지 더 내리고, 지나쳤으면 한 번 되돌린다
   while (v.at > 2 && !atEnd()) { const n = await termWheel(c, ctx, text, v, true); if (!n.moved) break; if (n.at < 0) { v = await termWheel(c, ctx, text, n, false); break; } v = n; }
   if (v.at < 0) throw Error('터미널을 내리다 줄을 지나침: ' + text + ' (segs/lab-common.mjs termScrollTo)');
   return;
  }
- v.moved = true; for (let n = 0; n < 80 && v.at < 0 && v.moved; n++) v = await termWheel(c, ctx, text, v, false);   // 넣기 출력(90줄, 2회차 07 load)의 맨 위 절은 20번으로 닿지 않았다(2026-12-16)
+ v.moved = true; for (let n = 0; n < 80 && v.at < 0 && v.moved; n++) v = await termWheel(c, ctx, text, v, false, n < 10 ? 1 : 4);   // 넣기 출력(90줄, 2회차 07 load)의 맨 위 절은 20번으로 닿지 않았다(2026-12-16)
  if (v.at < 0) throw Error('터미널을 굴려도 줄이 보이지 않음: ' + text);
 }
 // 위로 굴린 터미널을 맨 아래(보이는 마지막 줄이 빈 프롬프트, prompt가 null이면 명령이 도는 중이라 더 내려가지 않을 때)까지 휠로 내린다 — 다음 명령은 프롬프트 줄을 눌러 치고, 구간 끝 화면은 늘 맨 아래다(단계실행 「터미널 맨 아래로」)
 export async function termScrollDown(c, ctx, prompt) {
  let v = await termView(c, ctx, null); const atEnd = () => prompt != null && v.last.endsWith(prompt); if (atEnd()) return;
  await c.move(v.x, v.y); await c.gate();
- for (let n = 0; n < 80 && !atEnd(); n++) { v = await termWheel(c, ctx, null, v, true); if (!v.moved) break; }
+ for (let n = 0; n < 80 && !atEnd(); n++) { v = await termWheel(c, ctx, null, v, true, n < 10 ? 1 : 4); if (!v.moved) break; }
  if (prompt != null && !atEnd()) throw Error('터미널을 굴려도 맨 아래(빈 프롬프트 「' + prompt + '」)로 가지 않음');
 }
 // 보이는 터미널에 text가 담긴 줄이 뜰 때까지 기다린다(뒤에 가려진 터미널의 줄은 세지 않는다 — 둘째 터미널을 열 때 첫 터미널의 프롬프트를 보고 지나갔다, 6회차 VS Code 2)

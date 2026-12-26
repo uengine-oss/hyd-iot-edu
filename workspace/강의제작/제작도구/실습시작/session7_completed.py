@@ -4,9 +4,10 @@
     python session7_completed.py <quiz|skill> --from <다 돈 랩 폴더> --starter <실습 랩 폴더> --dest 작업/<작업 폴더>/<새 폴더>
     python session7_completed.py <quiz|skill> --from <다 돈 랩 폴더> --apply      (바탕은 정본 자리의 실습 랩이다 — build_session7_projects.py --apply 뒤에 한다)
 
-- 대화는 웹 가이드에 적힌 말 그대로다(RUNS). 학생은 대화마다 새로 여니 하나씩 따로 돌린다. office는 7-2 · 7-3을 찍은 뒤 이 표에 줄을 더한다.
+- 대화는 웹 가이드에 적힌 말 그대로다(RUNS). 학생은 대화마다 새로 여니 하나씩 따로 돌린다.
 - 지시 · 스킬 · 도구 설명이 답을 받을 때와 한 글자라도 다르면 요청 열쇠가 달라져 그 걸음에서 멈춘다(app/utils/lab_agent.py 맨 위 「키가 없을 때」). 그래서 다 만들기 앞에 나눈 대화는
   다 만든 폴더에서 한 번 더 받아 두어야 한다 — 퀴즈 랩의 「정리해 줘」는 영상에서 스킬을 만들기 앞에 한 대화라, 2026-12-25에 연습용 노션의 이해도를 영상과 같게 돌려 두고 키로 한 번 더 받았다.
+  업무 랩도 브리핑과 「이번 주 보고서 써 줘」는 뒤에 명세와 스킬이 더 바뀌어, 2026-12-26 녹화를 마친 폴더에서 한 번씩 더 받았다(회사 계정이라 메일은 연습 원본이 답했다).
 - skill(7-4 · 7-5)은 LLM 키를 쓰지 않는 랩이라 답 기록이 없다. 영상이 끝났을 때의 폴더 그대로(고친 스킬 · 만든 문서와 그 내용 파일)이고, 받은 자료가 그대로인지와 내용 파일마다 문서가
   다시 만들어지는지를 새 폴더에서 본다(python-pptx 같은 문서 묶음이 있는 파이썬으로 돌린다 — 이 PC는 .venv314).
 - 완성본에는 그 대화들이 쓴 기록만 남긴다. 기록이나 문서 파일 안에 이 PC의 사용자 이름 · 폴더 길이나 랩에 없던 이메일이 있으면 멈춘다.
@@ -29,7 +30,8 @@ import session7_lab_guides as GD
 from lab_package import PRIVATE, ROOT, student_files, write_zip
 from project_layout import write_metadata
 
-RUNS = {'quiz': [GD.CHATS['q3'], GD.CHATS['q5'], ['한 문제 복습하자'], GD.CHATS['q6']]}
+RUNS = {'quiz': [GD.CHATS['q3'], GD.CHATS['q5'], ['한 문제 복습하자'], GD.CHATS['q6']],
+        'office': [GD.CHATS['o6'], GD.CHATS['o8'], GD.CHATS['o9']]}      # 7-3의 첫 보고서와 고쳐 달라고 한 대화는 스킬이 생기기 앞의 일이라 다 만든 폴더에서는 다르게 나온다 — 가이드가 사진으로 보인다
 KEPT = ('output/model_responses', 'output/tool_results')      # 걸음의 요청 열쇠가 파일 이름인 기록
 SERVERS = 'output/server_tools'
 SKILL = 'make-document'
@@ -76,7 +78,7 @@ def private_words(folder, starter):
     for p in student_files(folder, PRIVATE):
         text = texts(p).lower()
         hits += [(p.relative_to(folder).as_posix(), name) for name, word in words.items() if len(word) > 1 and word.lower() in text]
-        hits += [(p.relative_to(folder).as_posix(), '랩에 없던 이메일') for m in set(EMAIL.findall(text)) - known if not m.endswith(('example.com', 'example.org'))]
+        hits += [(p.relative_to(folder).as_posix(), '랩에 없던 이메일') for m in set(EMAIL.findall(text)) - known if not m.endswith(('example.com', 'example.org', 'example.net', '@group.calendar.google.com'))]      # 뒤의 것은 구글이 지은 연습 캘린더의 번호다 — 계정 주소가 아니고, 요청 열쇠에 들어 있어 바꾸면 답이 나오지 않는다
     return hits
 
 

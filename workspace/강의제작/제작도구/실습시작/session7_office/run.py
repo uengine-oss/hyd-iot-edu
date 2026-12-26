@@ -39,7 +39,7 @@ personal.COMMANDS = personal.commands('check', 'setup', 'upload', 'server-tools'
 personal.DRIVE_SETUP = 'data/drive_setup.json'
 personal.CONTACTS = 'app/features/contacts.json'
 personal.MORE_SETUP, personal.MORE_CHECKS, personal.LOGIN_CHECKS = practice.prepare, practice.check, practice.check_account
-personal.RECORDED = {'run_skill_script'}       # 오늘 날짜로 셈하는 프로그램은 키 없이 다시 보일 때 녹화 때의 결과를 쓴다
+personal.RECORDED = {'run_skill_script'}       # 오늘 날짜로 셈하는 프로그램은 키 없이 다시 보일 때 저장된 결과를 쓴다
 
 
 def with_agent(argv):

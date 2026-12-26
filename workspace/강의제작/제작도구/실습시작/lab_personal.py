@@ -789,6 +789,16 @@ def prepare_drive():
         server.close()
 
 
+def words_in(p):
+    """글 파일 → 글. 한국어 엑셀이 「CSV(쉼표로 분리)」로 저장한 파일은 UTF-8이 아니라 윈도우 한글(cp949)이라 그 꼴로도 읽는다."""
+    for code in ('utf-8-sig', 'cp949'):
+        try:
+            return p.read_text(encoding=code)
+        except UnicodeDecodeError:
+            continue
+    raise A.Stop(f'{A.rel(p)}: 글자를 읽지 못했습니다 — 엑셀이면 .xlsx로, 글이면 메모장에서 인코딩을 UTF-8로 골라 다시 저장한 뒤 올립니다.')
+
+
 def upload_values(relative, title):
     """랩 폴더 안의 파일 하나 → (드라이브 파일 만들기 도구에 넣을 값, 무엇으로 바뀌나, 화면에 보일 값). 올릴 수 없으면 그 까닭으로 멈춘다."""
     p = (A.ROOT / relative).resolve()
@@ -801,7 +811,7 @@ def upload_values(relative, title):
         raise A.Stop(f'{relative}: 올릴 수 있는 꼴이 아닙니다 — {" · ".join(KINDS)} 가운데 하나입니다.')
     how, mime, becomes = kind
     if how == 'text':
-        text = p.read_text(encoding='utf-8-sig')
+        text = words_in(p)
         return {'title': title, 'textContent': text, 'contentMimeType': mime}, becomes, f'textContent={A.rel(p)}의 글 {len(text.splitlines())}줄'
     raw = p.read_bytes()
     return {'title': title, 'base64Content': b64encode(raw).decode('ascii'), 'contentMimeType': mime}, becomes, f'base64Content={A.rel(p)}({len(raw):,}바이트)'
