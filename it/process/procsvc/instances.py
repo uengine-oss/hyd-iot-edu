@@ -804,9 +804,10 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         citation_changes = []
         if form is not None:
             try:
+                from .handover import reconcile_trace, tidy, validate_trace
                 validate_output(form, wi.get('output'))
+                wi['output'] = tidy(form, wi.get('output'))
                 check_result(form, inst, wi.get('output'))
-                from .handover import reconcile_trace, validate_trace
                 wi['output'], citation_changes = reconcile_trace(self.repo, wi, form, wi.get('output'))
                 validate_trace(self.repo, wi, form, wi.get('output'))
             except ValueError as rejected:

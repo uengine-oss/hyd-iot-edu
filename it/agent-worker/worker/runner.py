@@ -32,14 +32,14 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from cliagents import ExecEvent, ExecEventKind, ExecRequest, Permission, Surface, registry, stream_exec
-from procsvc import ask, engine, task_deferral, work_rules
+from procsvc import ask, engine, handover, task_deferral, work_rules
 from procsvc.agents_store import SKILL_ROOTS, agent_settings, run_servers, skill_markdown
 from procsvc.course_ledger import POLICY, digest, reason_in
 
 from . import ai_replay, bridge, cli_sandbox, context, diagnostics, hitl, outcome, payloads, prompt, workspace
 from . import events as ui_events
 from .course_access import CourseAccess, Stop
-from .settings import PROVIDER, Settings, allowed_for_run, permission_of, run_disallowed_tools
+from .settings import PROVIDER, Settings, allowed_for_run, hidden_tools, permission_of, run_disallowed_tools
 from .process_control import controlled_stream, reap_stale_group
 
 log = logging.getLogger("worker.runner")
@@ -269,16 +269,17 @@ class Runner:
                                  run_headers={"X-HYD-Process-Scope": json.dumps(context.process_scope(row), separators=(",", ":"))})
         self._secrets.extend(bridged.redaction_values)
         servers = sorted(((tenant_mcp or {}).get("mcpServers") or {}).keys())
-        down = _unreachable(ws.path)
+        down, listed = _servers_now(ws.path)
         if down:
             raise ToolServerDown(f"이 단계에 붙인 도구 서버 {', '.join(f'「{n}」' for n in down)}에 닿지 못해 AI 단계를 시작하지 않았습니다 — 그 도구 없이 "
                                  "실행하면 AI가 읽지 못한 자료로 답을 지어낼 수 있습니다. 그 서버가 켜져 있는지 확인하고(AI 에이전트 › 도구 연결 화면의 "
                                  "연결 검사)이 단계 아래의 「다시 수행」으로 이 단계를 다시 실행해 주세요.",
                                  raw="; ".join(f"{n}: {why}" for n, why in down.items()))
-        allowed = allowed_for_run(self.s.allowed_tools, servers, fixed_reads if (question_task or handover_task) else None, gate.read_tools)
+        fixed = fixed_reads if (question_task or handover_task) else None
+        allowed = allowed_for_run(self.s.allowed_tools, servers, fixed, gate.read_tools)
         # B-03: 업무 규칙은 시스템 프롬프트로 — 설정 출처를 끈 CLI 는 작업 폴더의 규칙 파일을 읽지 않는다
         extra_args = [*bridged.extra_args, "--append-system-prompt", constitution, "--allowedTools", ",".join(allowed),
-                      "--disallowedTools", ",".join(run_disallowed_tools(gate.blocked_tools)), *cli_sandbox.cli_args(ws.path, agent.skills)]
+                      "--disallowedTools", ",".join(run_disallowed_tools({**gate.blocked_tools, **hidden_tools(fixed, listed)})), *cli_sandbox.cli_args(ws.path, agent.skills)]
         # The course gateway is a compatible gateway, not Claude's deferred-tool protocol: load the approved MCP schemas eagerly.
         env = dict(bridged.env or {}, ENABLE_TOOL_SEARCH='false')
         slot = (ctx.course or {}).get('slot')
@@ -316,8 +317,8 @@ class Runner:
         timing = {"deadline": time.monotonic() + self.s.run_timeout_s, "limit": self.s.run_timeout_s}
         permit: dict = {}
 
-        def stream(req):
-            """한 스트림: 실제 CLI 면 이 점유의 관문 토큰(처음 한 번 받는다)으로 모델을 부르게 하고, 다시 낼 응답이면 토큰 없이."""
+        def stream(req, quiet=False):
+            """한 스트림: 실제 CLI 면 이 점유의 관문 토큰(처음 한 번 받는다)으로 모델을 부르게 하고, 다시 낼 응답이면 토큰 없이. quiet: AI 가 적는 글을 처리 과정에 보이지 않는다."""
             run_env = env
             if claim.needs_model(req):
                 if not permit:
@@ -332,7 +333,7 @@ class Runner:
                 run_env = dict(env, **permit['env'])
             return req, self._stream(row, job_id, provider, req, run_env, claim, f"{self.s.agent_orch}:{PROVIDER}",
                                      trace_path=ws.path / f"{job_id}.events.jsonl", skills=provided,
-                                     deadline=timing["deadline"], limit_s=timing["limit"])
+                                     deadline=timing["deadline"], limit_s=timing["limit"], quiet=quiet)
 
         self._event(row, job_id, "task_started", dict(ui_events.task_started(row, getattr(provider, "display_name", PROVIDER)),
                                                       skills=provided, skills_missing=list(agent.missing_skills)), crew_type="result")
@@ -385,6 +386,9 @@ class Runner:
             raise RunFailed(f"결과가 요구된 출력 형식과 맞지 않습니다: {result.mismatch_reason}\n\n에이전트 응답:\n{result.raw_text[:1000]}")
         if paused is not None:
             self._event(row, job_id, "task_working", {"type": "notice", "kind": "disallowed_action", "content": f"실행 중 허용되지 않은 동작이 있었습니다(결과는 그대로 저장합니다): {paused}"}, crew_type="agent")
+        if handover_task and claim.continues(session_id):
+            session_id = self._reword(row, job_id, result, session_id, ctx.form_contract, ws, lambda text: stream(
+                replace(request, prompt=_deliver_prompt(text, ws, self.s.max_inline_prompt_chars), resume_session=session_id), quiet=True)[1])      # 답이 JSON 이라 적는 동안 화면에 흘러 나온다
         payload = dict(result.payload)
         if session_id:
             payload["cliagents_session_id"] = session_id          # the next task of the instance, or a human's answer, resumes it
@@ -399,13 +403,30 @@ class Runner:
                                                          encoding="utf-8")
         log.info("%s %s submitted (%s) from %s", row.get("proc_inst_id"), row.get("activity_id"), ", ".join(sorted(result.outputs)) or "text", result.source)
 
+    def _reword(self, row: dict, job_id: str, result, session_id: str, form_contract: str, ws, ask_again) -> str:
+        """형식과 근거는 맞는데 사람이 읽는 칸에 표 · 열 이름이 남은 인계안: 같은 세션에서 그 글만 한 번 다시 받아 끼운다(handover.with_wording — 사실 · 근거는 받은 그대로).
+        다시 받지 못하면(중계 오류 · 실행 시간 · 답의 꼴) 그렇다고 남기고 처음 글을 낸다 — 글을 다듬다가 다 된 결과를 잃지 않는다. 돌려줌 = 이어 갈 세션."""
+        raw = handover.raw_words(result.outputs)
+        if not raw:
+            return session_id
+        say = lambda kind, content: self._event(row, job_id, "task_working", {"type": "notice", "kind": kind, "content": content}, crew_type="agent")
+        say("reword", "인계안에 업무 시스템의 표나 열 이름이 그대로 남아 있어, 읽는 사람이 알아듣는 말로 그 글만 한 번 다시 쓰게 했습니다.")
+        try:
+            text, resumed, _ = ask_again(prompt.reword(raw, form_contract))
+            result.outputs = handover.with_wording(result.outputs, outcome.reworded(text, ws.result_file, self.s.max_result_file_bytes), raw)
+        except (Stop, RunFailed, ValueError) as exc:      # 취소 · 점유 잃음(Cancelled)은 그대로 멈춘다
+            log.warning("%s 인계안의 글을 다시 받지 못해 처음 글을 냅니다: %s: %s", row.get("id"), type(exc).__name__, exc)
+            say("reword_failed", "글을 다시 받지 못해 처음 쓴 글을 그대로 냈습니다. 사실과 근거는 같습니다.")
+            return session_id
+        return resumed or session_id
+
     def _accepted(self, source: dict) -> bool:
         """같은 요청 저장을 다시 써도 되는가: 저장한 실행의 작업이 지금도 그 세대로 끝남(처리 흐름이 결과를 받아들임)."""
         row = self.repo.get_workitem(str(source.get("todo_id") or "")) if source.get("todo_id") else None
         return bool(row) and row.get("status") == "DONE" and int(row.get("generation") or 0) == int(source.get("generation") or 0)
 
     def _stream(self, row: dict, job_id: str, provider, request: ExecRequest, env: dict | None, responses, crew: str, trace_path=None,
-                skills: list[dict] | None = None, deadline: float | None = None, limit_s: float | None = None) -> tuple[str, str | None, str | None]:
+                skills: list[dict] | None = None, deadline: float | None = None, limit_s: float | None = None, quiet: bool = False) -> tuple[str, str | None, str | None]:
         """Forward progress to the events table; stop when a person cancels. Returns (final text, session, pause reason)."""
         final_text, session_id, pause_reason, streamed, pending_rows, last_error = "", None, None, [], [], None
         persisted_session = request.resume_session
@@ -469,6 +490,8 @@ class Runner:
         # A161-G1: a skill file the agent opens becomes a skill_used row. 재생이면 그 요청은 녹화한 실행의 것이다(events.SkillReads)
         skill_reads = ui_events.SkillReads(skills, recorded=self.responses.mode == "replay")
         def emit(ui):
+            if quiet and ui.type == 'assistant_note':
+                return
             line = console.line(ui, row)
             if line:
                 log.info(line)
@@ -696,9 +719,9 @@ class Runner:
                                   "event_type": event_type, "data": data}])
 
 
-def _unreachable(workdir) -> dict[str, str]:
+def _servers_now(workdir) -> tuple[dict[str, str], dict[str, list[str]]]:
     """이 실행의 작업 폴더 도구 설정(.mcp.json — CLI 가 읽을 그 파일, 비밀 값이 채워진 것) 가운데 바깥 서버(HTTP)마다 도구 목록을 한 번 받아 본다
-    (연결 검사 · 재생의 쓰기 도구 다시 부르기와 같은 함수 procsvc.mcp_check.check). 닿지 않는 서버 → 까닭(원문 칸에만). 워커 자신의 명령형 창구
+    (연결 검사 · 재생의 쓰기 도구 다시 부르기와 같은 함수 procsvc.mcp_check.check). 돌려줌 = 닿지 않는 서버 → 까닭(원문 칸에만), 닿은 서버 → 지금 내는 도구 이름. 워커 자신의 명령형 창구
     (질문 · 결과 검사 — 질문 창구는 붙일 때 process 에서 도구 목록을 이미 받았다)는 보지 않는다. CLI 는 도구 서버에 닿지 못해도 그 도구 없이
     실행을 이어 가, 학생 PC의 서버가 꺼져 있으면 에이전트가 읽지 못한 자료로 안을 낼 수 있었다(2026-11-22 탐사 S)."""
     from procsvc import mcp_check
@@ -706,8 +729,8 @@ def _unreachable(workdir) -> dict[str, str]:
     try:
         servers = (json.loads((Path(workdir) / MCP_CONFIG_FILENAME).read_text(encoding="utf-8")) or {}).get("mcpServers") or {}
     except FileNotFoundError:
-        return {}
-    down = {}
+        return {}, {}
+    down, listed = {}, {}
     for name, spec in sorted(servers.items()):
         if not isinstance(spec, dict) or spec.get("command"):
             continue
@@ -718,7 +741,9 @@ def _unreachable(workdir) -> dict[str, str]:
             continue
         if checked["status"] != "ok":
             down[name] = f"{checked.get('error')} ({checked.get('error_kind')})"
-    return down
+        else:
+            listed[name] = [str(t["name"]) for t in checked["tools"]]
+    return down, listed
 
 
 def _duration(seconds: float) -> str:
@@ -728,11 +753,15 @@ def _duration(seconds: float) -> str:
 
 def _request_key(row, ctx, agent, constitution, schema_prompt, extras, tenant_mcp, gate, allowed) -> str:
     """같은 요청 판정(ai_replay 의 같은 요청 저장): 실행에 영향을 주는 것 전부 — 정의 · 단계 · 지시와 입력(query) · 피드백 · 폼 · 에이전트 설정
-    · 업무 규칙 · 스키마 설명 · 스킬 본문 · 도구 서버 설정 · 허용 도구 · 모델. 처리 건마다 새로 생기는 id(작업 · 처리 건 · 점유)는 넣지 않는다."""
+    · 업무 규칙 · 스키마 설명 · 스킬 본문 · 도구 서버 설정 · 허용 도구 · 모델. 처리 건마다 새로 생기는 id(작업 · 처리 건 · 점유)는 넣지 않는다.
+    폼 계약에만 붙는 지시(인계안을 쓰는 법)도 재료다 — 그 글을 고친 새 판이 앞선 판의 글을 그대로 다시 내지 않게. 그런 지시가 없는 단계의 저장은 전처럼 쓴다."""
+    form = {"id": ctx.form_id, "fields": ctx.form_fields, "contract": ctx.form_contract}
+    if guide := prompt.instructions(ctx.form_contract):
+        form["guide"] = hashlib.sha256(guide.encode("utf-8")).hexdigest()
     material = {
         "format": REQUEST_FORMAT, "definition": row.get("proc_def_id"), "version": row.get("version"), "activity": row.get("activity_id"),
         "query": row.get("query"), "feedback": ctx.feedback, "answer": ctx.human_answer,
-        "form": {"id": ctx.form_id, "fields": ctx.form_fields, "contract": ctx.form_contract},
+        "form": form,
         "agent": ask.agent_identity(agent), "instructions": extras.get("agent_instructions"), "rules": constitution,
         "schema": hashlib.sha256(schema_prompt.encode("utf-8")).hexdigest(),
         "skills": sorted([s["skill_name"], hashlib.sha256(skill_markdown(s).encode("utf-8")).hexdigest()] for s in agent.skills),

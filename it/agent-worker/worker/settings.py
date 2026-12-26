@@ -52,6 +52,12 @@ def allowed_for_run(allowed: list[str], servers: list[str], fixed: dict[str, lis
                      for tool in (fixed[server] if server in fixed else (read_tools or {}).get(server, ()))]
 
 
+def hidden_tools(fixed: dict[str, list[str]] | None, listed: dict[str, list[str]]) -> dict[str, list[str]]:
+    """수업이 조회 도구를 정한 단계(fixed)에 붙인 서버가 지금 내는 도구(listed) 가운데 이 단계가 열지 않은 것 — run_disallowed_tools 로 넘기면 모델에게 보이지 않는다.
+    보이기만 하고 허용하지 않으면 AI 가 불렀다가 거절되고, 인계안에 「정비 이력 도구는 권한 미승인으로 거절되어」라고 적었다(2026-12-26 11회차)."""
+    return {name: [t for t in listed[name] if t not in tools] for name, tools in (fixed or {}).items() if name in listed}
+
+
 def run_disallowed_tools(blocked_tools: dict[str, list[str]] | None) -> list[str]:
     """B2: the tools a gated server's check found not read-only (write · unmarked) are denied outright (Claude Code
     --disallowedTools), so the agent cannot even ask for them."""

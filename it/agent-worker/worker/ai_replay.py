@@ -1256,6 +1256,11 @@ class Claim:
                 return None
         return session
 
+    def continues(self, session: str | None) -> bool:
+        """이 실행을 같은 세션에서 한 번 더 이어 갈 수 있는가 — 실제 실행이면 늘, 다시 낸 응답이면 그 뒤에 이어지는 실행이 저장돼 있을 때만."""
+        library = next((lib for lib in (self.r.course, self.r.cache) if lib is not None and (session or "").startswith(lib.prefix)), None)
+        return library.continuation(session)[2] is not None if library is not None else bool(session) and self.r.mode != "replay"
+
     def _source(self, request):
         resume = request.resume_session or ""
         if resume.startswith(COURSE):

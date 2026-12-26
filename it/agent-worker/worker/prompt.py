@@ -13,6 +13,7 @@ from typing import Any
 
 from hydcommon.process_contracts import DECISION_SUMMARY
 from procsvc.engine import CONDITION_MARK, INPUT_MARK, query_parts
+from procsvc.result_correction import instructions
 
 def build(row: dict[str, Any], extras: dict[str, Any], *, workdir: str) -> str:
     """The prompt for one work item: 업무 · 지시사항(입력 [InputData] 포함) · 참여자 · 앞서 낸 결과 · 피드백 · 작업 공간 · 결과 제출 형식."""
@@ -44,7 +45,6 @@ def build(row: dict[str, Any], extras: dict[str, Any], *, workdir: str) -> str:
                     "온톨로지 스키마 설명은 `context/schema_prompt.md`에 있습니다.")
     sections.append(FILE_READ_RULE)
     sections.append(output_contract(extras.get("form_fields")))
-    from procsvc.result_correction import instructions
     contract_note = instructions(extras.get('form_contract'))
     if contract_note:
         sections.append('## 폼 계약 상세\n' + contract_note)
@@ -110,10 +110,22 @@ def resume_prompt(answer: str, *, previous_summary: str = "", restarted: bool = 
     return text + "\n위 맥락을 참고해 작업을 새로 진행하세요.\n\n" + FILE_READ_RULE + "\n\n" + LANGUAGE_RULE
 
 
+def reword(raw: dict[tuple[str, str], list[str]], form_contract) -> str:
+    """같은 세션에서 인계안의 글 몇 군데만 한 번 다시 받는 지시(runner._reword). raw: 표 · 열 이름이 남은 글의 자리와 그 글자(procsvc.handover.raw_words)."""
+    shape: dict[str, Any] = {k: "…" for area, k in raw if not area}
+    for area in dict.fromkeys(area for area, _ in raw if area):
+        shape.setdefault("checks", []).append({"area": area, **{k: "…" for a, k in raw if a == area}})
+    words = dict.fromkeys(word for found in raw.values() for word in found)
+    return ("인계안을 잘 받았습니다. 사실과 근거는 받은 그대로 두고, 사람이 읽는 글 가운데 아래 꼴에 있는 것만 한 번 다시 받습니다. 그 글에 이런 글자가 남아 있어 읽는 사람이 알아듣지 못합니다: "
+            + ", ".join(list(words)[:20]) + "\n\n다시 조회하거나 파일을 고치지 말고, 마지막 메시지에 아래 꼴을 채운 JSON 객체 하나만 내세요.\n"
+            + json.dumps(shape, ensure_ascii=False) + "\n\n표 · 열 이름은 우리말로 풀거나 빼고, 「06:58 UTC」처럼 줄여 적은 시각은 도구가 준 글자 그대로(2026-03-03T17:10:07Z) 적습니다. "
+            "다음 사람이 찾아볼 번호나 파일 이름, 스킬이 적으라고 한 이름이면 그대로 둡니다. 뜻과 숫자, 줄을 나눠 적은 것은 바꾸지 않습니다.\n\n"
+            + instructions(form_contract) + "\n\n" + LANGUAGE_RULE)
+
+
 def format_correction(reason: str, form_fields: Any, *, form_contract=None) -> str:
     """A086: the result had the right content but not the contract's shape (e.g. an array sent as a JSON string). Same session,
     the exact defect, no new queries — the product's validate → correct → recheck loop (bpmn-extractor process_validator)."""
-    from procsvc.result_correction import instructions
     return (f"방금 제출한 결과가 출력 형식 검사에서 거절됐습니다: {reason}\n"
             "조회나 분석을 다시 하지 말고, 같은 내용을 아래 형식에 맞춰 다시 제출하세요. 배열 필드는 JSON 배열 그대로(문자열로 감싸지 않음), "
             "숫자는 숫자로 쓰세요. 문법 오류에 여러 구분 기호 위치가 제시되면 첫 위치만이 아니라 모두 확인하세요. 인용 원문·수치·절차를 바꾸어 문법 오류를 피하지 마세요. "

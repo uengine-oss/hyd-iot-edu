@@ -29,11 +29,11 @@
   const when = (t) => t ? esc(UI.dateTime ? UI.dateTime(t) : t) : '';
 
   const cell = v => String(v).length > 20 ? esc(v) : `<span class="nowrap">${esc(v)}</span>`;      // 날짜 · 번호가 줄표에서 두 줄로 갈라지지 않게
-  // meaning: 열의 원래 이름 → 뜻(표의 열 설명). 있으면 원래 이름 밑에 함께 적는다
+  // meaning: 열의 원래 이름 → 뜻(표의 열 설명, 「짧은 이름 — 설명」). 있으면 원래 이름 밑에 줄표 앞의 이름만 적는다 — 설명까지는 그 위의 열 목록이 보인다
   function rowsTable(columns, rows, max = 10, meaning = {}) {
     if (!rows || !rows.length) return '<p class="muted">이 표에는 아직 행이 없습니다.</p>';
     const body = rows.slice(0, max).map(r => `<tr>${r.map(v => `<td>${v == null ? '<span class="muted">–</span>' : cell(typeof v === 'object' ? JSON.stringify(v) : plain(v))}</td>`).join('')}</tr>`).join('');
-    return table(columns.map(c => `<th><span class="mono">${esc(c)}</span>${meaning[c] ? `<small>${esc(meaning[c])}</small>` : ''}</th>`).join(''), body) + (rows.length > max ? `<p class="muted">${rows.length}행 중 ${max}행을 보입니다.</p>` : '');
+    return table(columns.map(c => `<th><span class="mono">${esc(c)}</span>${meaning[c] ? `<small>${esc(String(meaning[c]).split(' — ')[0])}</small>` : ''}</th>`).join(''), body) + (rows.length > max ? `<p class="muted">${rows.length}행 중 ${max}행을 보입니다.</p>` : '');
   }
 
   /* ---------- 지금 상태: 그 탭 안의 한 줄 ---------- */

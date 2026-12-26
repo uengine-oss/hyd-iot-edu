@@ -76,6 +76,17 @@ def interpret(final_text: str, form_fields: Any, *, versioned: bool = False, res
     return _against_form(text, parsed, keys, form_fields, versioned, source="message")
 
 
+def reworded(final_text: str, result_file: Path | None, max_file_bytes: int = DEFAULT_MAX_FILE_BYTES) -> dict:
+    """글만 다시 받은 답(runner._reword): 마지막 메시지의 JSON 객체, 메시지에 없으면 고쳐 쓴 결과 파일. 어느 쪽도 아니면 ValueError."""
+    said = _extract_object(final_text or "")
+    if said is not None and {"handover_summary", "checks"} & set(said):
+        return said
+    parsed, defect = _read_result_file(result_file, max_file_bytes) if result_file is not None and result_file.is_file() else (None, NO_RESULT)
+    if defect:
+        raise ValueError(defect)
+    return parsed
+
+
 def deferral_in_result_file(result_file: Path | None, max_file_bytes: int = DEFAULT_MAX_FILE_BYTES) -> str | None:
     """A151 (A148 item 55, 2026-10-08): the prompt asks for the result in `output/result.json`, so an agent that cannot
     assess writes its `{"__deferred__": …}` there too — the runner only looked at the last message, sent the file back for

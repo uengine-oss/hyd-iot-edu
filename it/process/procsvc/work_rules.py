@@ -77,7 +77,7 @@ HYD_PLANT = BusinessRules(
 
 HYD_HANDOVER = replace(HYD_PLANT,
     key='hyd-handover', title='HYD 교대 인수인계',
-    citation='- 조회 도구 이름·실제 인자·조회 결과를 인용하고 작업 메모의 주장과 구분합니다.',
+    citation='- 조회 도구 이름·실제 인자·조회 결과는 근거(evidence)에 인용하고, 사람이 읽는 글에는 옮기지 않습니다. 작업 메모의 주장과 조회한 사실을 구분합니다.',
     forbidden_effects='- 인수인계는 조회와 전달입니다. 승인 여부와 관계없이 설비 명령·발주·정비 완료·사람 대신 확인을 실행하지 않습니다.',
     forbidden_extra='- 온톨로지 수정과 hyd-dmn.submit_decision을 포함한 판단 카드 제출을 하지 않습니다. 확인 없는 완료를 기록하지 않습니다.',
     reassessment='- 보완 요청에는 필요한 현재 상태를 다시 조회합니다. 이전 조회 결과를 현재 상태로 재사용하지 않습니다.',

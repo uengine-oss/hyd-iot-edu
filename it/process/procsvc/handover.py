@@ -2,8 +2,10 @@
 from copy import deepcopy
 from datetime import datetime
 import json
+import re
 
 from hydcommon import topics
+from hydcommon.timeutil import korea_text
 from hydcommon.words import josa, particle
 
 from . import ask
@@ -12,7 +14,26 @@ DEFINITION_ID = 'shift_handover'
 DRAFT = 'shift-handover-draft-v1'
 SENDER = 'shift-handover-sender-v1'
 RECEIVER = 'shift-handover-receiver-v1'
-AREAS = {'equipment', 'work_orders', 'parts', 'work_notes'}
+#: 확인 항목의 이름표(결과 JSON 이 쓰는 값) → 사람이 부르는 이름. 맨 앞이 화면(taskDetail.js)과 지시가 쓰는 이름이다. 이름표 자리에 이 이름을 적어도 같은 항목으로 읽는다(tidy)
+AREAS = {'equipment': ('설비 상태', '설비'), 'work_orders': ('정비 요청', '작업지시', '열린 작업지시'),
+         'parts': ('부품 · 재고', '부품과 재고', '부품 및 재고', '부품', '재고'), 'work_notes': ('작업 메모', '메모')}
+STATES = {'observed': ('확인함', '확인됨'), 'needs_check': ('확인 필요',), 'conflict': ('기록이 서로 다름', '불일치')}
+READ = ('finding', 'next_action')      # 요약(handover_summary)과 함께 사람이 읽는 칸
+
+
+def label_text(table) -> str:
+    """적을 이름표와 그 뜻 한 줄: "equipment"(설비 상태), "work_orders"(정비 요청) … — 지시(result_correction)와 돌려보내는 까닭이 같은 줄을 쓴다."""
+    return ', '.join(f'"{key}"({names[0]})' for key, names in table.items())
+
+
+def _label(table, wrote):
+    """이름표 자리에 적은 글 → 이름표(모르는 글이면 적은 그대로). 뜻을 적거나, 지시가 보인 꼴대로 둘을 함께 적어도("equipment"(설비 상태)) 알아본다."""
+    if not isinstance(wrote, str):
+        return wrote
+    bare = lambda text: re.sub(r'[\s·_/"\'()-]', '', text).lower()
+    known = {bare(name): key for key, names in table.items() for name in (key, *names)}
+    head, _, rest = wrote.partition('(')
+    return next((known[bare(text)] for text in (wrote, head, rest) if bare(text) in known), wrote)
 
 
 #: 시작 칸 → (화면 이름, 글자 한도)
@@ -45,6 +66,67 @@ def validate_start(values):
         raise ValueError('기준 시각을 읽을 수 없습니다. 날짜와 시각을 다시 고르세요(예: 2026-10-27T18:00:00+09:00)') from None
 
 
+#: 도구가 준 시각 하나(2026-03-03T17:10:07.42Z · 2026-03-03 17:10:07 UTC · …+09:00). 바로 뒤 괄호에 같은 시각을 다시 적은 것((UTC) · (02:10 KST))까지 한 덩어리다
+_STAMP = re.compile(r'(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)(Z| ?UTC(?![A-Za-z0-9_+-])|[+-]\d{2}:?\d{2})(?:\s*\([^()]*(?:UTC|KST|표준시|한국 ?시[각간])[^()]*\))?')
+_KST = re.compile(r'(\d{1,2}:\d{2}(?::\d{2})?) ?(?:\(KST\)|KST)(?![A-Za-z])')
+
+
+def _korea_times(text):
+    def korea(m):
+        at = f"{m[1]}T{m[2]}{'+00:00' if m[3].strip() in ('Z', 'UTC') else m[3]}"
+        said = korea_text(at)
+        return m[0] if said == at else said      # 읽을 수 없는 시각(13월)은 적은 그대로
+    return _KST.sub(r'\1', _STAMP.sub(korea, text))
+
+
+def _reading(output, change):
+    """사람이 읽는 칸의 글마다 change 를 한 인계안(원래 것은 그대로 둔다). 글이 아닌 값은 건드리지 않는다 — 꼴은 validate_result 가 본다."""
+    said = lambda box, fields: dict(box, **{k: change(box[k]) for k in fields if isinstance(box.get(k), str)})
+    checks = output.get('checks')
+    out = said(output, ('handover_summary',))
+    return dict(out, checks=[said(c, READ) if isinstance(c, dict) else c for c in checks]) if isinstance(checks, list) else out
+
+
+def tidy(form, output):
+    """AI 가 낸 인계안에서 기계가 정확히 풀 수 있는 것을 푼다.
+    ① 이름표 자리의 한국어 이름 → 이름표: 학생이 스킬에 「영어를 쓰지 마」라고만 적어도 AI 는 이름표까지 한국어로 적고, 같은 까닭으로 세 번 돌려보내져 멈췄다(2026-12-26 11회차).
+       표에 없는 말은 바꾸지 않는다 — validate_result 가 무엇이 틀렸는지 말한다.
+    ② 사람이 읽는 칸의 세계 표준시 → 한국 시각: 아홉 시간을 더하는 일을 AI 에게 맡기지 않는다. 근거(evidence)의 원문은 그대로다."""
+    if (form or {}).get('contract') != DRAFT or not isinstance(output, dict):
+        return output
+    out = _reading(output, _korea_times)
+    if isinstance(out.get('checks'), list):
+        out['checks'] = [dict(c, **{k: _label(table, c[k]) for k, table in (('area', AREAS), ('state', STATES)) if k in c}) if isinstance(c, dict) else c for c in out['checks']]
+    return out
+
+
+#: 사람이 읽는 칸에 있으면 읽히지 않는 글자: 표 · 열 · 도구 이름(밑줄로 이은 영문) · 정비 시간 번호 · 지식 지도의 id · 줄여 적은 세계 표준시. 정비 요청 · 발주 · 부품 번호와 설비 이름은
+#: 사람이 찾아볼 이름이라 넣지 않는다. 밑줄로 이었어도 끝이 숫자뿐이면 번호로, 뒤에 확장자가 붙으면 파일 이름으로 본다(학생 시스템의 wo_1023 · report_3.xlsx). 한글이 바로 붙어도 찾는다
+_RAW = re.compile(r'(?<![A-Za-z0-9_.])ent\.[a-z_]+|(?<![A-Za-z0-9_])[a-z][a-z0-9]*(?:_+[a-z0-9]+)*_+[a-z0-9]*[a-z][a-z0-9]*(?![A-Za-z0-9_]|\.[A-Za-z0-9])'
+                  r'|(?<![A-Za-z0-9-])MW-[A-Z0-9]+(?:-[A-Z0-9]+)+|(?<![A-Za-z0-9_])[a-z]+:[a-z0-9]+(?:-[a-z0-9]+)+|(?<![\dT:])\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z| ?UTC)(?![A-Za-z0-9_+-])')
+
+
+def raw_words(output) -> dict[tuple[str, str], list[str]]:
+    """사람이 읽는 글마다 tidy 가 풀지 못하고 남은 표 · 열 이름과 줄여 적은 세계 표준시: {(이름표 · 요약은 빈 글, 칸): 남은 글자}. 형식 검사가 아니다 — 워커가 같은 대화에서 그 글만
+    한 번 다시 받고(runner._reword), 그래도 남으면 낸 그대로 받는다. 지시와 스킬에 「영어 이름은 근거에만 적는다」가 있어도 실제 AI 는 두 번 다 글에 옮겨 적었다(2026-12-26 11회차)."""
+    checks = output.get('checks') if isinstance(output.get('checks'), list) else []
+    texts = {('', 'handover_summary'): output.get('handover_summary')}
+    texts |= {(str(_label(AREAS, c.get('area'))), k): c.get(k) for c in checks if isinstance(c, dict) for k in READ}
+    return {at: words for at, text in texts.items() if isinstance(text, str) and (words := list(dict.fromkeys(_RAW.findall(_korea_times(text)))))}
+
+
+def with_wording(output, again, places):
+    """output 에서 places(raw_words 의 자리)의 글만 again 의 글로 바꾼 인계안. 다른 글과 근거 · 이름표 · 상태는 output 그대로다 — 글을 다듬다가 사실이나 줄 나눔이 바뀌지 않게.
+    그 자리의 글이 다 오지 않았으면 ValueError."""
+    checks = again.get('checks') if isinstance(again.get('checks'), list) else []
+    box = {(str(_label(AREAS, c.get('area'))), k): c.get(k) for c in checks if isinstance(c, dict) for k in READ} | {('', 'handover_summary'): again.get('handover_summary')}
+    lacking = [' '.join(at).strip() for at in places if not isinstance(box.get(at), str) or not box[at].strip()]
+    if lacking:
+        raise ValueError(f"다시 달라고 한 글이 오지 않았습니다: {', '.join(lacking)}")
+    put = lambda area, holder, fields: dict(holder, **{k: box[(area, k)] for k in fields if (area, k) in places})
+    return put('', dict(output, checks=[put(str(_label(AREAS, c.get('area'))), c, READ) for c in output['checks']]), ('handover_summary',))
+
+
 def validate_result(form, inst, output):
     contract = (form or {}).get('contract')
     if contract == DRAFT:
@@ -53,18 +135,20 @@ def validate_result(form, inst, output):
         if set(output) - {'text', 'cliagents_session_id'} != {'handover_summary', 'checks', 'evidence'}:
             raise ValueError('인계안은 handover_summary·checks·evidence만 제출하세요')
         checks, evidence = output['checks'], output['evidence']
-        if not isinstance(checks, list) or len(checks) != 4 or \
-                any(not isinstance(c, dict) for c in checks) or {c.get('area') for c in checks} != AREAS:
-            raise ValueError('설비·열린 작업지시·부품·작업 메모를 각각 한 번씩 확인하세요')
+        wrote = [c.get('area') if isinstance(c, dict) else c for c in checks] if isinstance(checks, list) else checks
+        if not isinstance(checks, list) or len(checks) != 4 or any(not isinstance(c, dict) for c in checks) or set(map(str, wrote)) != set(AREAS):
+            raise ValueError(f'checks는 네 항목이고, area에는 다음 넷을 각각 한 번씩 따옴표 안의 글자 그대로 적습니다: {label_text(AREAS)}. 화면이 항목을 찾는 이름표라 '
+                             f"한국어로 바꾸지 않습니다. 지금 적은 것: {json.dumps(wrote, ensure_ascii=False)[:300]}")
         if not isinstance(evidence, list) or len(evidence)>40:
             raise ValueError('조회 근거는 40개 이하 목록이어야 합니다')
         if evidence:
             ask.validate_answer(dict(status='answered', answer=output['handover_summary'], evidence=evidence))
         for check in checks:
-            if set(check) != {'area', 'state', 'finding', 'next_action', 'evidence_indices'}:
-                raise ValueError('각 확인 항목에는 area·state·finding·next_action·evidence_indices가 필요합니다')
-            if check['state'] not in ('observed', 'needs_check', 'conflict'):
-                raise ValueError('확인 상태는 observed·needs_check·conflict 중 하나입니다')
+            where, fields = check['area'], {'area', 'state', 'finding', 'next_action', 'evidence_indices'}
+            if set(check) != fields:
+                raise ValueError(f'{where} 항목에는 area·state·finding·next_action·evidence_indices 다섯 칸만 있어야 합니다(빠진 칸: {sorted(fields - set(check))}, 더 적은 칸: {sorted(set(check) - fields)})')
+            if not isinstance(check['state'], str) or check['state'] not in STATES:
+                raise ValueError(f"{where} 항목의 state에는 다음 가운데 하나를 따옴표 안의 글자 그대로 적습니다: {label_text(STATES)}. 지금 적은 것: {str(check['state'])[:80]!r}")
             if any(not isinstance(check[k], str) or not check[k].strip() or len(check[k])>2000 for k in ('finding', 'next_action')):
                 raise ValueError('확인 사실과 다음 근무자가 확인할 일을 구체적으로 적으세요')
             refs = check['evidence_indices']
