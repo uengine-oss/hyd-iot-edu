@@ -320,8 +320,16 @@ class DmnTools:
         return self._fabric
 
     def fabric_query(self, asset: str, query: str = 'asset', limit: int = 50, sql: dict | None = None) -> dict:
-        from hydcommon.tool_result import checked
-        return checked(self.fabric.query(asset, query, limit, sql))
+        from hydcommon.tool_result import MAX_CHARS, checked, size_of, with_names
+        out = self.fabric.query(asset, query, limit, sql)
+        # 설비 묶어 보기는 표의 모든 열을 준다 — 값만 있으면 몇 번째 칸인지 세어 읽어야 한다. 표가 여럿이라 응답 한도가 남는 만큼 앞에서부터 이름을 붙인다
+        room = MAX_CHARS - size_of(out)
+        for i, part in enumerate(out['parts']):
+            named = with_names(part)
+            more = size_of(named) - size_of(part)
+            if more <= room:
+                out['parts'][i], room = named, room - more
+        return checked(out)
 
     # ---- task:diagnose
     def human_alert(self, asset: str, pattern: str, alert_id: str | None = None) -> dict | None:

@@ -794,13 +794,13 @@ def _own_skills(agent) -> list[str]:
     return [skill["skill_name"] for skill in agent.skills if skill.get("origin") == "user"]
 
 
-def _doer(agent, owner: str | None) -> tuple[str, list[str]] | None:
-    """저장된 답의 주인이 아닌 쪽이 이 단계를 맡았으면 그 (에이전트 이름, 붙은 스킬), 주인이면 None. 주인 = 그 자리를 원래 맡는 기본 제공 에이전트(owner —
+def _doer(agent, owner: str | None) -> str | None:
+    """저장된 답의 주인이 아닌 쪽이 이 단계를 맡았으면 그 에이전트의 이름, 주인이면 None. 주인 = 그 자리를 원래 맡는 기본 제공 에이전트(owner —
     서버의 판정이 준다, course_policy.SLOT_AGENTS)가 기본 제공 스킬만 갖고 하는 실행. 키 없는 PC는 누가 맡든 저장된 답을 내므로 이것으로 가려 말한다."""
     if agent.agent_id == owner and not _own_skills(agent):
         return None
     profile = agent.profile or {}
-    return str(profile.get("username") or profile.get("name") or "이 단계의 에이전트"), agent.skill_names
+    return str(profile.get("username") or profile.get("name") or "이 단계의 에이전트")
 
 
 def _provided_skills(ws, skills: list[dict], *, activity_skills) -> list[dict]:

@@ -160,9 +160,10 @@
       st.forms['skill:' + s.skill_name] ? unsaved() : !s.agents.length ? tag('붙은 에이전트 없음', 'warn') : s.origin === 'user' ? originTag(s.origin) : '', esc(s.description || '설명 없음'));
   }
   // 새로 만들던 것(새 에이전트 · 복제하던 것 · 새 스킬): 목록 맨 위 묶음. 누르면 이어 쓴다
+  const formName = f => (f.kind === 'agent' ? f.draft.name || '새 에이전트' : f.draft.skill_name || '새 스킬');
   function writingHtml() {
     const list = newForms(st.tab); if (!list.length) return '';
-    return `<div class="rows-group">쓰던 것<span class="count">${list.length}</span></div>` + list.map(f => row(`data-resume="${esc(f.key)}"${st.form === f ? ' aria-current="true"' : ''}`, '', esc((f.kind === 'agent' ? f.draft.name : f.draft.skill_name) || (f.kind === 'agent' ? '새 에이전트' : '새 스킬')), unsaved(), esc(f.from ? `${f.from.name}에서 복제` : '새로 만드는 중'))).join('')
+    return `<div class="rows-group">쓰던 것<span class="count">${list.length}</span></div>` + list.map(f => row(`data-resume="${esc(f.key)}"${st.form === f ? ' aria-current="true"' : ''}`, '', esc(formName(f)), unsaved(), esc(f.from ? `${f.from.name}에서 복제` : '새로 만드는 중'))).join('')
       + `<div class="rows-group">${st.tab === 'skills' ? '스킬' : '에이전트'}</div>`;
   }
   function listHtml() {
@@ -351,7 +352,12 @@
     }
     return d;
   }
-  function formEdited(form) { readForm(form); st.form.error = ''; const was = st.forms[st.form.key]; st.forms[st.form.key] = st.form; keepForms(); if (!was) drawList(); }
+  // 목록은 줄이 생길 때와 그 줄의 이름이 바뀔 때 다시 그린다 — 처음 고칠 때만 그려서, 이름을 다 쳐도 줄에는 첫 글자만 남아 있었다
+  function formEdited(form) {
+    const f = st.form, listed = st.forms[f.key] && formName(f);
+    readForm(form); f.error = ''; st.forms[f.key] = f; keepForms();
+    if (formName(f) !== listed) drawList();
+  }
   function drawList() { const list = st.host.querySelector('.pane-side > .rows'); if (list) list.innerHTML = listHtml(); }
   async function submitForm(form) {
     if (st.busy) return;

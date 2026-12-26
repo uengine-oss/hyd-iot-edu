@@ -367,15 +367,26 @@ def _queries(value):
                 yield value[key]
 
 
+def _advertised(name) -> tuple[str, str] | None:
+    # The model may write a hyphenated MCP server name with underscores
+    # when it cites evidence. Preserve the complete server and tool identity;
+    # verdict rejects collisions instead of guessing between real servers.
+    # It also writes server.tool for server/tool: all 15 citations of a real handover were returned for that alone (2026-12-26).
+    short = short_tool(str(name or '').strip())
+    server, sep, tool = short.partition('/' if '/' in short else '.')
+    return (server.replace('-', '_'), tool) if sep else None
+
+
+def called_name(name, calls) -> str | None:
+    """근거에 적은 도구 이름이 가리키는, 이 작업에서 실제로 부른 도구의 이름(서버/도구). 부른 적이 없거나 둘을 가리키면 None. 저장하고 보이는 것은 이 이름이다 —
+    적은 글자(enterprise.query)를 그대로 두면 화면이 이름표를 찾지 못해 「도구 이름 없음」이라고 한다."""
+    found = {c['tool'] for c in calls if _advertised(name) and _advertised(c.get('tool')) == _advertised(name)}
+    return found.pop() if len(found) == 1 else None
+
+
 def _matches(item, call) -> bool:
-    def advertised(name):
-        # The model may write a hyphenated MCP server name with underscores
-        # when it cites evidence. Preserve the complete server and tool identity;
-        # verdict rejects collisions instead of guessing between real servers.
-        server, sep, tool = short_tool(str(name or '').strip()).partition('/')
-        return (server.replace('-', '_'), tool) if sep else None
-    claimed = advertised(item.get('tool'))
-    if claimed is None or claimed != advertised(call.get('tool')):
+    claimed = _advertised(item.get('tool'))
+    if claimed is None or claimed != _advertised(call.get('tool')):
         return False
     query = item.get('query')
     # Models can serialize structured MCP arguments as JSON text. Accept only
@@ -402,7 +413,7 @@ def _matches(item, call) -> bool:
         # reports that exact statement in its complete successful response.
         # Match equivalent spellings (e.g. now() / CURRENT_TIMESTAMP) only if
         # both guarded inputs equal that authoritative executed statement.
-        if (advertised(call.get('tool')) == ('enterprise','query') and set(query) == {'sql'} and set(actual) == {'sql'}
+        if (_advertised(call.get('tool')) == ('enterprise','query') and set(query) == {'sql'} and set(actual) == {'sql'}
                 and call.get('ok') is True and call.get('output_complete') is True):
             response = _envelope(call.get('_output'))
             doc = response.get('document') if isinstance(response, dict) and response.get('result') == 'ok' else None
@@ -427,7 +438,7 @@ def _matches(item, call) -> bool:
 # 원문의 같은 ID 를 「찾지 못함」으로 냈다(2026-12-18 실제 스택, 5회차 질문 1의 판단 규칙 근거)
 _ID_PATTERN = (r'(?<![A-Za-z0-9_])(?:[a-z][a-z_]*:[a-zA-Z0-9_:-]*[a-zA-Z0-9_-]|[A-Z]{2,}-\d+(?:-\d+)*(?![A-Za-z0-9_])'
                # 날짜 · 시각은 통째로 하나의 값이다(2026-10-30 을 2026 · 10 · 30 낱개 수로 쪼개지 않는다)
-               r'|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|(?<![\d:])\d{1,2}:\d{2}(?::\d{2})?(?![\d:]))')
+               r'|\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?|(?<![\d:])\d{1,2}:\d{2}(?::\d{2})?(?!:?\d))')
 _NUMBER = r'(?<![\d.])-?\d[\d,]*(?:\.\d+)?(?![\d.])'
 
 
@@ -562,7 +573,7 @@ def verdict(output, calls) -> dict:
         # to the same advertised name with identical arguments are ambiguous.
         identities = {c['tool'] for c in matches}
         hit = matches[0] if len(identities) == 1 else None
-        evidence.append({'tool': item.get('tool'), 'query': item.get('query'), 'result': item.get('result'),
+        evidence.append({'tool': called_name(item.get('tool'), data_ok) or item.get('tool'), 'query': item.get('query'), 'result': item.get('result'),
                          'verified': hit is not None, 'call': hit and hit['id'],
                          'actual_result': result_text(hit['_output']) if hit and hit.get('_output') is not None else None,
                          'result_check': result_comparison(item.get('result'), matches) if hit else None})

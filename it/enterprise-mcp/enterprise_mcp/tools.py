@@ -16,7 +16,7 @@ import json
 from typing import Callable
 
 import psycopg
-from hydcommon.tool_result import checked
+from hydcommon.tool_result import checked, with_names
 
 from hydcommon.sql_read import SqlRejected, guard
 
@@ -116,6 +116,6 @@ class EnterpriseTools:
         document = {"statement": statement, "columns": columns, "rows": rows,
                     "row_count": len(rows), "row_limit": 200, "at_row_limit": len(rows) == 200}
         try:
-            return ok(checked(document))
+            return ok(checked(with_names(document)))
         except ValueError as exc:
             raise SqlRejected(str(exc)) from exc

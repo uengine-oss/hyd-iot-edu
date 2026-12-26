@@ -96,7 +96,7 @@ def timeseries_schema() -> dict:
 
 @mcp.tool(annotations=READ)
 def timeseries_query(sql: Annotated[str, Field(description="timeseries_schema로 확인한 public.tag_1s/feat_1s/tag_1m 대상 PostgreSQL SELECT. 시간범위·설비·태그를 명시하고 지속 조건에는 관측 간격/누락/신선도를 함께 검사한다.")]) -> dict:
-    """에이전트가 생성한 센서 SQL을 실제 읽기 전용 원천에 실행한다. 최대200행/5초. 빈 결과는 정상0행이며 조건 불일치·미관측은 쿼리 의미에 따라 구분한다. 쓰기/원천 밖/미허용 함수는 거절한다."""
+    """에이전트가 생성한 센서 SQL을 실제 읽기 전용 원천에 실행한다. 최대200행/5초. rows 의 한 줄은 {열: 값}이고, 큰 결과는 columns 차례의 값 목록이다. 빈 결과는 정상0행이며 조건 불일치·미관측은 쿼리 의미에 따라 구분한다. 쓰기/원천 밖/미허용 함수는 거절한다."""
     return enveloped(lambda: tools.timeseries_query(sql))()
 
 
@@ -185,7 +185,7 @@ def fabric_query(asset: Asset,
                  limit: Annotated[int, Field(description="원천 조회마다 최대 행 수 (1~200)", ge=1, le=200)] = 50,
                  sql: Annotated[dict | None, Field(description=f"query=sql 일 때만: {{'{ENT}': 'ent 스키마 SELECT', '{TS}': 'tag_1s/feat_1s/tag_1m SELECT'}}. "
                                                                "%(asset)s로 설비 코드를 받는다. 쓰기 · 다른 스키마 · 다중 문장은 연결 전에 거절")] = None) -> dict:
-    """데이터 패브릭(읽기 전용): 업무 DB(Supabase ent: 주문 · 계약 · 정비 · 품질)와 시계열 DB(TimescaleDB: 센서 1초 기록)를 한 질문으로 묶는다. 값마다 출처(원천 · 표 · 열 · 조건 · 실행 SQL · 관측 시각)를 준다. 한 원천이 실패하면 partial=true와 그 사유, 둘 다 실패하면 error. 전용 읽기 계정 · 읽기 전용 트랜잭션 · 5초 · 행 제한."""
+    """데이터 패브릭(읽기 전용): 업무 DB(Supabase ent: 주문 · 계약 · 정비 · 품질)와 시계열 DB(TimescaleDB: 센서 1초 기록)를 한 질문으로 묶는다. 값마다 출처(원천 · 표 · 열 · 조건 · 실행 SQL · 관측 시각)를 준다. parts 의 rows 한 줄은 {열: 값}이고, 큰 결과는 columns 차례의 값 목록이다. 한 원천이 실패하면 partial=true와 그 사유, 둘 다 실패하면 error. 전용 읽기 계정 · 읽기 전용 트랜잭션 · 5초 · 행 제한."""
     return enveloped(lambda: tools.fabric_query(asset, query, limit, sql))()
 
 

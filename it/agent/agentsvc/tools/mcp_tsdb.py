@@ -10,9 +10,9 @@ from datetime import timedelta
 
 import psycopg
 from hydcommon.pg import connect
-from hydcommon.daq_contract import OBSERVATION_GRACE_S, profile_from_env, reporting_interval
+from hydcommon.daq_contract import OBSERVATION_GRACE_S, TAGS, profile_from_env, reporting_interval
 from hydcommon.sql_read import guard, TIMESERIES_FUNCTIONS
-from hydcommon.tool_result import checked
+from hydcommon.tool_result import checked, with_names
 
 from .. import card as cardlib
 
@@ -64,7 +64,12 @@ class TimeSeriesDB:
                        options='-c default_transaction_read_only=on -c statement_timeout=5000 -c search_path=pg_catalog,public')
 
     def describe_schema(self):
-        """Actual columns plus observed tag identities; never invent sensor metrics."""
+        """Actual columns plus observed tag identities; never invent sensor metrics.
+        reporting_interval_s: tags are logged at different intervals by contract (hydcommon.daq_contract). Without it three of four real
+        handovers reported 「일부 센서는 5분 동안 10건 안팎만 들어와 간격이 고르지 않다」 as a finding (2026-12-26)."""
+        intervals={}
+        for tag in TAGS:
+            intervals.setdefault(f'{reporting_interval(tag, DAQ_PROFILE):g}',[]).append(tag)
         with self._conn() as conn, conn.cursor() as cur:
             cur.execute('''select table_name,column_name,data_type,is_nullable from information_schema.columns
                 where table_schema='public' and table_name=any(%s) order by table_name,ordinal_position''',(sorted(TABLES),))
@@ -76,8 +81,9 @@ class TimeSeriesDB:
             series=[dict(asset=a,name=n,newest=t.isoformat()) for a,n,t in cur.fetchall()]
         return dict(source='hyd-timeseries',dialect='postgresql',schema='public',tables=tables,
                     recent_series=series[:200],series_truncated=len(series)>200,
-                    series_window_seconds=300,query_tool='timeseries_query',
-                    note='Series are observed in the last 5 minutes; absence is not proof the sensor never existed. tag_1m is a delayed one-minute aggregate; continuous duration needs timestamps, gaps and freshness checks.')
+                    series_window_seconds=300,query_tool='timeseries_query',reporting_interval_s=intervals,
+                    note='Series are observed in the last 5 minutes; absence is not proof the sensor never existed. tag_1m is a delayed one-minute aggregate; continuous duration needs timestamps, gaps and freshness checks. '
+                         'reporting_interval_s lists, by the longest normal gap in seconds, which tags are logged at that pace: fewer rows with gaps up to that length are by design, a longer gap means data is missing.')
 
     def query(self, sql):
         statement=read_sql(sql)
@@ -85,9 +91,9 @@ class TimeSeriesDB:
             cur.execute(statement)
             columns=[d.name for d in cur.description]
             rows=[list(r) for r in cur.fetchall()]
-        return checked(dict(source='hyd-timeseries',dialect='postgresql',statement=statement,
+        return checked(with_names(dict(source='hyd-timeseries',dialect='postgresql',statement=statement,
                     columns=columns,rows=rows,row_count=len(rows),row_limit=200,
-                    at_row_limit=len(rows)==200))
+                    at_row_limit=len(rows)==200)))
 
     def evaluate(self, evidence: list[dict], asset: str) -> dict[str, dict]:
         """Scalar evidence: PASS/FAIL are observed predicates; UNKNOWN never means false."""

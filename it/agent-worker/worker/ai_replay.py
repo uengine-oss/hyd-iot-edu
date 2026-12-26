@@ -728,8 +728,11 @@ def _table(content) -> tuple[list, list] | None:
     if not isinstance(doc, dict) or (isinstance(body, dict) and body.get("result") == "error"):
         return None
     columns, rows = doc.get("columns"), doc.get("rows")
-    if isinstance(columns, list) and isinstance(rows, list) and all(isinstance(r, list) for r in rows):
-        return columns, rows
+    if isinstance(columns, list) and isinstance(rows, list):
+        # 줄은 {열: 값}이거나 값 목록이다(hydcommon.tool_result.with_names — 저장된 답에는 모두 값 목록인 옛 꼴도 있다). 값 목록으로 맞춰 견준다
+        rows = [[r.get(c) for c in columns] if isinstance(r, dict) else r for r in rows]
+        if all(isinstance(r, list) for r in rows):
+            return columns, rows
     return _records(body)
 
 
@@ -1151,20 +1154,21 @@ NOTICE_KINDS = {
     "values_differ": "AI 설명 속 판단 값이 판단 때 값이고 승인 카드가 지금 계산임",
     "reads_differ": "다시 해 본 읽기 조회가 지금 값과 다름",
     "reads_unchecked": "읽기 조회를 다시 하지 못해 견주지 못함",
-    "stored_answer": "저장된 답이라 이 단계를 맡은 에이전트 · 스킬이 쓴 글이 아님(그 자리를 원래 맡는 기본 제공 구성이 아닌 실행에서만)",
+    "stored_answer": "저장된 답이라 맡은 에이전트의 목표 · 스킬을 고쳐도 그대로임(그 자리를 원래 맡는 기본 제공 구성이 아닌 실행에서만)",
     "reused": "같은 설정 · 같은 입력이라 앞선 실행 결과와 같음",
     "reuse_dropped": "돌려보내진 같은 요청 저장을 버리고 새로 실행함",
 }
 
 
-def notice_parts(last: dict | None, doer: tuple[str, list[str]] | None = None) -> list[tuple[str, str]]:
+def notice_parts(last: dict | None, doer: str | None = None) -> list[tuple[str, str]]:
     """처리 과정에 남길 한 줄을 (종류, 문장) 묶음으로. 재생 모드의 평소 실행에는 남기지 않는다 — 화면은 실제 AI 실행과 같고, 「재생 모드」라는
     말은 재생이 지원하지 않는 행동의 안내(REPLAY)에만 쓴다. AI 설명 속 값이 이 PC의 지금 값 · 지금 넣은 입력과 다를 때(differs · reads_said ·
     typed_said)는 재생 모드나 「준비된」 글이라는 사정을 말하지 않고 사실만 알린다: 그 값은 판단 때 값이고 지금 값은 무엇인가(학생이 글 속
-    숫자를 지금 값으로 믿지 않게 — 사용자 2026-11-20). doer: 저장된 답의 주인이 아닌 쪽이 맡은 실행이면 그 (에이전트 이름, 붙은 스킬) — 주인은 그 자리를 원래
-    맡는 기본 제공 에이전트와 기본 제공 스킬이고, Runner 가 가린다. 그때는 늘 이 글이 그 에이전트의 것이 아니라고 말한다: 스킬을 엉터리로 적어도 똑같이
-    좋은 답이 나오니, 말하지 않으면 학생은 「내 스킬이 잘 됐네」 하고 틀린 것을 배운다. 전에는 저장된 실행이 연 스킬과 이름이 같으면 말하지 않아, 이름만
-    같은 학생의 스킬이 그 답을 쓴 것처럼 보였다(2026-12-23). 주인이 맡은 실행에는 말하지 않는다 — AI 단계마다 같은 안내가 붙으면 정작 필요한 때 묻힌다."""
+    숫자를 지금 값으로 믿지 않게 — 사용자 2026-11-20). doer: 저장된 답의 주인이 아닌 쪽이 맡은 실행이면 그 에이전트의 이름 — 주인은 그 자리를 원래
+    맡는 기본 제공 에이전트와 기본 제공 스킬이고, Runner 가 가린다. 그때는 늘 그 에이전트의 목표나 스킬을 고쳐도 글과 실행 기록이 바뀌지 않는다고 말한다: 스킬을
+    엉터리로 적어도 똑같이 좋은 답이 나오니, 말하지 않으면 학생은 「내 스킬이 잘 됐네」 하고 틀린 것을 배운다. 「그 에이전트에서 나온 글이 아니다」라고는
+    하지 않는다 — 11회차의 저장된 인계안은 학생이 적는 것과 똑같은 스킬 글로 받은 답이라, 내 에이전트가 쓴 인계안이라고 부르는 수업과 부딪혔다(2026-12-26).
+    저장된 실행이 연 스킬과 이름이 같아도 말한다(본문은 학생이 쓴 것이다). 주인이 맡은 실행에는 말하지 않는다 — AI 단계마다 같은 안내가 붙으면 정작 필요한 때 묻힌다."""
     if not last:
         return []
     if last.get("library") == REUSE:
@@ -1185,15 +1189,13 @@ def notice_parts(last: dict | None, doer: tuple[str, list[str]] | None = None) -
         said.append(("values_differ", f"AI가 판단할 때 쓴 {josa(', '.join(last['gone']), '이')} 지금 지식에 없습니다. 「지식 › 문서 등록」에서 문서를 바꿔 적재했습니다."))
     said += reads_said(last, "AI가 글을 쓸 때")
     if doer is not None:
-        name, skills = doer
-        # 맨 앞에 — 그 아래의 「지금과 다른 곳」이 왜 있는지까지 이 한 문장이 말해 준다
-        said.insert(0, ("stored_answer", f"{REPLAY} 저장된 답이 나옵니다. 이 글과 실행 기록은 「{name}」({'스킬: ' + ', '.join(skills) if skills else '붙인 스킬 없음'})"
-                                         "에서 나온 것이 아니어서, 목표나 스킬을 고쳐도 같은 답을 냅니다. "
+        # 맨 앞에 — 그 아래의 「지금과 다른 곳」이 왜 있는지까지 첫 문장이 말해 준다
+        said.insert(0, ("stored_answer", f"{REPLAY} 저장된 답이 나옵니다. 「{doer}」의 목표나 스킬을 고쳐도 이 글과 실행 기록은 바뀌지 않습니다. "
                                          "적은 대로 일하는지는 실제 AI로 실행할 때 확인할 수 있습니다."))
     return said
 
 
-def notice(last: dict | None, doer: tuple[str, list[str]] | None = None) -> str | None:
+def notice(last: dict | None, doer: str | None = None) -> str | None:
     """notice_parts 의 문장을 이은 한 줄(없으면 None)."""
     return " ".join(text for _, text in notice_parts(last, doer)) or None
 
@@ -1210,8 +1212,8 @@ class Responses:
 
     def claim(self, *, cli, slot: str | None, case: str, attempt: tuple[int, int], request_key: str | None, step: str,
               provider: str, source: dict, accepted: Callable[[dict], bool], reclaimed: bool = False,
-              doer: tuple[str, list[str]] | None = None, own_skills=(), phase: str = "course") -> Claim:
-        """doer: 저장된 답의 주인이 아닌 쪽이 맡은 실행이면 그 (에이전트 이름, 붙은 스킬 — Runner._doer). own_skills: 붙은 스킬 가운데 학생이 만든 것의 이름.
+              doer: str | None = None, own_skills=(), phase: str = "course") -> Claim:
+        """doer: 저장된 답의 주인이 아닌 쪽이 맡은 실행이면 그 에이전트의 이름(Runner._doer). own_skills: 붙은 스킬 가운데 학생이 만든 것의 이름.
         phase: 서버가 판정한 단계(course · pbl — 키 없는 PC가 PBL 단계의 AI 단계에서 멈출 때 그 까닭을 말한다)."""
         return Claim(self, cli=cli, slot=slot, case=case, attempt=attempt, request_key=request_key, step=step,
                      provider=provider, source=source, accepted=accepted, reclaimed=reclaimed, doer=doer, own_skills=own_skills,

@@ -329,7 +329,8 @@
   /* 받은 결과를 그 모양대로 읽히게 그린다(도구마다 따로 만들지 않는다 — 학생 도구 서버의 결과에도 같은 규칙이다). 원문은 늘 접어 둔다.
        객체의 배열   → 표(줄 = 항목, 열 = 이름. 모든 줄에서 값이 없는 열은 빼고 그 수를 한 줄로 말한다. 100줄까지).
                        열이 여덟부터는 한 화면에 다 들어오지 않아 옆으로 민다 — 모든 줄의 값이 같은 열을 맨 뒤로 보내 줄마다 다른 값부터 보인다
-                       (그래프 조회는 찾아간 길의 앞쪽 이름을 줄마다 되풀이해, 찾던 이름이 첫 화면 밖으로 밀렸다)
+                       (그래프 조회는 찾아간 길의 앞쪽 이름을 줄마다 되풀이해, 찾던 이름이 첫 화면 밖으로 밀렸다). 한 줄뿐이면 옆으로 밀 것 없이 이름–값 줄로 그린다
+       조회 결과      → 열 이름(columns)과 줄(rows)이 한 묶음에 오면 이름을 단 표 하나로 먼저, 나머지(조회문 · 줄 수)는 그 아래
        값의 배열     → 목록
        객체          → 값인 항목은 이름–값 줄, 배열 · 객체인 항목은 그 이름을 작은 머리로 달고 같은 규칙으로(셋째 깊이까지, 더 깊은 것은 한 줄 글)
        값 하나 · 글  → 그 글(길면 긴 글 접기)
@@ -338,6 +339,16 @@
   const blank = x => x == null || x === '' || (Array.isArray(x) && !x.length);
   const oneLine = x => (x == null ? '' : typeof x === 'object' ? JSON.stringify(x, null, 1).replace(/\n */g, ' ') : typeof x === 'boolean' ? (x ? '예' : '아니요') : String(x));
   const isRow = x => x && typeof x === 'object' && !Array.isArray(x);
+  // SELECT 결과 한 묶음의 줄 → 열 차례대로 선 객체의 배열(아니면 null). 줄이 값 목록이면(큰 결과 · 옛 저장분) 열 이름을 붙인다 — 이름 목록과 값 목록을 따로 그리면 몇 번째 칸인지 세어 맞춰야 했다.
+  // 줄이 객체여도 columns 차례로 다시 세운다(DB 에 묶음으로 저장된 기록은 칸의 차례가 섞여 온다). 이름이 같은 열은 뒤의 것에 번호를 단다
+  function selectRows(v) {
+    if (!Array.isArray(v.columns) || !Array.isArray(v.rows) || !v.columns.every(c => typeof c === 'string')) return null;
+    if (v.rows.every(isRow)) return v.rows.map(r => Object.assign(Object.fromEntries(v.columns.filter(c => c in r).map(c => [c, r[c]])), r));
+    if (!v.rows.every(Array.isArray)) return null;
+    const names = v.columns.map((c, i) => { const n = v.columns.slice(0, i).filter(x => x === c).length; return n ? `${c} (${n + 1})` : c; });
+    return v.rows.map(r => Object.fromEntries(names.map((c, i) => [c, r[i]])));
+  }
+  const nameValues = (v, keys) => `<dl class="kv">${keys.map(k => `<dt>${esc(colName(k))}</dt><dd>${esc(oneLine(v[k]))}</dd>`).join('')}</dl>`;
   function shapeHtml(v, depth = 0, raw = false) {      // raw: 이 결과 아래에 원문 접기가 있는 화면인가(없는 화면에서 「원문에 있습니다」라고 하지 않는다)
     const rest = raw ? '. 나머지는 원문에 있습니다' : '';
     if (Array.isArray(v)) {
@@ -347,18 +358,19 @@
         const wide = cols.length > 7, same = wide && v.length > 1 ? cols.filter(c => v.every(r => oneLine(r[c]) === oneLine(v[0][c]))) : [];
         const order = [...cols.filter(c => !same.includes(c)), ...same], long = new Set(cols.filter(c => v.some(r => oneLine(r[c]).length > 40)));
         const notes = [v.length > 100 ? `${v.length.toLocaleString('ko-KR')}줄 가운데 100줄만 표로 보입니다${rest}` : '', all.length > cols.length ? `값이 없는 열 ${all.length - cols.length}개는 뺐습니다` : '',
-          same.length ? `모든 줄의 값이 같은 열 ${same.length}개는 맨 뒤에 있습니다` : ''].filter(Boolean);
+          same.length ? `모든 줄의 값이 같은 열 ${same.length}개는 맨 뒤에 있습니다` : ''].filter(Boolean), note = notes.length ? `<p class="muted mcp-shape-note">${notes.join('. ')}.</p>` : '';
+        if (v.length === 1 && wide) return nameValues(v[0], cols) + note;
         return `<div class="table-container mcp-rows"><table class="table"${wide ? ' data-wide' : ''}><thead><tr>${order.map(c => `<th>${esc(colName(c))}</th>`).join('')}</tr></thead>`
-          + `<tbody>${v.slice(0, 100).map(r => `<tr>${order.map(c => `<td${long.has(c) ? ' data-long' : ''}>${esc(oneLine(r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
-          + (notes.length ? `<p class="muted mcp-shape-note">${notes.join('. ')}.</p>` : '');
+          + `<tbody>${v.slice(0, 100).map(r => `<tr>${order.map(c => `<td${long.has(c) ? ' data-long' : ''}>${esc(oneLine(r[c]))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` + note;
       }
       return `<ul class="mcp-shape-list">${v.slice(0, 100).map(x => `<li>${esc(oneLine(x))}</li>`).join('')}</ul>` + (v.length > 100 ? `<p class="muted mcp-shape-note">${v.length.toLocaleString('ko-KR')}개 가운데 100개만 보입니다${rest}.</p>` : '');
     }
     if (isRow(v)) {
-      const keys = Object.keys(v), plain = keys.filter(k => !blank(v[k]) && (typeof v[k] !== 'object' || depth >= 2)), deep = keys.filter(k => !blank(v[k]) && typeof v[k] === 'object' && depth < 2);
-      if (!plain.length && !deep.length) return '<p class="muted">빈 결과입니다.</p>';
-      return (plain.length ? `<dl class="kv">${plain.map(k => `<dt>${esc(colName(k))}</dt><dd>${esc(oneLine(v[k]))}</dd>`).join('')}</dl>` : '')
-        + deep.map(k => `<h4 class="mcp-h">${esc(colName(k))}${Array.isArray(v[k]) ? `<span class="count"> ${v[k].length}</span>` : ''}</h4>${shapeHtml(v[k], depth + 1, raw)}`).join('');
+      const lines = depth < 2 ? selectRows(v) : null, keys = Object.keys(v).filter(k => !lines || !['columns', 'rows'].includes(k));
+      const plain = keys.filter(k => !blank(v[k]) && (typeof v[k] !== 'object' || depth >= 2)), deep = keys.filter(k => !blank(v[k]) && typeof v[k] === 'object' && depth < 2);
+      if (!plain.length && !deep.length && !lines) return '<p class="muted">빈 결과입니다.</p>';
+      const part = (k, x) => `<h4 class="mcp-h">${esc(colName(k))}${Array.isArray(x) ? `<span class="count"> ${x.length}</span>` : ''}</h4>${shapeHtml(x, depth + 1, raw)}`;
+      return (lines ? part('rows', lines) : '') + (plain.length ? nameValues(v, plain) : '') + deep.map(k => part(k, v[k])).join('');
     }
     const text = oneLine(v);
     return text.length > 400 ? UI.longText(`<p class="mcp-shape-text">${esc(text)}</p>`) : `<p class="mcp-shape-text">${esc(text)}</p>`;
@@ -492,7 +504,8 @@
       UI.formFoot(`<button type="button" class="btn" data-variant="outline" id="mcpDry" ${F.busy ? 'disabled' : ''}${reg()}>연결 검사만</button>` +
         `<button type="button" class="btn" id="mcpSave" ${F.busy ? 'disabled' : ''}${reg()}>${F.editing ? '검사 후 저장' : '검사 후 등록'}</button>`, { cancelAttrs: 'id="mcpFormClose"', msg: '쓰던 것은 저장하거나 취소할 때까지 이 창에 남습니다.' }) +
       `<div id="mcpFormResult" class="pane-msg" aria-live="polite">${F.busy ? '<div data-mcp-track></div>' : checkHtml(F.result)}</div></div>`;
-    box.querySelectorAll('[data-f]').forEach(i => i.addEventListener('input', () => { readForm(); const was = S.forms[F.key]; F.lostHeaders = F.lostHeaders && !F.v.headers; S.forms[F.key] = F; keepForms(); if (!was) renderServers(); }));
+    // 목록은 「등록하던 것」 줄이 생길 때와 그 이름이 바뀔 때 다시 그린다
+    box.querySelectorAll('[data-f]').forEach(i => i.addEventListener('input', () => { const listed = S.forms[F.key] && F.v.name; readForm(); F.lostHeaders = F.lostHeaders && !F.v.headers; S.forms[F.key] = F; keepForms(); if (F.v.name !== listed) renderServers(); }));
     if (F.busy && F.track) F.track.mount(box.querySelector('[data-mcp-track]'));      // 다시 그려도 같은 진행 목록이 새 자리로 옮겨 간다
     box.querySelector('#mcpFormClose').addEventListener('click', async () => {
       if (S.forms[F.key] && !await UI.confirm({ title: '저장하지 않은 것을 버릴까요?', body: '쓰던 내용이 사라지고 되살릴 수 없습니다.', ok: '버리기', danger: true })) return;

@@ -891,7 +891,8 @@ async function unitAction(asset, act, mode, button) {
 // 이 화면에서 누른 단추의 결과: 카드 아래 한 줄(#scenarioMsg)과 「조작 기록」 접기에 남는다
 // show=false: 그 결과를 다른 칸이 이미 보이는 조작(쿨러 열화 주입 — 바로 아래 「주입에서 처리 건까지」 과정 칸이 첫 줄 「결함이 들어갔습니다」부터 말한다)은 한 줄을 비우고 조작 기록에만 남긴다
 // 누른 결과는 곧바로 조작 기록에도 그린다 — 1초마다 도는 읽기(refreshFast)를 기다리지 않는다(그 읽기가 도는 중이면 누른 뒤의 읽기는 건너뛰어 한 박자 늦게 보였다)
-function logLine(s, failed = false, go = null, show = true) { state.log.unshift({ t: new Date(), text: s, failed }); state.log = state.log.slice(0, 30); if (state.tab === 'scenario') { scenarioMessage(show ? s : '', failed, go); renderGwLog(); } }
+// 한 줄은 다른 화면에 가 있어도 쓴다 — 누르자마자 처리 건 화면으로 옮기면 답이 그 뒤에 와서, 돌아왔을 때 「요청을 보내는 중」이 그 건이 끝난 뒤에도 남아 있었다
+function logLine(s, failed = false, go = null, show = true) { state.log.unshift({ t: new Date(), text: s, failed }); state.log = state.log.slice(0, 30); scenarioMessage(show ? s : '', failed, go); if (state.tab === 'scenario') renderGwLog(); }
 function scenarioMessage(text, failed = false, go = null) {
   const box = $('#scenarioMsg'); box.textContent = text; if (failed) box.dataset.tone = 'danger'; else delete box.dataset.tone;
   if (go) box.insertAdjacentHTML('beforeend', ` <a class="go" href="${esc(go.href)}">${esc(go.label)}</a>`);

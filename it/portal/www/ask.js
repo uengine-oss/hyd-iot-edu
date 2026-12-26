@@ -142,7 +142,7 @@
   // 실제 조회 결과: 도구가 돌려준 그대로를 그 모양대로 — 줄이 여럿이면 표, 하나면 이름–값(도구 연결의 써 보기와 같은 그림). 접힌 머리에 줄 수가 보인다
   function resultFold(text) {
     let v = null; try { v = JSON.parse(text); } catch (_) { /* 묶음이 아닌 글 — 글 그대로 보인다 */ }
-    const size = Array.isArray(v) ? `${v.length}줄` : `${Array.from(text).length.toLocaleString('ko-KR')}자`;
+    const lines = Array.isArray(v) ? v : [v?.document, v].map(x => x?.rows).find(Array.isArray), size = lines ? `${lines.length}줄` : `${Array.from(text).length.toLocaleString('ko-KR')}자`;
     return `<details class="fold raw ask-ev-result"><summary>실제 조회 결과<span class="muted num">${size}</span></summary><div class="fold-body"><div class="mcp-shape" data-ask-shape>${window.hydMcp.shape(text)}</div></div></details>`;
   }
   // 답(결론) → 근거(접기). 답할 수 없으면 그 이유가 답 자리에 온다

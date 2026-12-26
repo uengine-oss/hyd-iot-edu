@@ -14,7 +14,7 @@
 흐름은 연다(사용자 2026-12-23): 학생 이름의 흐름(student_flow)은 넣기 · 단계 설정 · 등록 · 배포 · 시작이 모두 되고, 기본 제공 흐름은 읽기만 한다.
 학생 흐름의 AI 단계는 저장된 답이 있는 단계일 때 그 답의 자리로 돈다(Policy.student_slot). 없으면 실행 때가 아니라 흐름 검사가 먼저
 말한다 — 검사(bpmn_import.check)와 실행(ai_slot)이 같은 함수를 부른다. 인계안 작성은 누가 맡든, 누가 그린 그림이든 연다 — 키 있는 PC에서는 그
-에이전트와 스킬로 실제 AI가 돌고, 키 없는 PC에서는 저장된 답이 나온다. 그 답이 맡은 에이전트의 것이 아니라는 말은 워커가 한다(SLOT_AGENTS).
+에이전트와 스킬로 실제 AI가 돌고, 키 없는 PC에서는 저장된 답이 나온다. 그 에이전트를 고쳐도 답이 바뀌지 않는다는 말은 워커가 한다(SLOT_AGENTS).
 
 허용 목록은 손으로 적지 않는다 — 수업 AI 자리는 제공 흐름(course_flows.json · definitions/shift_handover.bpmn · .mapping.json ·
 definitions/shift_handover_v1.json · ask_agent)에서, 제공 문서는 강사 서명 추출 묶음(course_extractions.json)에서 읽는다.

@@ -185,6 +185,7 @@ def unmatched_evidence(evidence, checked, calls) -> str:
     틀렸다(2026-11-23 실습 17: 근거 14개 중 8번째 하나 — 적은 인자 {"table":…,"offset":0,"limit":20}, 실제 호출 인자에는 offset 이 없음 — 가
     두 번 돌려보내지고 세 번째 차례는 호출 12번 · 입력 7.67 MB 로 한 번 실행의 한도에 닿았다)."""
     lines = []
+    called = sorted({call['tool'] for call in calls if call.get('data') and call.get('ok')})
     wrong = [i for i, e in enumerate(checked) if not e['verified']]
     for i in wrong[:UNMATCHED_SHOWN]:
         item = evidence[i] if isinstance(evidence[i], dict) else {}
@@ -196,12 +197,12 @@ def unmatched_evidence(evidence, checked, calls) -> str:
                     same_tool.append(text)
         actual = (('이 작업에서 이 도구를 성공적으로 부른 인자: ' + ' · '.join(same_tool[:CALLS_SHOWN])
                    + (f' 외 {len(same_tool) - CALLS_SHOWN}개' if len(same_tool) > CALLS_SHOWN else '')) if same_tool
-                  else '이 작업에서 이 도구를 성공적으로 부른 기록이 없습니다')
+                  else f"이 작업에서 이 이름의 도구를 성공적으로 부른 기록이 없습니다 — 성공한 도구: {' · '.join(called) or '없음'}")
         lines.append(f"evidence[{i}] {ask.short_tool(item.get('tool'))} 에 적은 query {_arguments(item.get('query'))} — 이 인자 그대로 성공한 호출이 "
                      f'없습니다({actual})')
     more = f' 외 {len(wrong) - UNMATCHED_SHOWN}개' if len(wrong) > UNMATCHED_SHOWN else ''
-    return (f'맞지 않는 근거 {len(wrong)}개: ' + '; '.join(lines) + more + '. 이 근거만 고치세요 — query를 실제로 부른 인자와 글자 그대로 같게 하거나, '
-            '그 인자로 부른 적이 없는 근거는 빼고 evidence_indices를 맞추세요. 나머지 근거는 이미 실제 호출과 일치하므로 같은 조회를 다시 하지 않아도 됩니다.')
+    return (f'맞지 않는 근거 {len(wrong)}개: ' + '; '.join(lines) + more + '. 이 근거만 고치세요 — tool과 query를 실제로 부른 이름 · 인자와 글자 그대로 같게 하거나, '
+            '그렇게 부른 적이 없는 근거는 빼고 evidence_indices를 맞추세요. 나머지 근거는 이미 실제 호출과 일치하므로 같은 조회를 다시 하지 않아도 됩니다.')
 
 
 def validate_trace(repo, wi, form, output):
@@ -219,16 +220,18 @@ def validate_trace(repo, wi, form, output):
 
 
 def reconcile_trace(repo, wi, form, output):
-    """Derive a citation's actual query only from one identical, complete tool response.
+    """Name each cited tool as it was actually called (ask.called_name), and derive a citation's actual query only from one
+    identical, complete tool response.
 
     This does not repair the narrative or trust a model's guessed SQL. Ambiguous,
-    truncated, altered or incomplete evidence is returned unchanged and must
+    truncated, altered or incomplete evidence keeps its query and must
     still pass the normal validator. The original output is never modified.
     """
     if (form or {}).get('contract') != DRAFT or not isinstance(output,dict) or not output.get('evidence'):
         return output, []
     from hydcommon.sql_read import guard
     calls = ask.tool_calls(repo.list_events(todo_id=wi['id']), repo.get_event_payload)
+    output = dict(output, evidence=[dict(e, tool=ask.called_name(e.get('tool'), calls) or e.get('tool')) for e in output['evidence']])
     verdict = ask.verdict(dict(answer=output.get('handover_summary'), evidence=output['evidence']), calls)
     checked = verdict.get('evidence') or []
     if len(checked) != len(output['evidence']):return output, []

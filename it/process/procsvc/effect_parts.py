@@ -388,14 +388,28 @@ def condition_type_problems(text: str, types: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- 값 읽기 · 인자 틀
+def _column(part: str, row, columns: list) -> str:
+    """조회 결과 한 줄에서 part 가 가리키는 칸. 줄은 {열: 값}이고 큰 결과는 값 목록이라(hydcommon.tool_result.with_names), 열 이름으로 적든 차례로 적든 같은 칸을
+    찾는다 — 하나만 받으면 줄 수가 늘어난 날 잘 되던 단계가 멈춘다."""
+    if isinstance(row, dict) and part not in row and part.isdigit() and int(part) < len(columns):
+        return columns[int(part)]
+    return str(columns.index(part)) if isinstance(row, list) and part in columns else part
+
+
 def _walk(cur, parts: list[str], path: str):
+    above: list = []      # 지나온 묶음
     for part in parts:
+        table = above[-2] if len(above) > 1 else None
+        if isinstance(table, dict) and isinstance(table.get("columns"), list) and above[-1] is table.get("rows"):
+            part = _column(part, cur, table["columns"])
         if isinstance(cur, dict) and part in cur:
-            cur = cur[part]
+            found = cur[part]
         elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
-            cur = cur[int(part)]
+            found = cur[int(part)]
         else:
             raise KeyError(path)
+        above.append(cur)
+        cur = found
     return cur
 
 

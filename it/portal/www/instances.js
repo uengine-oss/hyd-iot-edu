@@ -410,7 +410,7 @@
     // 달라진 것을 이미 찾은 알림이다 — 「다를 수 있습니다」라고 흐리지 않는다. 다시 조회하지 못해 견주지 못한 것(reads_unchecked)만 있을 때는 확인하지 못했다고 말한다.
     // live: 이 카드의 값과 규정 판정이 이 처리 건에서 다시 계산한 것인가(조치 후보 승인). 앞 AI 단계의 글 자체를 읽는 카드(인계 · 일반 승인)에서는 그렇게 말하지 않는다
     const notes = resultNotices(), differs = resultNotices(RESULT_NOTICE_KINDS.filter(k => k !== 'reads_unchecked')).length;
-    // 저장된 답이라 내 에이전트가 쓴 글이 아니라는 말(stored_answer)은 접지 않는다 — 모르고 읽으면 내 스킬이 통한 줄 안다
+    // 저장된 답이라 내 스킬을 고쳐도 바뀌지 않는다는 말(stored_answer)은 접지 않는다 — 모르고 읽으면 내 스킬이 통한 줄 안다
     desc += resultNotices(['stored_answer']).map(t => `<div class="turn-notice">${UI.icon('info')}<span>${esc(t)}</span></div>`).join('');
     const told = notes.length ? `<div class="turn-notice">${UI.icon('info')}<span>${differs ? `AI가 쓴 글에 지금 값과 다른 곳이 있습니다.${live ? ' 이 카드는 지금 값으로 계산했습니다.' : ''}` : 'AI가 쓴 글의 값이 지금도 같은지 확인하지 못한 곳이 있습니다.'}</span></div>` +
       UI.fold(`${differs ? '다른' : '확인하지 못한'} 곳 ${notes.length}건 보기`, notes.map(t => `<p class="turn-notice-line">${esc(t)}</p>`).join('')) : '';

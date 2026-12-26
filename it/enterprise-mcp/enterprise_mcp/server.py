@@ -153,7 +153,7 @@ def describe_catalog(
 
 @mcp.tool(annotations=READ)
 def query(sql: Annotated[str, Field(description="ent 스키마에 대한 SELECT 한 문장. 쓰기 · 시스템 스키마 · 다중 문장은 거절된다. 최대 200행")]) -> dict:
-    """읽기 전용 SQL 실행 (규칙 조건을 데이터에 대어 볼 때). {result: ok, document: {statement, columns, rows, row_count}} 를 돌려준다. 거절은 error_kind INVALID, DB 오류는 UNKNOWN."""
+    """읽기 전용 SQL 실행 (규칙 조건을 데이터에 대어 볼 때). {result: ok, document: {statement, columns, rows, row_count}} 를 돌려준다. rows 의 한 줄은 {열: 값}이고, 큰 결과는 columns 차례의 값 목록이다. 거절은 error_kind INVALID, DB 오류는 UNKNOWN."""
     return guarded(tools.query)(sql=sql)
 
 
