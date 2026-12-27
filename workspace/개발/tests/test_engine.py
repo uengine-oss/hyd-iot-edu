@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from procsvc import engine
+from procsvc import approval_part, effect_parts, engine
 
 T0 = datetime(2026, 10, 30, 9, 0, tzinfo=timezone.utc)
 
@@ -81,6 +81,9 @@ def test_수업_대기_압축은_1_이상의_유한한_수만_받는다(compress
 
 
 # ---------------------------------------------------------------- #15 · P1-07 닫힌 가지로 병렬 합류가 막히면 처리 건을 닫는다 — 끝 이름은 까닭대로
+CLOSED = dict(status='CANCELLED', draft_status='CANCELLED', log=engine.CLOSED_MARK + 'user:me] 시험; ')          # 사람이 [닫기]로 닫은 행(instances.close_agent_task)
+
+
 def _parallel():
     return _defn([_agent('x'), _agent('y'), _agent('z'), _human('after')],
                  [dict(source='start', target='split'), dict(source='split', target='x'), dict(source='split', target='y'),
@@ -95,8 +98,9 @@ def _finish(defn, inst, rows, aid):
 
 
 @pytest.mark.parametrize('closed, end', [
-    (dict(status='CANCELLED', draft_status='CANCELLED'), engine.HUMAN_CLOSE_END_EVENT),       # 사람이 [닫기]
+    (CLOSED, engine.HUMAN_CLOSE_END_EVENT),                                                   # 사람이 [닫기]
     (dict(status='CANCELLED', draft_status=None), engine.JOIN_UNREACHABLE_END_EVENT),        # 사람이 닫지 않았는데 취소된 가지
+    (dict(status='CANCELLED', draft_status='CANCELLED', log='[Cancel requested by user:me] 잘못 눌렀음; cancelled: late completed first; '), engine.JOIN_UNREACHABLE_END_EVENT),      # 실행만 취소했는데 시계가 끊은 가지
 ])
 def test_닫힌_가지가_병렬_합류로_들어가면_남은_가지가_끝날_때_까닭대로_기술_끝으로_닫는다(closed, end):
     """#15: 전에는 남은 가지가 합류에 닿아도 합류가 영영 열리지 않아 처리 건이 RUNNING 인데 열린 일 0으로 남았다.
@@ -124,7 +128,7 @@ def test_가지가_모두_끝나면_병렬_합류가_열린다():
 def test_다른_가지가_아직_진행_중이면_닫은_가지가_있어도_기다린다():
     defn = _parallel()
     inst, rows = _run(defn)
-    rows['x'].update(status='CANCELLED', draft_status='CANCELLED')
+    rows['x'].update(CLOSED)
     adv = _finish(defn, inst, rows, 'y')                         # z 는 아직 진행 중
     assert adv.ended is None and inst['status'] == 'RUNNING' and rows['z']['status'] == 'IN_PROGRESS'
 
@@ -308,6 +312,127 @@ def test_사람이_닫기_전에_흐름이_업무_끝에_닿았으면_그_끝도
     inst['flow_state']['end_arrivals'].append({'event': 'end', 'source': 'a', 'workitem': rows['a']['id'], 'generation': 0})
     engine.finish(defn, inst, list(rows.values()), engine.HUMAN_CLOSE_END_EVENT, T0)
     assert engine.end_label(defn, inst) == '사람이 닫음 (흐름이 닿은 끝: 끝)'
+
+
+def _side():
+    """시작 → a(점선 시계 late → n → told) → b(실선 시계 cut → stopped) → end. 점선 시계의 길에는 단계가 하나 더 있고, 그 단계에도 점선 시계(again → told)가 붙어 있다."""
+    clock = lambda i, on, **more: {'id': i, 'type': 'boundaryEvent', 'eventDefinition': 'timer', 'timer': 'PT10M', 'attachedTo': on, **more}
+    end = lambda i: {'id': i, 'type': 'endEvent', 'name': i}
+    return _defn([_human('a'), _human('b'), _human('n')],
+                 [dict(source='start', target='a'), dict(source='a', target='b'), dict(source='b', target='end'), dict(source='late', target='n'), dict(source='n', target='told'),
+                  dict(source='again', target='told'), dict(source='cut', target='stopped')],
+                 events=[{'id': 'start', 'type': 'startEvent'}, end('end'), end('told'), end('stopped'), clock('late', 'a', cancelActivity=False), clock('again', 'n', cancelActivity=False), clock('cut', 'b')])
+
+
+def test_곁가지는_점선_시계가_울려야만_갈_수_있는_상자들이고_실선_시계의_길은_본_흐름이다():
+    defn = _side()
+    assert engine.side_path(defn) == {'late', 'n', 'again', 'told'}
+    assert (engine.way_to(defn, 'n'), engine.way_to(defn, 'told'), engine.way_to(defn, 'stopped')) == ({'late', 'start'}, {'n', 'again', 'late', 'start'}, {'cut', 'a', 'start'})
+
+
+@pytest.mark.parametrize('step, only_tells', [
+    (_service('n', 'process:report'), True), (_agent('n'), True), (dict(_service('n', effect_parts.MCP_TOOL), service={'effect': False}), True),      # 알리고 묻고 읽어 보기만 하는 단계
+    (_service('n', effect_parts.MCP_TOOL), False), (_service('n', 'incident:command'), False), (_service('n', 'enterprise:WO_CREATE'), False), (_service('n', effect_parts.PR_TOOL), False),
+    (dict(_human('n'), tool=approval_part.TOOL), False), (dict(_human('n'), tool=approval_part.CARD_TOOL), False)])
+def test_승인하거나_실행하는_단계가_든_길은_점선_시계의_길이라도_곁가지가_아니다(step, only_tells):
+    """「늦으면 팀장이 대신 승인」처럼 그 일을 함께 하는 길이다 — 그 길의 끝과 결과도 처리 건의 끝과 결과다."""
+    base = _side()
+    raw = dict(base.raw, activities=[step if x['id'] == 'n' else x for x in base.raw['activities']])
+    assert engine.side_path(engine.Definition.from_dict(raw)) == ({'late', 'n', 'again', 'told'} if only_tells else {'again'})
+
+
+@pytest.mark.parametrize('arrivals, end', [(['a:x', 'n:told', 'b:end'], 'end'), (['b:end', 'n:told'], 'end'), (['b:end', 'again:told'], 'end'), (['n:told', 'cut:stopped'], 'stopped'), (['n:told'], 'told'), ([], None)])
+def test_처리_건이_끝난_곳은_본_흐름이_마지막에_닿은_끝이다(arrivals, end):
+    defn = _side()
+    inst, rows = _run(defn)
+    inst['flow_state']['end_arrivals'] = [{'event': e, 'source': s, 'workitem': None, 'generation': 0} for s, e in (x.split(':') for x in arrivals)]
+    assert engine.where_ended(defn, inst, list(rows.values())) == end
+
+
+def test_사람이_닫은_단계는_본_흐름의_것만_먼저_닫은_것부터():
+    defn = _side()
+    inst, rows = _run(defn)
+    for aid, when in (('b', '2026-10-30T09:20:00.000Z'), ('n', '2026-10-30T09:30:00.000Z'), ('a', '2026-10-30T09:40:00.000Z')):
+        rows[aid] = dict(engine.new_workitem(defn, inst, defn.activities[aid], T0), **CLOSED, end_date=when)
+    assert [w['activity_id'] for w in engine.closed_by_person(defn, list(rows.values()), engine.side_path(defn))] == ['b', 'a']
+
+
+@pytest.mark.parametrize('closed_at', ['09:10', '09:30'], ids=['먼저 닫음', '나중에 닫음'])
+def test_나란한_길_하나를_닫은_건은_언제_닫았든_사람이_닫은_건이다(closed_at):
+    """멈춘 단계는 바로 보이니 먼저 닫는 것이 자연스러운데, 그러면 다른 길이 끝까지 간 것만 남아 닫은 일이 사라졌다."""
+    late = {'id': 'late', 'type': 'boundaryEvent', 'eventDefinition': 'timer', 'timer': 'PT10M', 'attachedTo': 'x', 'cancelActivity': False}
+    defn = _defn([_human('x'), _human('y'), _human('n')], [dict(source='start', target='split'), dict(source='split', target='x'), dict(source='split', target='y'), dict(source='x', target='other'), dict(source='y', target='end'),
+                                                           dict(source='late', target='n'), dict(source='n', target='told')],
+                 gateways=[{'id': 'split', 'type': 'parallelGateway'}], events=[{'id': 'start', 'type': 'startEvent'}, *({'id': e, 'type': 'endEvent'} for e in ('end', 'other', 'told')), late])
+    inst, rows = _run(defn)
+    rows['x'].update(CLOSED, end_date=f'2026-10-30T{closed_at}:00.000Z')
+    rows['y'].update(status='DONE', end_date='2026-10-30T09:20:00.000Z')
+    inst['flow_state']['end_arrivals'] = [{'event': 'end', 'source': 'y', 'workitem': rows['y']['id'], 'generation': 0}, {'event': 'told', 'source': 'n', 'workitem': None, 'generation': 0}]
+    assert engine.where_ended(defn, inst, list(rows.values())) == engine.HUMAN_CLOSE_END_EVENT
+    engine.finish(defn, inst, list(rows.values()), engine.HUMAN_CLOSE_END_EVENT, T0)
+    assert engine.end_label(defn, inst) == '사람이 닫음 (흐름이 닿은 끝: end)'
+
+
+def test_실행만_취소한_단계가_끊긴_건은_사람이_닫은_건이_아니다():
+    """[실행 취소]를 누르고 둔 AI 진단을 실선 시계가 끊거나, 그 사이 사건이 끝나 책임자 확인으로 넘어갔다. 그 뒤 사람이 끝까지 처리했으면 그 끝에서 끝난 것이다."""
+    defn = _defn([_agent('x'), _human('hand')], [dict(source='start', target='x'), dict(source='x', target='end'), dict(source='hand', target='by-hand'), dict(source='cut', target='hand')],
+                 events=[{'id': 'start', 'type': 'startEvent'}, {'id': 'end', 'type': 'endEvent'}, {'id': 'by-hand', 'type': 'endEvent'},
+                         {'id': 'cut', 'type': 'boundaryEvent', 'eventDefinition': 'timer', 'timer': 'PT20M', 'attachedTo': 'x'}])
+    for how in ('시계가 끊음', '조치 전에 넘김'):
+        inst, rows = _run(defn)
+        rows['x'].update(draft_status='CANCELLED', log='[Cancel requested by user:me] 잘못 눌렀음; ')
+        adv = engine.fire_event(defn, inst, rows['cut'], list(rows.values()), now=T0) if how == '시계가 끊음' else engine.abort_to(defn, inst, list(rows.values()), 'hand', '사건이 끝남', now=T0)
+        rows.update({w['activity_id']: w for w in [*adv.created, *adv.updated]})
+        assert (rows['x']['status'], rows['x']['draft_status'], rows['hand']['status']) == ('CANCELLED', 'CANCELLED', 'IN_PROGRESS')
+        assert _finish(defn, inst, rows, 'hand').ended == 'by-hand', how
+
+
+@pytest.mark.parametrize('left', [True, False], ids=['결과가 있으면 고리 밖의 것으로', '지운 결과는 되살리지 않는다'])
+def test_되돌아오면_고리_밖에서_난_마지막_결과로_돌아간다(left):
+    """시작 → p(보고) → w → b(보고) → g → (다시) w · 끝. 경보로 연 건이 다시 판단하면 앞 결과를 일부러 지운다(instances.ROUND_VALUES) — 그 뒤에는 고리 밖의 것도 되살리지 않는다."""
+    defn = _defn([_human('p'), _human('w', outputData=['ok']), _human('b')], [dict(source='start', target='p'), dict(source='p', target='w'), dict(source='w', target='b'), dict(source='b', target='g'),
+                 dict(source='g', target='w', condition="ok == 'n'"), dict(source='g', target='end', properties={'default': True})], gateways=[{'id': 'g', 'type': 'exclusiveGateway'}], data=[{'name': 'ok', 'type': 'Text'}])
+    inst, rows = _run(defn, {'ok': 'n'})
+    said = lambda outcome: {'result_report': {'outcome': outcome, 'level': 'ok' if outcome == '정상' else 'rejected'}}
+    for aid, outcome in (('p', '정상'), ('w', None), ('b', '반려')):
+        rows[aid]['output'] = said(outcome) if outcome else {}
+        rows[aid].update(status='SUBMITTED', start_date=rows[aid]['start_date'])
+        if outcome and left:
+            engine.set_variables(defn, inst, said(outcome), source={'kind': 'workitem', 'id': rows[aid]['id'], 'activity': aid})
+        engine.process_submitted(defn, inst, rows[aid], list(rows.values()), now=T0)
+    assert engine.variables(inst).get('result_report', {}).get('outcome') == ('정상' if left else None) and inst['current_activity_ids'] == ['w']
+
+
+def test_거쳐야만_갈_수_있는_단계를_안다():
+    """시작 → w → p → v → (다시) w · (됐음) end. p 의 결과가 난 뒤 w 로 다시 오면 되돌아온 것이고, v 로 가면 앞으로 간 것이다(v 가 앞 바퀴에 끝난 단계여도)."""
+    defn = _defn([_human('w'), _human('p'), _human('v')], [dict(source='start', target='w'), dict(source='w', target='p'), dict(source='p', target='v'), dict(source='v', target='g'), dict(source='g', target='w'),
+                                                           dict(source='g', target='end')], gateways=[{'id': 'g', 'type': 'exclusiveGateway'}])
+    assert [engine.only_through(defn, gate, node) for gate, node in (('w', 'v'), ('w', 'p'), ('w', 'w'), ('v', 'p'), ('v', 'w'), ('p', 'v'))] == [True, True, True, False, False, True]
+
+
+def test_곁가지의_끝은_사람이_닫은_처리_건의_이름에_적지_않는다():
+    """「사람이 닫음 (흐름이 닿은 끝: 알림 보냄)」이라고 하면 본 흐름이 거기까지 간 것처럼 읽힌다."""
+    defn = _side()
+    inst, rows = _run(defn)
+    rows['a'].update(CLOSED)
+    inst['flow_state']['end_arrivals'] = [{'event': 'told', 'source': 'n', 'workitem': None, 'generation': 0}]
+    assert engine.where_ended(defn, inst, list(rows.values())) == engine.HUMAN_CLOSE_END_EVENT
+    engine.finish(defn, inst, list(rows.values()), engine.HUMAN_CLOSE_END_EVENT, T0)
+    assert engine.end_label(defn, inst) == '사람이 닫음'
+
+
+def test_본_흐름이_합류에서_막힌_뒤_곁가지가_끝나도_합류할_수_없어_닫은_것이다():
+    """막힌 합류에 닿은 때에는 알림이 남아 끝나지 않고, 알림이 끝나는 때에는 합류에 닿지 않는다 — 전에는 그래서 「알림 보냄」에서 끝났다."""
+    late = {'id': 'late', 'type': 'boundaryEvent', 'eventDefinition': 'timer', 'timer': 'PT10M', 'attachedTo': 'y', 'cancelActivity': False}
+    base = _parallel()
+    defn = _defn([*base.activities.values(), _human('n')], [{k: s[k] for k in ('source', 'target')} for s in base.sequences] + [dict(source='late', target='n'), dict(source='n', target='told')],
+                 gateways=list(base.gateways.values()), events=[*base.events.values(), {'id': 'told', 'type': 'endEvent'}, late])
+    inst, rows = _run(defn)
+    rows['x'].update(status='CANCELLED', draft_status=None)
+    rows.update({w['activity_id']: w for w in engine.fire_event(defn, inst, rows['late'], list(rows.values()), now=T0).created})
+    for aid in ('y', 'z'):
+        assert _finish(defn, inst, rows, aid).ended is None
+    assert _finish(defn, inst, rows, 'n').ended == engine.JOIN_UNREACHABLE_END_EVENT
 
 
 def test_정의에도_기술_끝_표에도_없는_끝은_좌표를_붙여_실패한다():

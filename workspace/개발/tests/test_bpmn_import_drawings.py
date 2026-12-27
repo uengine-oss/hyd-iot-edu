@@ -10,6 +10,7 @@ import re
 import pytest
 
 from conftest import DEFINITIONS, WWW
+from hydcommon.words import particle
 from memory_flows import seed_users
 from procsvc import bpmn_import as B, course_policy as CP
 from student_drawing import BUY, COOL1, COOL2, L, MSG, SHIFT, cool_f, cool_n, cool_t, make
@@ -410,6 +411,26 @@ def test_실선_시계는_점선으로_바꾸는_법을_말하고_점선이면_�
     solid = COOL1.replace('cancelActivity="false"', 'cancelActivity="true"')
     out = run(solid, COOL)
     assert len(out['problems']) == 1 and '점선(Non-interrupting)으로 바꾸세요' in said(out, 'Event_4b')[0], said(out)
+
+
+def side_notes(run, xml, outcome):
+    """점선 시계의 보고(Activity_5nt)를 이 결과로 골랐을 때 미리 말하는 것 — 설비 명령이 없는 안의 알림(Activity_2cm)은 뺀다."""
+    out = run(xml, changed(COOL, timers={'Event_4b': 'PT10M'}, tasks={'Activity_5nt': report(outcome)}))
+    return [(n['where']['id'], n.get('key'), n['reason']) for n in out['notices'] if n['where']['id'] != 'Activity_2cm']
+
+
+@pytest.mark.parametrize('outcome', ['지연', '정상', '미달', '반려'])
+def test_점선_시계의_보고를_끝맺는_결과로_고르면_알리기만_한다고_미리_말한다(run, outcome):
+    """「지연」의 설명은 「책임자에게 넘깁니다」인데 점선이면 넘기지 않고 계속 기다린다. 실선으로 그릴 시계를 점선으로 그린 실수(10회차 「약속한 날」)도 등록하기 전에 여기서 보인다."""
+    assert side_notes(run, COOL1, outcome) == [('Activity_5nt', 'outcome', f'점선 시계가 울려서 가는 보고라 알리기만 합니다. 「{outcome}」{particle(outcome, "으로")} 골라도 사건을 닫거나 책임자에게 넘기지 않고, '
+                                                '「운전원 승인」을 계속 기다립니다. 시계가 울릴 때 끝내려면 그림에서 시계를 실선으로 바꾸세요')]
+
+
+def test_알리는_결과를_골랐거나_실선_시계거나_본_흐름의_보고면_그_말을_하지_않는다(run):
+    assert side_notes(run, COOL1, '승인 지연') == side_notes(run, COOL1, '알림') == [] and side_notes(run, COOL1.replace(' cancelActivity="false"', ''), '지연') == []
+    # 알림 길을 따로 끝내지 않고 본 흐름의 「결과 보고」로 이은 그림: 그 보고는 본 흐름의 것이다(두 길이 만난다는 것은 고칠 곳이 말한다)
+    joined = make('Process_1', '쿨러 경보 처리', L, [x for x in cool_n if x[1] != 'Event_3e'], [x if x[0] != 'Flow_10' else ('Flow_10', 'Activity_5nt', 'Activity_3rp') for x in cool_f], cool_t, {'Gateway_1a': 'Flow_7'})
+    assert side_notes(run, joined, '승인 지연') == [] and any('「결과 보고」에서 본래 길과 다시 만나' in x for x in said(run(joined, changed(COOL, timers={'Event_4b': 'PT10M'}))))
 
 
 def test_레인에_고른_역할이_승인을_맡고_단계에서_고른_역할이_먼저다(run):

@@ -13,8 +13,9 @@ import memory_world as M
 from memory_world import COURSE, ME, buy, fan, wash
 from procsvc import approval_part, inbox, instances, main
 from test_engine_after import JUDGE, APPROVE, COMMAND, OBSERVE, late_then_stuck
-from student_drawing import L, MSG, OK, line, make, report
+from student_drawing import COOL1, L, MSG, OK, S6, line, make, report
 from test_engine_scenes import OPEN_CHOICE, PROPOSE, propose, say
+from test_www_flow import ends
 
 
 @pytest.fixture(scope='module')
@@ -258,6 +259,26 @@ def test_멈춘_건을_닫으면_무엇이_왜_멈췄고_왜_닫았는지가_결
     row = next(r for r in s.rows() if r[0] == '냉각 명령')
     assert row[1] == '취소' and '닫은 사유' in row[2] and s.rows()[-1][0] == '처리 건을 닫음', s.rows()
     assert '명령을 보내지 않고 닫음' in s.text('#instList')
+
+
+def test_알림이_맨_마지막에_끝난_건도_왼쪽_목록과_결과_칸과_흐름_그림이_같은_말을_한다(world, screen):
+    """2026-12-27 가이드대로 해 본 9-7: 승인하고 냉각 명령과 결과 보고까지 끝났는데, PC 가 바빠 지연 알림이 맨 마지막에 끝나자 맨 위 결과와 왼쪽 목록에 「승인 지연 · 운전원 승인을 1분째 기다리고 있습니다.
+    처리 건에서 승인하거나 반려하세요」가 남았다. 진행 상황 목록에는 「정상」으로 보고했다고 되어 있었다."""
+    world.deploy(COOL1, dict(S6, name='내 쿨러 경보'), 'Process_1')
+    c = world.alert(evidence={'values': {'CE': 46.2, 'TS1': 55.7}})
+    c.judge([fan()])
+    world.waiting_turn.add('승인 지연 알림')
+    world.advance(601)
+    c.approve('운전원 승인', 'skill:fan-max', 'role:operator')
+    world.ack()
+    world.waiting_turn.clear()
+    world.settle()
+    s = screen(world, c)
+    card, listed, rows = s.text('#caseTop .case-result'), s.text('#instList'), {r[0]: r[2] for r in s.rows()}
+    assert '정상' in card and '효과는 확인하지 않고 끝났습니다' in card and '기다리고 있습니다' not in card and '승인 지연' not in card, card
+    assert '정상' in listed and '승인 지연' not in listed and '진행 중' not in s.text('.case-head'), listed
+    assert '「정상」으로 보고했습니다' in rows['결과 보고'] and '담당자(생산관리자)에게 알렸습니다 — 운전원 승인을 10분째' in rows['승인 지연 알림'], rows
+    assert ends(c.view) == {'처리 완료', '알림 보냄'}
 
 
 # ---------------------------------------------------------------- 사람이 적어 끝낸 건

@@ -250,7 +250,7 @@ class MemoryRepo:
     # ---- 기록 · 알림
     def record_events(self, rows):
         for r in rows:
-            self.events.append(json.loads(json.dumps(dict({"id": str(uuid.uuid4())}, **r, timestamp=self._stamp()), ensure_ascii=False, default=str)))
+            self.events.append(json.loads(json.dumps({"id": str(uuid.uuid4()), **r, "timestamp": self._stamp()}, ensure_ascii=False, default=str)))
 
     def record_service_progress(self, tenant_id, pid, todo_id, consumer, rows):
         self.record_events(rows)
@@ -532,9 +532,10 @@ class Reviews(dict):
 
 # ---------------------------------------------------------------- 학생 PC 한 대
 class World:
-    def __init__(self, monkeypatch, time_scale=20.0):
+    def __init__(self, monkeypatch, time_scale=20.0, start=None):
+        """start = 시계가 시작하는 때(기본은 지금). 같은 이야기를 여러 번 돌려 글까지 견줄 때 같은 때에서 시작한다 — 예정 시각이 든 글이 분이 바뀌는 순간에 달라지지 않게."""
         self.repo, self.loop, self.http = MemoryRepo(), Loop(), Http(self)
-        self.time = datetime.now(UTC)
+        self.time = start or datetime.now(UTC)
         self.values = {a: {"TS1": 63.0} for a in ("HYD-01", "HYD-02", "HYD-03")}
         self.commands, self.mails, self.refuse_approval, self.unreadable = [], [], None, set()
         self.windows = {"MW-NEXT": iso(self.time + timedelta(hours=9))}
@@ -558,6 +559,9 @@ class World:
         put(instance_mode, "_attach_diagrams", lambda *a: None)
         put(mcp_check, "call_effect", self._mail)
         self.rt = instance_mode.build(main.instance_context(), repo=self.repo, clock=lambda: self.time)
+        #: PC 가 바빠 아직 제 차례가 오지 않은 시스템 단계의 이름 — 비울 때까지 실행하지 않는다(시계가 울린 뒤의 알림보다 승인 · 명령 · 결과 보고가 먼저 끝나는 차례를 만든다)
+        self.waiting_turn, run = set(), self.rt._run_service
+        self.rt._run_service = lambda inst, wi, now: None if wi["activity_name"] in self.waiting_turn else run(inst, wi, now)
 
     # ---- 대역이 답하는 것
     def _send(self, topic, key, value):

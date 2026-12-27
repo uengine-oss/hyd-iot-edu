@@ -579,6 +579,8 @@ def test_도중에_나간_알림은_흐름에서_고른_역할의_이름으로_�
     assert line()[0].startswith('담당자에게 알렸습니다 — '), '고른 역할이 없는 보고는 처리 건의 담당자에게 간다'
     # 그 뒤에 나온 결과가 앞의 알림 줄을 바꾸지 않는다: 회복한 건의 늦은 알림 줄이 승인하기도 전에 「경보가 풀리고 기준 안으로 돌아왔습니다」라고 했다
     assert line(variables=[('recovered', True)], notified=['생산관리자'])[0] == said
+    # 알림은 사건을 그대로 둔다 — 승인하기 전에 나간 알림 줄을 끝난 뒤에 펼치면 「사건은 앞 단계에서 이미 종결됐습니다」라고 했다
+    assert '사건은 어떻게 됐나' not in line(incident_closed=False, incident_state='AWAITING_APPROVAL')[1] and '사건은 어떻게 됐나' in line(notice=False, outcome='정상', level='ok', incident_closed=True)[1]
     # 반려한 까닭을 알리는 마지막 갈래의 알림(다른 길이 남지 않아 notice 표시가 없다)도 누구에게 알렸는지 말한다
     assert line(notice=False, outcome='알림', summary='이번에는 세우지 않습니다', notified=['생산관리자'])[0] == '담당자(생산관리자)에게 알렸습니다 — 이번에는 세우지 않습니다'
     # 결과 보고를 더 알릴 역할(그림에서 정한 설비보전팀장)이 있으면 그 사람에게도 갔다고 말한다
