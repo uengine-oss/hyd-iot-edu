@@ -35,13 +35,27 @@ def outside_quotes(line):
     return out
 
 
+QUESTION_HEAD = re.compile(r'^\s*//\s*질문\s*(\d+)')
+
+
 def statements(path):
     """쿼리 파일 → [(시작 줄, 끝 줄, 쿼리)]. 쿼리는 ;로 끝나고, // 뒤는 주석이다. 주석만 있는 조각은 건너뛴다.
+    ;를 빠뜨렸어도 다음 「// 질문 N」 줄에서 끝낸다 — 그 줄에서 다음 질문이 시작되는 것이 눈에 보이는데 ;만 기다리면, 하나를 빠뜨린 것으로 뒤의 쿼리가 모두 한 덩어리로 붙는다.
     한글이 ?로 바뀐 줄이 있으면 쿼리를 나누기 전에 멈춘다(tables.broken_korean)."""
     lines = path.read_bytes().decode('utf-8-sig').splitlines()
     broken_korean(path, list(enumerate(lines, 1)))
-    out, cur, start, n = [], [], None, 0
+    out, cur, start, end = [], [], None, None
+
+    def close():
+        nonlocal cur, start
+        query = NL.join(cur).strip()
+        if query:
+            out.append((start, end, query))
+        cur, start = [], None
+
     for n, raw in enumerate(lines, 1):
+        if QUESTION_HEAD.match(raw):
+            close()
         free = outside_quotes(raw)
         cut = next((i for i in range(len(raw) - 1) if free[i] and raw.startswith('//', i)), len(raw))
         line, pieces, last = raw[:cut], [], 0
@@ -51,25 +65,20 @@ def statements(path):
                 last = i + 1
         pieces.append(line[last:])
         for k, piece in enumerate(pieces):
-            if piece.strip() and start is None:
-                start = n
+            ended = k < len(pieces) - 1      # 이 조각 바로 뒤가 ;다
+            if piece.strip():
+                start = start or n
+            if piece.strip() or ended:
+                end = n
             cur.append(piece)
-            if k < len(pieces) - 1:
-                query = NL.join(cur).strip()
-                if query:
-                    out.append((start, n, query))
-                cur, start = [], None
-    query = NL.join(cur).strip()
-    if query:
-        out.append((start, n, query))
+            if ended:
+                close()
+    close()
     return out
 
 
-QUESTION_HEAD = re.compile(r'^\s*//\s*질문\s*(\d+)')
-
-
 def questions(path):
-    """질문 쿼리 파일 → {질문 번호: [(시작 줄, 끝 줄, 쿼리)]}. 「// 질문 1」 같은 줄 아래의 쿼리가 그 질문의 쿼리다."""
+    """질문 쿼리 파일 → {질문 번호: [(시작 줄, 끝 줄, 쿼리)]}. 「// 질문 1」 같은 줄 아래의 쿼리가 그 질문의 쿼리다. 첫 번호 줄보다 위에 적은 것은 None 아래에 둔다."""
     heads = [(n, int(m.group(1))) for n, line in enumerate(path.read_bytes().decode('utf-8-sig').splitlines(), 1) if (m := QUESTION_HEAD.match(line))]
     out = {}
     for first, last, query in statements(path):

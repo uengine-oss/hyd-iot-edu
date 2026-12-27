@@ -191,7 +191,8 @@ def name_only_component(lab):
 def lead_of(output):
     """draft 출력의 결론 줄 — 받아 둔 답을 썼는지 알리는 줄 다음의 첫 줄."""
     lines = [line for line in output.splitlines() if line.strip()]
-    return next((line for line in lines if not line.startswith(('같은 요청의 응답 기록', '같은 부탁의 응답 기록', '수업 모델에 요청을 보냅니다', '수업 모델에 부탁을 보냅니다', 'LLM에 부탁을 보냅니다', 'LLM에 글을 보냅니다', '응답 기록을 남겼습니다'))), '')   # 옛 기록과 lab_llm 「부탁」 판 · LLM 판(2026-12-10)
+    return next((line for line in lines if not line.startswith(('같은 요청의 응답 기록', '같은 부탁의 응답 기록', '수업 모델에 요청을 보냅니다', '수업 모델에 부탁을 보냅니다', 'LLM에 부탁을 보냅니다', 'LLM에 글을 보냅니다', '응답 기록을 남겼습니다',
+                                                                     '앞에 받은 초안이 제대로 되지 않아'))), '')   # 옛 기록과 lab_llm 「부탁」 판 · LLM 판(2026-12-10), 쓸 수 없는 초안 뒤에 새로 받을 때의 줄(draft.py)
 
 
 def main():

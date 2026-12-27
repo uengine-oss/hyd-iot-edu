@@ -10,7 +10,8 @@
  0. 실전반: 받은 폴더 맨 위 extra/가 생성기가 정한 그대로이고, extra/ 밖(받은 원자료 · 앱 · 규칙 · 가이드)에 새 설비 코드 · 새 질문 글이 없다(build_session2_projects.extra_errors).
     통합반: 받은 폴더 · 가이드에 실전반 몫이 하나도 없고(project_layout.integrated_errors), 실전반 ZIP에서 실전반 몫을 뺀 것과 바이트까지 같다(project_layout.same_zip).
 설계 랩(ontology-lab.zip):
- 1. 받은 그대로 python run.py가 원자료 표를 보이고, python run.py draft가 빈 기능의 그 파일:줄을 짚고 멈춘다. 출력 글자표 줄을 지운 사본은 학생 조건이 잡는다.
+ 1. 받은 그대로 python run.py가 원자료 표를 보이고(짧은 표는 모두, 긴 표는 앞의 몇 줄), python run.py draft가 빈 기능의 그 파일:줄을 짚고 멈춘다. 출력 글자표 줄을 지운 사본은
+    학생 조건이 잡는다. LLM을 부르는 줄은 낸 영상 · 가이드 사진이 짚는 그 줄(ASK_LINE)에 하나만 있다.
  2. 강사 기능 · 기준 · 질문 셋 · 맞는 답을 넣고 키 없이 draft → 키를 넣으라는 말로 멈추고 보낼 부탁 글을 남긴다.
  3. 질문 셋 몫 강사 답(```json 울타리 안) → 질문 셋 모두 답할 길 있음, 스키마 표가 답과 같다.
  4. 질문 4를 더하고 설치일이 없는 답 → 질문 4에 답할 길이 없다고 짚는다. 그 부탁에는 직전 초안의 표 셋이 실렸다(처음 부탁에는 없다). 기준에 한 줄을 더해
@@ -21,16 +22,25 @@
  6. 다른 맞는 판(설비 모델을 클래스 대신 설비의 속성으로) → 네 질문 모두 길 있음.
  7. 같은 꼴의 처음 보는 자료(다른 공장의 기계 · 공구 표와 질문) → 강사 기능을 고치지 않고 그 자료로 부탁을 짓고(부탁에 이 공장의 이름이 없다), 그 답으로 길이 선다.
  실전반 8. 09 · 10절의 부탁이 만들 질문 목록 · 답안지(질문 5와 extra/new_unit/의 새 설비 몫)와 그 답 → 다섯 질문 모두 길 있음 · 계통 속성(system).
+ 9. 쓸 수 없는 초안을 받은 뒤 같은 명령(reask) — 이 PC의 가짜 LLM 서버(fake_llm)로, 학생처럼 키가 든 .env에서 실제로 보내고 받는다. 자료형을 읽을 수 없는 답 · JSON이 깨진 답 ·
+    답할 길이 없는 질문이 있는 답 · 길이 한도에서 잘린 답 · 빈 답 뒤에는 같은 명령이 새로 묻고(서버에 닿지 못했으면 그다음 실행이), 멀쩡한 답 뒤에는 다시 보내지 않는다. 두 번 다 쓸 수
+    없으면 더 보내지 않고 글을 고치라고 알리며, 글을 고치면 다시 받는다. 읽을 수 없는 표는 output/schema/와 다음 부탁의 「직전 초안」에 들지 않는다. 앞 판의 코드로 만들다 만 폴더에서도 새로 묻는다.
+    새로 묻게 하는 줄을 지운 사본에서는 틀린 답이 되풀이되는 것을 이 확인이 잡는다.
+10. 반 전체가 한꺼번에 보내 거절당할 때(같은 가짜 서버, 쉬는 시간만 짧게 바꾼 사본) — 자리가 없다는 거절(429)과 잠깐 못 받은 것(5xx) 뒤에는 저절로 쉬었다 다시 보내 명령 하나로 초안까지
+    가고, 끝내 풀리지 않으면 정한 횟수에서 까닭을 알리고 멈춘다. 돈 한도 · 키 · 접속 주소는 바로 멈춘다. 거절은 「같은 글 두 번」에 세지 않는다. 쉬는 시간은 모두 더해 1분에서 2분 사이이고
+    사람마다 다르다. 답 없이 연결을 끊는 서버에도 파이썬 오류 글이 아니라 까닭이 보인다.
 그래프 랩(graph-lab.zip) — 실제 랩 DB를 띄운다:
  1. python run.py가 받은 스키마(data/model/)를 밝히고, 빈 매핑 표로 load하면 넣지 않고 매핑 표가 비었다고 알린다.
  2. 강사 매핑 표로 load → 원자료에서 따로 센 수만큼 들어가고, 다시 load해도 늘지 않는다. 가이드의 Browser 쿼리(넣은 그래프 보기 단계)가 가이드가 말한 대로 나온다.
  3. 강사 질문 쿼리로 ask → 물을 값마다 랩 DB의 답이 참값과 뜻이 같다. 학교 · 회사망 PC처럼 프록시만 걸리고 NO_PROXY가 없어도(가짜 프록시) db · load · ask가
     프록시를 거치지 않고 랩 DB(127.0.0.1)에 닿고, 쿼리 보내기를 urlopen으로 되돌린 사본은 같은 조건에서 프록시로 새어 멈춘다(확인이 결함을 잡는다).
+    약한 모델의 Codex가 실제로 쓴 꼴(쿼리 끝의 ;를 빠뜨림 · 질문 목록을 쿼리 앞에 옮겨 적음)로 바꿔도 네 질문이 모두 같은 답이고, 번호 줄이 없으면 무엇을 부탁할지 알린다.
     통합반 판 사본에서 python run.py · load · ask를 돌려도 화면과 만든 쿼리가 같고(제공 코드는 extra/를 읽지 않는다), 그 사본에는 add 명령이 없다(실전반 몫).
  4. 매핑을 망가뜨리면(구성 요소 식별자를 이름만으로 → 카디널리티 · 관계 줄의 식별자 꼴이 클래스와 다름 · 이을 대상 없음 · 필수 속성 줄 빠짐 · 없는 열)
     넣지 않고 까닭을 짚는다 — 랩 DB의 수는 그대로다.
  5. 매핑 한 줄을 바꾸면(한계 줄 빼기 → clear → load) 질문 4의 답이 따라 바뀐다.
- 6. 이 폴더에서 draft로 스키마를 다시 뽑으면 look · load가 output/schema/를 넣는다고 밝히고, 같은 스키마면 다시 넣어도 늘지 않는다.
+ 6. 이 폴더에서 draft로 받은 초안의 표를 읽을 수 없으면 look은 그대로 받은 스키마(data/model/)를 쓴다. 다시 뽑으면 look · load가 output/schema/를 넣는다고 밝히고,
+    같은 스키마면 다시 넣어도 늘지 않는다.
  실전반 7. 09절 부탁이 하는 대로 extra/의 넓힌 판(스키마 표 넷 · 질문 목록 · 답안지)을 제자리(data/model/ · app/features/)에 넣으면 매핑 표를 고치기 전
     load는 계통 줄이 없다고 넣지 않고 멈춘다. 매핑 표에 계통 줄 · 질문 5 쿼리를 더해 load → 노드 · 관계는 늘지 않고 계통 속성(system)만 붙는다.
     add(extra/new_unit/) → 새 설비만큼 늘고 함께 쓰는 Model · Part는 그대로, 다섯 질문 모두 참값과 같다.
@@ -44,6 +54,7 @@ python reference/session2_feature_trials.py <실전반 ontology-lab.zip | graph-
 """
 from pathlib import Path
 import argparse
+import collections
 import contextlib
 import csv
 import html
@@ -56,6 +67,7 @@ import shutil
 import subprocess
 import sys
 import threading
+import types
 import zipfile
 
 HERE = Path(__file__).resolve().parent
@@ -70,6 +82,11 @@ from session2_project_trials import command      # noqa: E402 — 학생 조건(
 UTF8 = {'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1'}      # 시험이 랩 안에서 돌리는 제 코드(붙여 넣기 · DB 묻기) — 학생 명령이 아니다
 NO_KEY = '키가 없어 LLM에 보내지 않았어요'
 ALL_PATHS = '모두 스키마에 답할 길이 있어요'
+AGAIN = '같은 명령을 한 번 더 실행하면 LLM에게 새로 받습니다'      # 쓸 수 없는 초안을 처음 받았을 때 · 두 번 다 받았을 때 화면이 알리는 말(draft.py RETRY · USED_UP)
+USED_UP = '같은 글로 두 번 받았는데 제대로 된 초안이 오지 않았어요'
+# LLM을 부르는 줄 — 낸 영상(06-2 「draft.py의 218번째 줄이래요 … 바로 이 한 줄이에요」)과 웹 가이드 2-5 6번 사진 · 현장 대본이 이 줄을 짚는다. 줄이 밀리거나 부르는 줄이 둘이 되면
+# 학생의 Codex가 다른 자리를 댄다
+ASK_LINE = (218, '        reply = llm_client.ask(request)')
 
 
 # ───────────── 공통 ─────────────
@@ -271,6 +288,58 @@ def tried(folder, *args):
         return json.dumps(e.args[0], ensure_ascii=False)[-600:], False
 
 
+FAKE_KEY = 'trial-key-0000'
+Refuse = collections.namedtuple('Refuse', 'code message kind', defaults=('None',))      # fake_llm이 답 대신 돌려줄 거절 — HTTP 번호 · 서버가 적는 설명 · 종류
+CROWDED = Refuse(429, 'litellm.RateLimitError: AnthropicException - Number of concurrent requests has exceeded your rate limit', 'throttling_error')
+
+
+@contextlib.contextmanager
+def fake_llm():
+    """이 PC의 가짜 LLM 서버(OpenAI 호환) → llm. llm.replies에 넣어 둔 답(글 · (글, 끝난 까닭) · 거절 Refuse · 답 없이 연결을 끊는 None)을 차례로 돌려주고 마지막 답은 되풀이한다.
+    받은 요청은 llm.got에 쌓이고, llm.env는 그 서버에 닿는 .env 글이다. 돈이 들지 않는다."""
+    llm = types.SimpleNamespace(replies=[], got=[], env='')
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            llm.got.append(json.loads(self.rfile.read(int(self.headers['Content-Length']))))
+            reply = llm.replies.pop(0) if len(llm.replies) > 1 else llm.replies[0]
+            if reply is None:
+                self.close_connection = True
+                return
+            if isinstance(reply, Refuse):
+                body = json.dumps({'error': {'type': reply.kind, 'message': reply.message, 'code': str(reply.code)}}).encode('utf-8')
+            else:
+                text, finish = reply if isinstance(reply, tuple) else (reply, 'stop')
+                body = json.dumps({'model': 'fake', 'choices': [{'finish_reason': finish, 'message': {'content': text}}]}).encode('utf-8')
+            self.send_response(reply.code if isinstance(reply, Refuse) else 200)
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    llm.env = f'OPENAI_BASE_URL=http://127.0.0.1:{server.server_port}/v1\nLLM_API_KEY={FAKE_KEY}\nLLM_MODEL=coding\n'
+    try:
+        yield llm
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def either(folder, *args):
+    """학생 명령 하나 → 화면 글. 끝 코드를 가리지 않는다(화면과 보낸 횟수로 재는 확인이 쓴다). 글자표 문제는 그대로 멈춘다."""
+    try:
+        return run(folder, *args)
+    except AssertionError as e:
+        if not isinstance(e.args[0][2], int):
+            raise
+        SCREENS.append((folder.name, 'python ' + ' '.join(args), e.args[0][3]))
+        return e.args[0][3]
+
+
 # ───────────── 설계 랩 ─────────────
 def reply_of(texts, fence=True):
     """스키마 표 넷 {파일 이름: 글} → 수업 모델이 낼 답(run.py 맨 위 설명의 JSON 꼴). fence면 앞 말과 ```json 울타리를 붙인다(모델이 흔히 그렇게 답한다)."""
@@ -386,6 +455,12 @@ def design(archive, integrated, out, book):
     look = run(folder, 'run.py', '--no-open')
     book.check('1 받은 그대로 원자료 표 보기', '받은 원자료 표' in look.splitlines()[0], look.splitlines()[:1])
     guide_shown(book, 'ontology', '01', look, page)
+    parts = {name: look.split(f'[{name} — ', 1)[1].split('\n[', 1)[0].splitlines()[1:] for name in A.DD.SIZE}      # 표마다 제목 줄 아래 — 값 줄과 안내
+    seen = {name: (sum('│' in line for line in lines), any('앞의 3줄만 보입니다' in line for line in lines)) for name, lines in parts.items()}
+    book.check('1 짧은 표(다섯 줄까지)는 다 보이고 긴 표만 「앞의 3줄만」', seen == {name: (size, False) if size <= 5 else (3, True) for name, size in A.DD.SIZE.items()}, seen)
+    source = (folder / 'app/utils/draft.py').read_text(encoding='utf-8')
+    calls = [(n, line) for n, line in enumerate(source.splitlines(), 1) if 'llm_client.ask(' in line]
+    book.check('1 LLM을 부르는 줄이 낸 영상 · 사진이 짚는 그 줄에 하나', calls == [ASK_LINE], calls)
     stub = run(folder, 'run.py', 'draft', '--no-open', ok=False)
     book.check('1 빈 기능으로 draft → 그 파일:줄', 'app/features/draft_schema.py:' in stub and 'NotImplementedError' in stub, lines_with(stub, 'draft_schema.py'))
     broken = out / 'utf8-selftest'
@@ -501,6 +576,203 @@ def design(archive, integrated, out, book):
     _, five, _ = draft_with(folder, reply_of(A.schema(True)))
     book.check(f'8 실전반 질문 5 → 다섯 질문 모두 길 있음 · 계통 속성 {A.SYSTEM}', f'질문 5개 {ALL_PATHS}' in five and A.SYSTEM in five, five.splitlines()[:1])
     guide_shown(book, 'ontology', '10', five, extra_page)
+    reask(base, out, book)
+
+
+def reask(base, out, book):
+    """9 — 쓸 수 없는 초안을 받은 뒤 같은 명령을 다시 치면 새로 묻는가, 멀쩡한 초안 뒤에는 묻지 않는가. base = ZIP을 푼 그대로의 랩 폴더."""
+    three = drop(drop(A.schema(), 'properties.csv', ('Asset,installed,',)), 'paths.csv', ('4,',))
+    good = reply_of(three)
+    kinds = lambda word: reply_of(three | {'properties.csv': three['properties.csv'].replace(',글자,', f',{word},')})
+    unread, broken = kinds('문장'), '```json\n{"클래스": [{"이름": "Asset",}]\n```'
+    done = f'질문 3개 {ALL_PATHS}'
+    schema = lambda folder: {p.name: p.read_bytes() for p in (folder / 'output/schema').glob('*.csv')}
+
+    def start(name, llm, numbers=(1, 2, 3)):
+        folder = out / name
+        shutil.copytree(base, folder)
+        write(folder, {'app/features/draft_schema.py': A.DRAFT_SCHEMA, 'app/features/criteria.md': A.CRITERIA, '.env': llm.env})
+        ask(folder, numbers)
+        llm.got.clear()
+        return folder
+
+    def ask(folder, numbers):
+        write(folder, {'app/features/questions.md': questions_of(numbers), 'app/features/expected.csv': only_numbers(A.expected_csv(False), numbers)})
+
+    def draft(folder, llm):
+        text = either(folder, 'run.py', 'draft', '--no-open')
+        return text, len(llm.got)
+
+    with fake_llm() as llm:
+        for where, name, bad, mark in (('kind', '자료형을 읽을 수 없는 답', unread, '읽을 수 없는 줄'), ('json', 'JSON이 깨진 답', broken, '스키마 표로 옮기지 못했어요'),
+                                       ('path', '답할 길이 없는 질문이 있는 답', reply_of(drop(three, 'properties.csv', ('Part,name,',))), '질문 3에 답할 길이 없어요'),
+                                       ('cut', '길이 한도에서 잘린 답', (good[:500], 'length'), '길이 한도에서 잘려'),
+                                       ('empty', '서버가 걸러 내 빈 답', ('', 'content_filter'), '스키마 표로 옮기지 못했어요')):
+            folder = start(f'reask-{where}', llm)
+            llm.replies = [bad, good]
+            (first, one), kept = draft(folder, llm), schema(folder)
+            (second, two), (third, still) = draft(folder, llm), draft(folder, llm)
+            readable = '답할 길' in mark      # 표를 다 읽을 수 있는 초안은 output/schema/에 두고, 새 초안을 그것과 견준다
+            book.check(f'9 {name} → 까닭과 「한 번 더 실행하면 새로 받는다」 · 같은 명령이 새로 묻고 · 그 뒤로는 받아 둔 답',
+                       mark in first and AGAIN in first and done in second and done in third and (one, two, still) == (1, 2, 2)
+                       and bool(kept) == readable and ('직전 초안' in second) == readable, {'보낸 횟수': (one, two, still), '첫 화면': first.splitlines()[:6], '둘째 화면': second.splitlines()[:4]})
+
+        folder = start('reask-twice', llm)
+        llm.replies = [unread, unread, good]
+        (first, one), (second, two), (third, still) = draft(folder, llm), draft(folder, llm), draft(folder, llm)
+        book.check('9 두 번 다 쓸 수 없는 답 → 글을 고치라고 알리고, 같은 명령은 더 보내지 않고 그 까닭을 다시 보임', AGAIN in first and USED_UP in second and USED_UP in third
+                   and AGAIN not in second + third and all('자료형을 읽지 못했어요: `문장`' in t and 'criteria.md' in t for t in (second, third)) and (one, two, still) == (1, 2, 2),
+                   {'보낸 횟수': (one, two, still), '셋째 화면': third.splitlines()[:6]})
+        write(folder, {'app/features/criteria.md': A.CRITERIA + '- 자료형은 글자 · 수 · 날짜 가운데 하나로만 적는다.\n'})
+        fourth, last = draft(folder, llm)
+        carried = '## 직전 초안' in json.dumps(llm.got[-1], ensure_ascii=False)
+        book.check('9 그 뒤 기준을 고치면 새로 받음 · 읽을 수 없던 초안을 「직전 초안」으로 싣지 않음', done in fourth and last == 3 and not carried and '직전 초안' not in fourth,
+                   {'보낸 횟수': last, '직전 초안을 실음': carried, '첫 줄': fourth.splitlines()[:3]})
+
+        folder = start('reask-empty-twice', llm)
+        llm.replies = [('', 'content_filter')]
+        draft(folder, llm)
+        draft(folder, llm)
+        third, still = draft(folder, llm)
+        book.check('9 두 번 다 빈 답 → 더 보내지 않고 같은 말로 글을 고치라고 알림', 'LLM에 보내지 못했어요' in third and USED_UP in third and still == 2, {'보낸 횟수': still, '화면': third.splitlines()[:4]})
+
+        # 새로 묻기로 하고 보내는 데 실패해도(서버에 닿지 못함) 다음 실행이 새로 묻는다
+        folder = start('reask-server-down', llm)
+        llm.replies = [unread, good]
+        draft(folder, llm)
+        write(folder, {'.env': re.sub(r'127\.0\.0\.1:\d+', '127.0.0.1:9', llm.env)})
+        down, _ = draft(folder, llm)
+        write(folder, {'.env': llm.env})
+        up, sent = draft(folder, llm)
+        book.check('9 새로 묻다가 서버에 닿지 못함 → 까닭을 알리고, 다음 실행이 새로 받음', '모델 서버에 닿지 못했습니다' in down and done in up and sent == 2,
+                   {'보낸 횟수': sent, '닿지 못한 화면': down.splitlines()[:4]})
+
+        folder = start('reask-after-good', llm)
+        llm.replies = [good, reply_of({n: t.replace(',글자,', ',문장,') if n == 'properties.csv' else t for n, t in A.schema().items()}), reply_of(A.schema())]
+        (first, one), (same, reused), kept = draft(folder, llm), draft(folder, llm), schema(folder)
+        book.check('9 멀쩡한 답 → 다시 쳐도 보내지 않음', done in first and done in same and (one, reused) == (1, 1), {'보낸 횟수': (one, reused)})
+        ask(folder, (1, 2, 3, 4))
+        (bad, two), left, (full, three_sent) = draft(folder, llm), schema(folder), draft(folder, llm)
+        after = full.split('직전 초안과 달라진 곳', 1)[-1].splitlines()[:4]
+        book.check('9 앞 초안이 있을 때 읽을 수 없는 답 → output/schema/는 앞 초안 그대로 · 새로 받은 초안은 그것과 견줌', '읽을 수 없는 줄' in bad and left == kept
+                   and f'질문 4개 {ALL_PATHS}' in full and (two, three_sent) == (2, 3) and [line for line in after if '없음' in line] == [line for line in after if 'installed' in line] != [],
+                   {'보낸 횟수': (two, three_sent), '달라진 곳': after})
+
+        # 앞 판(v108까지)의 코드로 만들다 만 폴더 — 읽을 수 없는 표가 output/schema/와 draft_sent.json에 남아 있고 그 답의 기록은 usable이다
+        folder = start('reask-old-folder', llm)
+        llm.replies = [unread, good]
+        draft(folder, llm)
+        side = next((folder / 'output/model_responses').glob('*/'), None)      # 새 판이 그 답의 기록 옆에 둔 표(앞 판의 코드로 돌리면 없다)
+        if side:
+            shutil.move(side, folder / 'output/schema')
+            own(folder, "import sys, json; sys.path.insert(0, '.'); from app.utils import draft as D; r = D.make_request(); "
+                        "D.SENT_FILE.write_text(json.dumps({'own': D.to_send(r, None)[2], 'kept': False, 'request': D.with_format(r)}, ensure_ascii=False), encoding='utf-8')")
+        old, sent = draft(folder, llm)
+        book.check('9 앞 판의 코드로 만들다 만 폴더(읽을 수 없는 표 · 보낸 글 기록) → 멈추지 않고 새로 받음', done in old and sent == 2 and '달라진 곳은 견주지 않았어요' in old and '문장' not in old,
+                   {'보낸 횟수': sent, '화면': old.splitlines()[:6]})
+
+        folder = start('reask-word', llm)
+        llm.replies = [kinds('글')]
+        word, _ = draft(folder, llm)
+        book.check('9 자료형을 「글」로 적은 답 → 글자로 읽음', done in word, word.splitlines()[:4])
+
+        # 자가시험 — 새로 묻게 하는 줄을 지운 사본에서는 같은 명령이 틀린 답을 되풀이한다. 위 확인이 그것을 잡아야 한다
+        folder = start('reask-selftest', llm)
+        code = (folder / 'app/utils/draft.py').read_text(encoding='utf-8')
+        line = '    forget_bad_answer(request, questions)\n'
+        (folder / 'app/utils/draft.py').write_text(code.replace(line, ''), encoding='utf-8', newline='\n')
+        llm.replies = [unread, good]
+        draft(folder, llm)
+        repeated, sent = draft(folder, llm)
+        book.check('9 자가시험 — 새로 묻게 하는 줄을 지운 사본은 틀린 답을 되풀이함(위 확인이 결함을 잡음)', code.count(line) == 1 and done not in repeated and sent == 1,
+                   {'그 줄': code.count(line), '보낸 횟수': sent})
+
+        # 10 — 반 전체가 한꺼번에 보내 거절당할 때. 쉬는 시간만 시험에서 짧게 바꾸고 횟수는 받은 그대로 둔다
+        def crowded(name, waits=None):
+            folder = start(name, llm)
+            path = folder / 'app/utils/llm_client.py'
+            code = path.read_text(encoding='utf-8')
+            (line,) = re.findall(r'(?m)^WAITS = \(.*\)$', code)
+            path.write_text(code.replace(line, f'WAITS = {waits if waits is not None else (0.02,) * times}'), encoding='utf-8', newline='\n')
+            return folder
+
+        times = len(re.search(r'(?m)^WAITS = \((.*)\)$', (base / 'app/utils/llm_client.py').read_text(encoding='utf-8'))[1].split(','))
+        waited = lambda text: text.count('초 뒤에 저절로 다시 보냅니다(다시 보내기 ')
+        kept = lambda folder: len(list((folder / 'output/model_responses').glob('*.json')))
+        busy = '서버가 지금 이 키의 요청을 받지 않습니다'
+
+        folder = crowded('crowd-then-good')
+        llm.replies = [CROWDED, CROWDED, good]
+        text, sent = draft(folder, llm)
+        book.check('10 자리가 없다는 거절(429) 두 번 뒤 답 → 명령 하나로 초안까지 · 쉬는 동안 알림 두 줄 · 기록은 답을 받은 것 하나', done in text and waited(text) == 2 and '한꺼번에 몰려' in text
+                   and (sent, kept(folder)) == (3, 1), {'보낸 횟수': sent, '기록': kept(folder), '화면': text.splitlines()[:5]})
+
+        folder = crowded('crowd-server-busy')
+        llm.replies = [Refuse(code, 'temporarily unavailable') for code in (500, 502, 503, 504, 529)] + [good]
+        text, sent = draft(folder, llm)
+        book.check('10 서버가 잠깐 못 받은 것(500 · 502 · 503 · 504 · 529) 뒤 답 → 저절로 다시 보내 초안까지', done in text and waited(text) == 5 and '잠깐 요청을 받지 못해' in text and sent == 6,
+                   {'보낸 횟수': sent, '화면': text.splitlines()[:3]})
+
+        folder = crowded('crowd-always')
+        llm.replies = [CROWDED]
+        text, sent = draft(folder, llm)
+        none = kept(folder)
+        llm.replies = [good]
+        later, _ = draft(folder, llm)
+        book.check('10 거절이 끝내 풀리지 않음 → 정한 횟수만 다시 보내고 까닭을 알리며 멈춤 · 나중에 같은 명령을 치면 받음', busy in text and '1분 뒤 다시 실행' in text and waited(text) == times
+                   and (sent, none) == (times + 1, 0) and done in later, {'보낸 횟수': sent, '기록': none, '끝 화면': text.splitlines()[-4:]})
+
+        now = {}
+        for name, refuse, say in (('돈 한도(429)', Refuse(429, 'Budget has been exceeded! Current cost: 3.0, Max budget: 3.0', 'budget_exceeded'), busy),
+                                  ('돈 한도(422 — 지금 중계)', Refuse(422, 'ExceededBudget: over budget', 'budget_exceeded'), busy),
+                                  ('다른 서비스의 요금 한도', Refuse(429, 'You exceeded your current quota, please check your plan', 'insufficient_quota'), busy),
+                                  ('틀린 키', Refuse(401, 'Authentication Error, Invalid proxy server token passed', 'auth_error'), '받은 키와 다릅니다'),
+                                  ('틀린 주소', Refuse(404, 'Not Found'), '서버 주소와 다릅니다')):
+            folder = crowded(f'crowd-stop-{refuse.code}-{len(now)}')
+            llm.replies = [refuse, good]
+            text, sent = draft(folder, llm)
+            now[name] = say in text and waited(text) == 0 and sent == 1
+        book.check('10 기다려도 풀리지 않는 거절(돈 한도 · 키 · 접속 주소) → 쉬지 않고 바로 까닭을 알리고 멈춤', all(now.values()), now)
+
+        folder = crowded('crowd-not-counted')
+        llm.replies = [CROWDED, unread, CROWDED, CROWDED, good]
+        (first, one), (second, two) = draft(folder, llm), draft(folder, llm)
+        book.check('10 거절은 「같은 글 두 번」에 세지 않음 — 거절 · 쓸 수 없는 답 · 거절 두 번 · 멀쩡한 답', AGAIN in first and done in second and (one, two, kept(folder)) == (2, 5, 2),
+                   {'보낸 횟수': (one, two), '기록': kept(folder)})
+
+        folder = crowded('crowd-cut-off')
+        llm.replies = [None]
+        text, sent = draft(folder, llm)
+        book.check('10 답 없이 연결을 끊는 서버 → 까닭을 알리고 멈춤(파이썬 오류 글이 아님)', '모델 서버에 닿지 못했습니다' in text and 'Traceback' not in text, text.splitlines()[:4])
+
+        rests = json.loads(own(start('crowd-rests', llm), RESTS).strip().splitlines()[-1])
+        sums = [sum(r) for r in rests]
+        book.check('10 받은 그대로의 쉬는 시간 — 모두 더해 1분에서 2분 사이 · 서른 사람이 저마다 다름', all(len(r) == times for r in rests) and 55 <= min(sums) and max(sums) <= 120
+                   and len({round(r[0], 2) for r in rests}) >= 20, {'횟수': times, '모두 더한 초': (round(min(sums)), round(max(sums))), '첫 쉼(초)': sorted(round(r[0], 1) for r in rests)[::6]})
+
+        # 자가시험 — 다시 보내지 않게 한 사본은 거절 한 번에 멈춘다. 위 확인이 그것을 잡아야 한다
+        folder = crowded('crowd-selftest', waits=())
+        llm.replies = [CROWDED, CROWDED, good]
+        text, sent = draft(folder, llm)
+        book.check('10 자가시험 — 다시 보내지 않게 한 사본은 거절 한 번에 멈춤(위 확인이 결함을 잡음)', done not in text and busy in text and sent == 1, {'보낸 횟수': sent})
+
+
+# 받은 그대로의 WAITS로 서른 사람이 끝까지 거절당할 때 저마다 쉬는 시간 — 실제로 쉬지는 않는다
+RESTS = '''import io, json, sys, urllib.error
+sys.path.insert(0, '.')
+from app.utils import llm_client as L
+rests = []
+def refused(request, timeout):
+    raise urllib.error.HTTPError('http://x', 429, 'Too Many Requests', {}, io.BytesIO(b'{}'))
+L.open_url, L.time.sleep = refused, lambda seconds: rests[-1].append(seconds)
+for _ in range(30):
+    rests.append([])
+    try:
+        L.send({}, {'OPENAI_BASE_URL': 'http://x', 'LLM_API_KEY': 'k'})
+    except SystemExit:
+        pass
+print(json.dumps(rests))
+'''
 
 
 # ───────────── 그래프 랩 ─────────────
@@ -633,6 +905,34 @@ def graph_steps(folder, book, archive, integrated):
                and shown == sum(len(A.VALUES[n]) for n in A.numbers(practical)), {'보인 물을 값 수': shown, '질문': result})
     guide_shown(book, 'graph', '07', asked, page)
 
+    # 약한 모델의 Codex가 실제로 쓴 쿼리 파일 꼴 셋(가이드 부탁 글 그대로, 2026-12-28) — 하나를 빠뜨린 것으로 나머지 질문까지 막히지 않아야 한다
+    written = answer['questions.cypher']
+    at = re.search(r'(?m)^// 질문 1\b', written).start()
+    listed = (folder / 'app/features/questions.md').read_text(encoding='utf-8')
+    shape = lambda text: [re.sub(r'(questions\.cypher):\d+(~\d+)?', r'\1', line) for line in text.splitlines() if line.strip()]
+    looks = {}
+    for name, form in (('쿼리 끝의 ;를 모두 빠뜨림', written.replace(';\n', '\n')), ('질문 목록을 쿼리 앞에 옮겨 적음', f'{written[:at]}{listed}\n{written[at:]}')):
+        write(folder, {'app/features/questions.cypher': form})
+        looks[name] = shape(run(folder, 'run.py', 'ask', '--no-open'))
+    above = [line for line in looks['질문 목록을 쿼리 앞에 옮겨 적음'] if '줄보다 위에 적은 글은 보내지 않았어요' in line]
+    book.check('3 쿼리 끝의 ;를 모두 빠뜨려도 · 질문 목록이 쿼리 앞에 섞여도 네 질문의 답이 그대로(섞인 글은 보내지 않았다고 알림)', written.count(';\n') == 4 and len(above) == 1
+               and looks['쿼리 끝의 ;를 모두 빠뜨림'] == shape(asked) and [x for x in looks['질문 목록을 쿼리 앞에 옮겨 적음'] if x not in above] == shape(asked), above)
+    write(folder, {'app/features/questions.cypher': re.sub(r'(?m)^// 질문 \d+.*\n', '', written)})
+    unnamed = run(folder, 'run.py', 'ask', '--no-open', ok=False)
+    book.check('3 번호 줄 없이 쿼리만 적음 → 어느 질문의 것인지 적은 줄이 없다고, Codex에게 무엇을 부탁할지 알림', '쿼리는 4개 있는데' in unnamed and '「// 질문 1」처럼 질문 번호를 적은 줄' in unnamed,
+               unnamed.splitlines()[:3])
+    # 자가시험 — 다음 번호 줄에서 끝내지 않는 사본은 ;를 빠뜨린 파일에서 뒤의 질문을 잃는다
+    write(folder, {'app/features/questions.cypher': written.replace(';\n', '\n')})
+    waiting = folder.with_name(folder.name + '-semicolon')
+    shutil.copytree(folder, waiting, ignore=shutil.ignore_patterns('__pycache__', 'output'))
+    code = (waiting / 'app/utils/graphlab.py').read_text(encoding='utf-8')
+    line = '        if QUESTION_HEAD.match(raw):\n            close()\n'
+    (waiting / 'app/utils/graphlab.py').write_text(code.replace(line, ''), encoding='utf-8', newline='\n')
+    lost = run(waiting, 'run.py', 'ask', '--no-open')
+    shutil.rmtree(waiting)
+    book.check('3 자가시험 — ;만 기다리는 사본은 ;를 빠뜨린 파일에서 뒤의 질문을 잃음(위 확인이 결함을 잡음)', code.count(line) == 1 and '쿼리가 없는 질문: 2, 3, 4' in lost, lines_with(lost, '쿼리가 없는')[:1])
+    write(folder, {'app/features/questions.cypher': written})
+
     # 학교 · 회사망 프록시 — 이 PC 안 랩 DB(127.0.0.1)로 가는 요청(db 준비 확인 · load · ask의 쿼리)은 프록시를 거치지 않아야 닿는다
     with proxied() as seen:
         steps = {args[1]: tried(folder, *args) for args in (('run.py', 'db', '--no-open'), ('run.py', 'load', '--no-open'), ('run.py', 'ask', '--no-open'))}
@@ -689,6 +989,13 @@ def graph_steps(folder, book, archive, integrated):
     run(folder, 'run.py', 'load', '--no-open')
     book.check('5 원래 매핑으로 clear → load → 처음 수로', counts(folder) == first, counts(folder))
 
+    with fake_llm() as llm:      # 읽을 수 없는 초안은 output/schema/에 들지 않아, 넣는 스키마가 받은 것 그대로다
+        llm.replies = [reply_of({n: t.replace(',글자,', ',문장,') for n, t in A.schema(practical).items()})]
+        write(folder, {'.env': llm.env})
+        unread = either(folder, 'run.py', 'draft', '--no-open')
+        still = either(folder, 'run.py', '--no-open')
+    book.check('6 이 폴더에서 받은 초안의 표를 읽을 수 없으면 → 넣는 스키마는 받은 것(data/model/) 그대로', '읽을 수 없는 줄' in unread and AGAIN in unread
+               and still.splitlines()[0].startswith('[넣는 스키마] data/model/'), unread.splitlines()[2:4] + still.splitlines()[:1])
     shutil.copy(folder / '.env.example', folder / '.env')
     draft_with(folder, reply_of(A.schema(practical)))
     look2 = run(folder, 'run.py', '--no-open')

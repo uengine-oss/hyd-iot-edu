@@ -122,11 +122,6 @@ FORM_SWAPS = (
      "        body['response_format'] = {'type': 'json_schema', 'json_schema': {'name': 'answer', 'strict': True, 'schema': form}}\n"
      "    return body\n"),
     ('def _reason(error):\n', 'FORM_WORDS = (\'response_format\', \'json_schema\', \'structured\', \'output_format\', \'output_config\')      # 받을 형식 탓에 거절한 글에 나오는 말\n\n\ndef _reason(error, form=False):\n'),
-    ("        detail = json.loads(error.read().decode('utf-8')).get('error') or {}\n    except ValueError:\n",
-     "        detail = json.loads(error.read().decode('utf-8'))\n"
-     "        detail = (detail[0] if isinstance(detail, list) else detail).get('error') or {}      # 오류를 목록에 담아 보내는 서비스도 있다\n"
-     "        detail = detail if isinstance(detail, dict) else {'message': detail}\n"
-     "    except (ValueError, AttributeError, IndexError):\n"),
     ("    if error.code == 404:\n",
      "    if form and any(word in message.lower() for word in FORM_WORDS):\n"
      "        return (f'지금 쓰는 LLM이 받을 형식(JSON 스키마)을 함께 넘긴 요청을 받지 않았습니다 — {message[:200]}. 개인 키를 쓰고 있으면, 구조화 출력(structured outputs)을 '\n"

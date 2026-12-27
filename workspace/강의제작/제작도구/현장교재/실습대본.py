@@ -3,11 +3,12 @@
 - `… 실습 대본 (탭용).pdf` — 태블릿에서 한 장씩 넘겨 본다. 종이로 뽑아도 된다
 같은 폴더에 학생이 받는 현장 교재(단추가 든 판)를 담고, 실습자료를 `연습용/`과 `수업용/`으로 두 벌, 완성본을 `완성본/`에 풀어 준다. 연습한 폴더에는 답이 채워져 수업에서 다시 쓸 수 없다. 이미 있는 폴더는 강사가 쓰던 것이라 건드리지 않는다.
 
-쓰는 법: <py> 실습대본.py <벌> <통합반|실전반> <현장 회> <나갈 폴더>      나갈 폴더는 강사 바탕화면의 `<반> 현장 N회 실습`. 저장소 안에 두면 Codex가 이 저장소의 규칙 파일까지 읽는다
-원고는 `<벌>/실습대본/<실습 번호>.txt`(그 벌의 실습 장마다 하나)와, 처음 해 보는 강사가 맨 먼저 따라 할 `연습.txt`(끝나면 첫 실습으로 이어진다), 연습을 마친 뒤 볼 `준비.txt`다. 줄 머리가 뜻을 정한다.
+쓰는 법: <py> 실습대본.py <벌> <통합반|실전반> <현장 회> <나갈 폴더> [--키 <학생 키 파일> <예비 키 파일>]      나갈 폴더는 강사 바탕화면의 `<반> 현장 N회 실습`. 저장소 안에 두면 Codex가 이 저장소의 규칙 파일까지 읽는다
+        키를 주는 실습이 있으면 `--키`로 그 반 키가 든 파일(`작업/_로컬/`의 `LLM_API_KEY=…`)을 준다. 게시판에 붙일 글을 `키 (빔에 열지 마세요)/`에 두고(창의 F6이 누를 때 읽는다), `수업용/` 폴더에 강사가 쓸 .env를 넣어 둔다. 대본과 PDF에는 키가 들어가지 않는다
+원고는 `<벌>/실습대본/<실습 번호>.txt`(그 벌의 실습 장마다 하나)와 `준비.txt`(교실에 가서 볼 것)다. 처음 해 보는 강사가 맨 먼저 따라 할 `연습.txt`가 있으면 그것이 맨 앞에 놓이고 준비는 맨 뒤로 간다. 연습은 `( 이어서 )`로 끝나 첫 실습으로 바로 이어진다. 연습이 없으면 준비가 맨 앞이고, 다 보면 첫 화면으로 나온다(이론이 먼저라 창을 닫아 두었다가 다시 켠다). 줄 머리가 뜻을 정한다.
   `# 번호 이름`  `## 단계 번호와 이름 | 알림`(번호와 이름은 웹 가이드와 같아야 한다. 알림이 「추가 단계」로 시작하면 실전반만)
   `@ 사진 설명`  장면 하나의 시작. 가이드 사진의 설명 앞부분을 적는다(다른 가이드의 사진은 `[2-8] …`, 그 단계의 표와 그림은 `표` · `그림`(둘째 것은 `표 2`), 가이드에 없는 화면은 원고 옆 `사진/`에 두고 `사진/<파일>.png 설명`, 사진이 없으면 `-`). 가이드 설명이 앞 사진에 기대어 혼자서는 뜻이 안 서면 `가이드 설명 => 보일 설명`. 사진이 더 있으면 다음 줄에 `+ 사진 설명`
-  `> 할 일`(말하기 전에)  `~ 할 일`(말하는 사이에 — 보내기, 치기, 기다리기. 적힌 차례대로 하고 읽으면 되게 그 자리에 둔다)  `= 복사할 것`(부탁(그 단계의 둘째 글은 `부탁 2`) · 쿼리, 아니면 명령이나 찾을 글 그대로 — 가이드에 있는 글이어야 한다. 가이드에 없는 명령은 `=! …`)  나머지 줄은 읽을 말, `**굵게**`는 형광펜
+  `> 할 일`(말하기 전에)  `~ 할 일`(말하는 사이에 — 보내기, 치기, 기다리기. 적힌 차례대로 하고 읽으면 되게 그 자리에 둔다)  `= 복사할 것`(부탁(그 단계의 둘째 글은 `부탁 2`) · 쿼리, 아니면 명령이나 찾을 글 그대로 — 가이드에 있는 글이어야 한다. 가이드에 없는 명령은 `=! …`, 대본에 적어 둘 수 없는 키 글은 창 옆의 파일 `=@ 폴더/파일.txt | 단추 이름`)  `* 할일 | 창에 적을 글 | 탭용에 적을 글` 누르면 창이 해 주는 일(`대본창_틀.pyw`의 `켜기` · `키넣기`)  나머지 줄은 읽을 말, `**굵게**`는 형광펜
   `? 막힌 모습 | 할 일`  `( 끝 )` 여기서 교재로 돌려준다  `( 이어서 )` 교재 한 장에 실습이 둘일 때 앞 실습의 끝 — 빔을 켜 둔 채 다음 실습으로 간다  `( 정리로 )` 추가 단계를 마치고 정리 장으로 돌아간다  `( 쉼 )` 쉬는 시간 — 이 장면에 있는 동안은 대본 창이 몇 분째인지 세지 않는다
 읽을 말에 든 영어 이름은 그 이름이 처음 나오는 자리에 읽는 소리를 작게 달아 준다(`읽는법.json`). 표에 없는 이름이 있으면 멈추니 표에 더한다.
 학생은 가이드와 실습자료를 현장 교재 실습 쪽의 단추로 연다(온라인 게시물을 하나씩 찾아가지 않는다). 그래서 실습마다 그 쪽을 띄우고 시작하고, 말에 적은 교재 쪽 번호가 실제와 다르면 멈춘다. 그 쪽의 그림은 내는 판에서 뽑아 `사진/교재_N쪽.png`로 둔다.
@@ -22,6 +23,7 @@ import json
 import re
 import shutil
 import sys
+import time
 import zipfile
 from pathlib import Path
 from PIL import Image
@@ -53,11 +55,13 @@ def 원고읽기(p):
         if l.startswith('## '):
             단계, _, 알림 = (x.strip() for x in l[3:].partition('|'))
             장 = None
-        elif l.startswith('@ ') or l.startswith('? ') and 장 is None:
+        elif l.startswith('@ ') or l.startswith(('? ', '* ')) and 장 is None:
             장 = dict(줄=n, 단계=단계, 알림=알림, 추가=알림.startswith('추가 단계'), 사진=[l[2:]] if l[0] == '@' and l != '@ -' else [], 할일=[], 복사=[], 말=[], 막힘=[], 끝=False, 이어서=False, 정리로=False, 쉼=False)
             장면들.append(장)
             if l[0] == '?':
                 장['막힘'].append([x.strip() for x in l[2:].split('|')])
+            if l[0] == '*':
+                장['할일'].append(tuple(x.strip() for x in l[2:].split('|')))
         elif not l:
             continue
         elif 장 is None:
@@ -66,10 +70,12 @@ def 원고읽기(p):
             장['사진'].append(l[2:])
         elif l.startswith('> '):
             장['할일'].append(l[2:])
+        elif l.startswith('* '):
+            장['할일'].append(tuple(x.strip() for x in l[2:].split('|')))
         elif l.startswith('~ '):
             장['말'].append(('일', l[2:]))
-        elif l.startswith('= ') or l.startswith('=! '):
-            장['복사'].append(l[2:] if l[1] == ' ' else '!' + l[3:])
+        elif l.startswith(('= ', '=! ', '=@ ')):
+            장['복사'].append(l[2:] if l[1] == ' ' else l[1] + l[3:])
         elif l.startswith('? '):
             장['막힘'].append([x.strip() for x in l[2:].split('|')])
         elif l in ('( 끝 )', '( 이어서 )', '( 정리로 )', '( 쉼 )'):
@@ -160,6 +166,9 @@ def 복사할것(g, 단계번호, 것, 어디):
     for x in 것:
         if x[0] == '!':
             x = 글 = x[1:]
+        elif x[0] == '@':
+            파일, x = (t.strip() for t in x[1:].split('|'))
+            글 = 파일.split('/')
         elif re.fullmatch(r'부탁(?: \d)?', x):
             접힌 = [t for 접힘, t in 칸들 if 접힘]
             n = int(x[2:] or 1) - 1
@@ -217,7 +226,8 @@ def 모으기(벌, 반, 가):
     def 혼자볼것(파일):
         번호, 이름, 장면들 = 원고읽기(폴더 / 파일)
         답.append(dict(번호=번호, 이름=이름, 장=None, 가=None, 장면=장면들))
-    혼자볼것('연습.txt')
+    연습 = (폴더 / '연습.txt').is_file()
+    혼자볼것('연습.txt' if 연습 else '준비.txt')
     교재 = 원고틀.읽기(벌).장들
     가.미리(dict.fromkeys(b for 장 in 교재 if 장.get('구분') == '실습' for b in re.findall(r'\d+-\d+', 장.get('가이드', ''))))
     for n, 장 in enumerate(교재, 1):
@@ -236,13 +246,14 @@ def 모으기(벌, 반, 가):
             if [k for x in 장면들 for k in ('끝', '이어서') if x[k]] != [끝맺음]:
                 멈춤(f'{p.name} 교재 {n}장의 실습 {" · ".join(번호들)} 가운데 {b}라서 `( {끝맺음} )`이 꼭 한 번 있어야 한다')
             답.append(dict(번호=번호, 이름=이름, 장=n, 가=g, 장면=장면들, 첫=b == 번호들[0], 끝=b == 번호들[-1]))
-    혼자볼것('준비.txt')
+    if 연습:
+        혼자볼것('준비.txt')
     어긋남, 자료 = [], set()
     for x in 답:
         받는것 = re.findall(r'\d+-\d+', 교재[x['장'] - 1].get('자료', '')) if x['장'] else []
         자료 = 폴더속(반, x['번호']) or next((폴더속(반, b) for b in 받는것 if x['첫']), None) or 자료      # 자기 자료가 없는 실습은 교재가 받으라는 폴더(2-5는 2-4)나 앞 실습의 폴더를 쓴다
         # 정리 장의 첫 장면에서 추가 단계로 갔다가, 추가 단계를 마치면 그 장면으로 돌아온다
-        정리 = next((i for i, y in enumerate(x['장면']) if y['단계'] == next((z['단계'] for z in x['장면'] if z['끝'] or z['이어서']), None)), None)
+        정리 = next((i for i, y in enumerate(x['장면']) if y['단계'].startswith('정리')), None)
         추가 = next((i for i, y in enumerate(x['장면']) if y['추가']), None)
         for i, 장 in enumerate(x['장면']):
             장['갈곳'] = 정리 if 장['정리로'] else 추가 if i == 정리 else None
@@ -259,10 +270,11 @@ def 모으기(벌, 반, 가):
                     맞추기()
                 except SystemExit as e:
                     어긋남.append(str(e))
-            for 쪽 in re.findall(r'(\d+)쪽', ' '.join([*장['할일'], *(t if isinstance(t, str) else t[1] for t in 장['말']), *장['사진']])):
+            할일 = [t if isinstance(t, str) else t[1] for t in 장['할일']]
+            for 쪽 in re.findall(r'(\d+)쪽', ' '.join([*할일, *(t if isinstance(t, str) else t[1] for t in 장['말']), *장['사진']])):
                 if x['장'] and int(쪽) != x['장']:
                     어긋남.append(f'{어디} 교재 {쪽}쪽이라는데 이 실습은 교재 {x["장"]}쪽이다')
-            for f in re.findall(r'(?<![\w./])[\w]+\.(?:csv|md|py|json|cypher)\b', ' '.join(장['할일'] + [t[1] for t in 장['말'] if t[0] == '일'])):
+            for f in re.findall(r'(?<![\w./])[\w]+\.(?:csv|md|py|json|cypher)\b', ' '.join(할일 + [t[1] for t in 장['말'] if t[0] == '일'])):
                 if x['가'] and f not in x['가']['글'] and f not in 자료:
                     어긋남.append(f'{어디} 파일 {f}가 가이드에도 실습자료에도 없다')
     if 어긋남:
@@ -300,7 +312,7 @@ def 탭말(t):
     """탭용에는 창의 단추도 시계도 없다."""
     for a, b in ((r'「가이드」를 누르면 (가이드 (\d+-\d+)의 \d+번)이 열립니다', r'\1을 엽니다(주소 uengine-oss.github.io/hyd-iot-edu/\2)'), ('아래 「가이드」를 누릅니다. ', ''), ('「가이드」를 누릅니다', '가이드를 엽니다'), ('「가이드」를 눌러', '가이드를 열어'), ('「가이드」를 누르고', '가이드를 열고'), (r'창 아래 숫자가 (\d+)분을 넘었으면', r'시작한 지 \1분이 넘었으면'), (r'창 아래 숫자가 (\d+)분이 안 됐을', r'시작한 지 \1분이 안 됐을'),
                  (r'창 아래 숫자가 (\d+ ~ \d+분)이면', r'시작한 지 \1이면'), ('이 장면에 있는 동안은 창 아래의 시계가 멈춥니다. ', ''), (' 창 아래의 ‘○분째’를 누르면 .*?셉니다[.]', ''), ('바로 F9를 누릅니다', '바로 다음 장으로 넘깁니다'), ('F9로 넘어가세요', '다음으로 넘어가세요'),
-                 ('「목차」를 눌러 ', '목차에서 '), ('라고 하고 F7을 눌러 빔을 끕니다', '라고 합니다'), ('F7을 다시 누르고 ', '')):
+                 ('「목차」를 눌러 ', '목차에서 '), ('라고 하고 F7을 눌러 빔을 끕니다', '라고 합니다'), ('F7을 다시 누르고 ', ''), ('맨 위의 「▶」 줄을 누릅니다', '교재, VS Code, Docker Desktop을 하나씩 켭니다'), ('「대본 창」을 다시 켜고 F9를 누릅니다. 실습 1이 열려요', '목차에서 실습 1을 엽니다')):
         t = re.sub(a, b, t)
     return t
 
@@ -325,14 +337,14 @@ def 대본창(이름, 실습들, 나갈):
                 사진.setdefault(표, im)
         n = len(줄)
         줄.append(dict(번호=x['번호'], 장=x['장'], 이름=('' if x['장'] is None else f'실습 {len(줄)} · ') + (x['이름'] if x['장'] is None else f'{x["번호"]} {x["이름"]}'),
-                      안내=('처음 하는 분은 여기부터' if x['장면'][-1]['이어서'] else '연습을 마친 뒤와 수업 당일에 볼 것') if x['장'] is None else 받고주기(x, n),
+                      안내=('연습을 마친 뒤와 수업 당일에 볼 것' if n else '처음 하는 분은 여기부터' if x['번호'] == '연습' else '교실에 가면 여기부터 순서대로 합니다') if x['장'] is None else 받고주기(x, n),
                       주소=x['가']['주소'] if x['가'] else '', 빔=x['장'] is not None,
-                      장면=[dict(제목=장['단계'], 참고=장['알림'], 추가=장['추가'], 할일=[명령떼기(창말(t)) for t in 장['할일']], 말=[['일', *명령떼기(창말(t[1]))] if t[0] == '일' else t for t in 장['말']], 막힘=장['막힘'], 끝=장['끝'], 이어서=장['이어서'], 정리로=장['정리로'], 쉼=장['쉼'], 갈곳=장['갈곳'], 앵커=장['앵커'], 주소=장['주소'], 복사=장['복사'], 사진=[(a, 설명) for a, _, 설명 in 장['사진']]) for 장 in x['장면']]))
+                      장면=[dict(제목=장['단계'], 참고=장['알림'], 추가=장['추가'], 할일=[[*명령떼기(창말(t)), ''] if isinstance(t, str) else [t[1], '', t[0]] for t in 장['할일']], 말=[['일', *명령떼기(창말(t[1]))] if t[0] == '일' else t for t in 장['말']], 막힘=장['막힘'], 끝=장['끝'], 이어서=장['이어서'], 정리로=장['정리로'], 쉼=장['쉼'], 갈곳=장['갈곳'], 앵커=장['앵커'], 주소=장['주소'], 복사=장['복사'], 사진=[(a, 설명) for a, _, 설명 in 장['사진']]) for 장 in x['장면']]))
     틀 = (HERE / '대본창_틀.pyw').read_text(encoding='utf-8')
     빈칸 = re.findall(r'(?m)^자료 = None.*$', 틀)
     if len(빈칸) != 1:
         멈춤('대본창_틀.pyw에서 자료를 채울 줄을 찾지 못했다')
-    채움 = "자료 = json.loads(r'''" + json.dumps({'제목': 이름, '실습': 줄}, ensure_ascii=True) + "''')\n자료['사진'] = {\n" + ''.join(f"    {a!r}: '{창사진(im)}',\n" for a, im in 사진.items()) + '}'
+    채움 = "자료 = json.loads(r'''" + json.dumps({'제목': 이름, '판': time.strftime('%m-%d %H:%M'), '실습': 줄}, ensure_ascii=True) + "''')\n자료['사진'] = {\n" + ''.join(f"    {a!r}: '{창사진(im)}',\n" for a, im in 사진.items()) + '}'
     채움 += "\n자료['작은사진'] = {\n" + ''.join(f"    {a!r}: '{창사진(im, True)}',\n" for a, im in 사진.items()) + '}'
     나갈.write_bytes(틀.replace(빈칸[0], 채움).encode('utf-8'))
 
@@ -344,7 +356,7 @@ header{grid-column:1/-1;margin:0 -10mm;padding:0 10mm;background:#12284B;color:#
 .l,.r{min-height:0;overflow:hidden}.do{margin:0 0 4mm;padding:3mm 4mm 3mm 9mm;background:#e6eff9;border-radius:2.5mm;font-size:13.5pt;line-height:1.5;font-weight:700;color:#1B5FAA}.do li{margin:.6mm 0;overflow-wrap:anywhere}.do code{font:700 13.5pt Consolas,"Malgun Gothic",monospace;color:#1d2733;background:#fff;border-radius:1mm;padding:.2mm 1.4mm;display:inline-block}.nb{white-space:nowrap}.l img{display:block;border:.3mm solid #cfd8e3;border-radius:1.5mm}.l .cap{margin:1mm 0 3.5mm;font-size:11pt;line-height:1.35;color:#5D6876}
 .r{font-size:19pt;line-height:1.62}.r p{margin:0 0 .62em}.r .mid{margin:.2em 0 .7em;padding:.35em .7em;background:#e6eff9;border-radius:2mm;font-size:13.5pt;line-height:1.5;font-weight:700;color:#1B5FAA}.r .mid code{font:700 13.5pt Consolas,"Malgun Gothic",monospace;color:#1d2733;background:#fff;border-radius:1mm;padding:.2mm 1.4mm;display:inline-block}.r mark{background:#ffe98a;color:inherit;font-weight:700;padding:0 .1em}.r small{font-size:.6em;color:#5D6876;font-weight:400;background:#fff;padding:0 .15em}.end,.end a{font-size:15pt;color:#1c7c4a;font-weight:700}.go{margin:0 0 4mm;font-size:13.5pt;font-weight:700}.go a{color:#1c7c4a}
 .w{grid-column:1/-1;overflow:hidden;font-size:15pt;line-height:1.55}.w.half{grid-column:auto}.w.half dl{grid-template-columns:1fr}.w.half dt{border:0;padding-bottom:0}.w dl{margin:0;display:grid;grid-template-columns:92mm 1fr}.w dt,.w dd{margin:0;padding:3.2mm 3mm;border-bottom:.3mm solid #dce3ea}.w dt{font-weight:700;color:#1B5FAA}
-.toc{grid-column:1/-1;overflow:hidden;font-size:11pt;line-height:1.3}.toc>p{margin:0 0 4mm;font-size:13pt;color:#445}.cols{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6mm}.cols h3{margin:0 0 1mm;font-size:14pt}.cols .s{margin:0 0 2mm;color:#5D6876;font-size:11pt}.cols ol{list-style:none;margin:0;padding:0}.cols a{color:#1d2733;text-decoration:none;display:block;padding:.1em 0;border-bottom:.2mm solid #e6ebf1}.cols h3 a{color:#1B5FAA;border:0}.cols .x{color:#8a6a1f}'''
+.toc{grid-column:1/-1;overflow:hidden;font-size:11pt;line-height:1.3}.toc>p{margin:0 0 2.5mm;font-size:13pt;color:#445}.cols{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6mm}.cols h3{margin:0 0 1mm;font-size:14pt}.cols .s{margin:0 0 1mm;color:#5D6876;font-size:11pt}.cols ol{list-style:none;margin:0;padding:0}.cols a{color:#1d2733;text-decoration:none;display:block;padding:.1em 0;border-bottom:.2mm solid #e6ebf1}.cols h3 a{color:#1B5FAA;border:0}.cols .x{color:#8a6a1f}'''
 맞추기 = '''() => { const 넘침 = [];
  for (const p of document.querySelectorAll('.p')) {
   const l = p.querySelector('.l'), r = p.querySelector('.r'), w = p.querySelector('.w,.toc');
@@ -352,7 +364,7 @@ header{grid-column:1/-1;margin:0 -10mm;padding:0 10mm;background:#12284B;color:#
    const W = l.clientWidth, 높이 = im.reduce((a, x) => a + W * x.naturalHeight / x.naturalWidth, 0), 배 = Math.min(1, 남음 / 높이); im.forEach(x => x.style.width = W * 배 + 'px'); if (배 < .55) 넘침.push([p.id, '사진 자리', 배]) }
   if (r) { let s = 19; while (r.scrollHeight > r.clientHeight && s > 15) { s -= .5; r.style.fontSize = s + 'pt' } if (r.scrollHeight > r.clientHeight) 넘침.push([p.id, '말', r.scrollHeight / r.clientHeight]) }
   if (l && l.scrollHeight > l.clientHeight + 2) 넘침.push([p.id, '왼쪽', l.scrollHeight / l.clientHeight]);
-  if (w) { const 표 = w.classList.contains('w'); let s = 표 ? 15 : 11; const 끝 = 표 ? 12.5 : 9.5; while (w.scrollHeight > w.clientHeight && s > 끝) { s -= .25; w.style.fontSize = s + 'pt' } }
+  if (w) { const 표 = w.classList.contains('w'); let s = 표 ? 15 : 11; const 끝 = 표 ? 12.5 : 9; while (w.scrollHeight > w.clientHeight && s > 끝) { s -= .25; w.style.fontSize = s + 'pt' } }
   if (w && w.scrollHeight > w.clientHeight + 2) 넘침.push([p.id, '표', w.scrollHeight / w.clientHeight]) }
  return [넘침, [...document.querySelectorAll('.r')].map(x => [x.parentElement.querySelector('header b').textContent + ' ' + x.parentElement.querySelector('header h2, header .t').textContent, parseFloat(getComputedStyle(x).fontSize) * .75])] }'''
 
@@ -382,16 +394,16 @@ def 탭용(이름, 실습들, 나갈, 브라우저):
                 담음.setdefault(표, 탭사진(im))
             if 장['막힘']:
                 옆 = ''.join(f'<img src="{담음[표]}" alt=""><p class="cap">{붙임(설명)}</p>' for 표, _, 설명 in 장['사진'])
-                안 = (f'<div class="l">{옆}</div>' if 옆 else '') + f'<div class="w{" half" if 옆 else ""}"><dl>' + ''.join(f'<dt>{e(a)}</dt><dd>{e(탭말(b))}</dd>' for a, b in 장['막힘']) + '</dl></div>'
+                안 = (f'<div class="l">{옆}</div>' if 옆 else '') + f'<div class="w{" half" if 옆 else ""}"><dl>' + ''.join(f'<dt>{e(탭말(a))}</dt><dd>{e(탭말(b))}</dd>' for a, b in 장['막힘']) + '</dl></div>'
             else:
-                안 = ('<div class="l">' + (f'<ul class="do">{"".join(f"<li>{일(t)}</li>" for t in 장["할일"])}</ul>' if 장['할일'] else '') + (f'<p class="go"><a href="#p{n}-{장["갈곳"]}">→ {"「" + x["장면"][장["갈곳"]]["단계"] + "」 장으로 돌아가기" if 장["정리로"] else "시간이 남으면 추가 단계부터 하기"}</a></p>' if 장['갈곳'] is not None else '') + ''.join(f'<img src="{담음[표]}" alt=""><p class="cap">{붙임(설명)}</p>' for 표, _, 설명 in 장['사진']) + '</div><div class="r">' + ''.join(f'<p class="mid">{일(t[1])}</p>' if t[0] == '일' else f'<p>{굵(t)}</p>' for t in 장['말'])
+                안 = ('<div class="l">' + (f'<ul class="do">{"".join(f"<li>{일(t if isinstance(t, str) else t[2])}</li>" for t in 장["할일"])}</ul>' if 장['할일'] else '') + (f'<p class="go"><a href="#p{n}-{장["갈곳"]}">→ {"「" + x["장면"][장["갈곳"]]["단계"] + "」 장으로 돌아가기" if 장["정리로"] else "시간이 남으면 추가 단계부터 하기"}</a></p>' if 장['갈곳'] is not None else '') + ''.join(f'<img src="{담음[표]}" alt=""><p class="cap">{붙임(설명)}</p>' for 표, _, 설명 in 장['사진']) + '</div><div class="r">' + ''.join(f'<p class="mid">{일(t[1])}</p>' if t[0] == '일' else f'<p>{굵(t)}</p>' for t in 장['말'])
                      + (f'<p class="end">→ 교재 {x["장"] + 1}장으로 돌려줍니다. 이론 강사에게 자리를 넘기고, 빔 선을 옮겨 꽂았으면 돌려줍니다.</p>' if 장['끝'] else f'<p class="end"><a href="#p{n + 1}-0">→ 실습 {n + 1} · {실습들[n + 1]["번호"]}로 바로 이어집니다.</a></p>' if 장['이어서'] else '') + '</div>')
             몸.append(f'<section class="p" id="p{n}-{j}">{머리}{안}</section>')
             앞 = 장['단계']
         if x['장']:
             칸 += f'<div><h3><a href="#p{n}-0">실습 {n} · {e(x["번호"])} {e(x["이름"])}</a></h3><p class="s">{받고주기(x, n)}</p><ol>{줄}</ol></div>'
     표지 = (f'<section class="p" id="toc"><header><div class="t">{e(이름)}</div></header><div class="toc"><p>한 장이 장면 하나입니다. 파란 글은 하고, 검은 글은 그대로 읽습니다. 왼쪽을 먼저 하고 오른쪽을 위에서부터 따라가면 됩니다. 아래 이름을 누르면 그 장으로 갑니다. '
-           f'<a href="#p0-0" style="display:inline;color:#1B5FAA;font-weight:700;border:0">연습 시작하기</a> · <a href="#p{len(실습들) - 1}-0" style="display:inline;color:#1B5FAA;font-weight:700;border:0">수업 전에 해 둘 것</a></p><div class="cols">{칸}</div></div></section>')
+           + ' · '.join(f'<a href="#p{n}-0" style="display:inline;color:#1B5FAA;font-weight:700;border:0">{e(x["이름"])}</a>' for n, x in enumerate(실습들) if x['장'] is None) + f'</p><div class="cols">{칸}</div></div></section>')
     pg = 브라우저.new_page()
     pg.set_content(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{e(이름)}</title><style>{CSS}</style></head><body>{표지}{"".join(몸)}</body></html>', wait_until='load')
     pg.emulate_media(media='print')
@@ -447,8 +459,31 @@ def 차리기(벌, 반, 폴더):
     return 답
 
 
+def 키차리기(폴더, 학생, 예비):
+    """게시판에 붙일 키 글 둘과, 수업용 폴더의 .env. 키 값은 찍지 않는다."""
+    키 = []
+    for p in (학생, 예비):
+        값 = re.findall(r'(?m)^LLM_API_KEY=(\S+)', Path(p).read_text(encoding='utf-8'))
+        if len(값) != 1:
+            멈춤(f'{Path(p).name}에 값이 든 LLM_API_KEY= 줄이 하나가 아니다')
+        키 += 값
+    둘 = 폴더 / '키 (빔에 열지 마세요)'
+    둘.mkdir(exist_ok=True)
+    (둘 / '학생에게 줄 글.txt').write_text(f'실습에서 쓸 LLM 키입니다.\n아래 한 줄을 복사해서 .env의 LLM_API_KEY= 바로 뒤에 붙여 넣고 Ctrl+S로 저장하세요.\n\n{키[0]}\n\n오늘 수업에서만 쓰는 키예요. 다른 사람에게 보내지 마세요.\n', encoding='utf-8')
+    (둘 / '예비 키 글.txt').write_text(f'LLM 키를 하나 더 올립니다.\n앞의 키가 안 되는 분은 .env의 LLM_API_KEY= 뒤를 지우고, 아래 한 줄로 바꿔서 저장하세요.\n\n{키[1]}\n', encoding='utf-8')
+    넣음 = []
+    for 견본 in sorted(폴더.glob('수업용/*/.env.example')):
+        글, n = re.subn(r'(?m)^LLM_API_KEY=[ \t]*$', lambda m: 'LLM_API_KEY=' + 키[0], 견본.read_text(encoding='utf-8'))
+        if n != 1:
+            멈춤(f'{견본}에 빈 LLM_API_KEY= 줄이 하나가 아니다')
+        (견본.parent / '.env').write_bytes(글.encode('utf-8'))
+        넣음.append(견본.parent.name)
+    return 넣음
+
+
 def main(argv):
-    if len(argv) != 4 or argv[1] not in ('통합반', '실전반'):
+    키 = argv[5:] if argv[4:5] == ['--키'] else []
+    if len(argv) != (7 if 키 else 4) or argv[1] not in ('통합반', '실전반'):
         raise SystemExit(__doc__)
     벌, 반, 회, 폴더 = argv[0], argv[1], argv[2], Path(argv[3])
     이름 = f'{반} 현장 {회}회 실습 대본'
@@ -475,6 +510,8 @@ def main(argv):
     print(담을.name, '담음')
     for 곳, 새로 in 차리기(벌, 반, 폴더):
         print(곳, '새로 풀었다' if 새로 else '이미 있어 그대로 두었다')
+    if 키:
+        print('키 글 둘을 두고 .env를 넣었다 — 수업용', ' · '.join(키차리기(폴더, *키)))
 
 
 if __name__ == '__main__':

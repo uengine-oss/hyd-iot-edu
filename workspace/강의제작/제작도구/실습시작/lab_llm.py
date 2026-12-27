@@ -21,14 +21,20 @@
 - 결과/응답_기록/에 모델 서버로 보낸 기록이 100개가 되면 더 보내지 않는다 — 비용을 지키는 이 폴더의 안내용 상한이다.
   요청마다 답은 4,000토큰까지(모델이 답을 쓰기 전에 생각하는 몫도 이 안에 든다 — 랩이 configure(…, max_tokens=)로 넓힐 수 있다),
   기다리는 시간은 180초까지다.
+- 여럿이 한꺼번에 보내 자리가 없거나(429) 서버가 잠깐 못 받으면(5xx) 조금씩 쉬며 저절로 다시 보낸다(WAITS). 답을 받지 못한 것이라 기록이 없고, 같은 요청 두 번에도 세지 않는다.
+  키의 돈 한도가 다 됐거나 키 · 접속 주소가 틀린 것은 기다려도 풀리지 않으므로 바로 멈춘다.
 - 키가 없으면 요청을 보내지 않는다 — 보낼 글을 결과/요청/<요청 해시>.md에 남기고, 무엇을 했는지 알린 뒤 멈춘다.
 """
 from datetime import datetime
 from pathlib import Path
 import argparse
 import hashlib
+import http.client
+import io
 import json
+import random
 import sys
+import time
 import ipaddress
 import urllib.error
 import urllib.parse
@@ -55,6 +61,11 @@ WORD = '부탁'
 # 요청 하나에 담아 보내는 글 덩어리를 부르는 낱말(맨말, 목적격) — 그 덩어리를 수업에서 청크로 배운 랩은 configure(piece=('청크', '청크를'))로 바꾼다
 PIECE, PIECE_OBJ = '조각', '조각을'
 TIMEOUT_S = 180
+# 자리가 없거나 서버가 잠깐 못 받았을 때 저절로 다시 보내기 전에 쉬는 시간(초). 여럿이 같은 때 보내면 몇 사람은 자리가 없어 거절당하고(서른둘이 함께 보내 보니 일곱), 자리는 먼저 보낸 사람이 답을
+# 다 받아야 난다(스키마 초안처럼 긴 답은 30 ~ 40초). 그래서 모두 더해 1분 반쯤 기다리고, 쉬는 시간을 저마다 흔들어(0.7 ~ 1.3배) 다시 보내는 때가 겹치지 않게 한다.
+WAITS = (4, 8, 12, 16, 20, 24)
+BUSY = (429, 500, 502, 503, 504, 529)
+GIVE_UP_S = 120      # 처음 보낸 지 이만큼 지났으면 더 보내지 않는다 — 한참 붙들고 있다가 거절하는 서버(504)에 몇 분씩 매달리지 않게
 MAX_SAME = 2
 EMPTY_REASONS = ('content_filter',)
 CHECK_REQUEST = [{'role': 'user', 'content': '연결 확인입니다. 한 문장으로 답해 주세요.'}]
@@ -194,8 +205,10 @@ def record_path(digest):
 def _reason(error):
     """서버가 거절한 까닭을 고칠 곳으로 옮긴다. 모델 서버는 오류 본문에 종류(type)와 설명(message)을 적는다."""
     try:
-        detail = json.loads(error.read().decode('utf-8')).get('error') or {}
-    except ValueError:
+        detail = json.loads(error.read().decode('utf-8'))
+        detail = (detail[0] if isinstance(detail, list) else detail).get('error') or {}      # 오류를 목록에 담아 보내는 서비스도 있다
+        detail = detail if isinstance(detail, dict) else {'message': detail}
+    except (ValueError, AttributeError, IndexError):
         detail = {}
     kind, message = str(detail.get('type')), str(detail.get('message'))
     if error.code == 401 and message.startswith('litellm.AuthenticationError'):   # 내 키는 받았는데 서버 쪽 인증이 실패했다는 글
@@ -229,17 +242,32 @@ def open_url(request, timeout):
     return (_DIRECT.open if local else urllib.request.urlopen)(request, timeout=timeout)
 
 
+def will_pass(code, told):
+    """잠깐 쉬었다 다시 보내면 풀릴 거절인가 — 자리가 없거나 서버가 잠깐 못 받은 것. 키의 돈 한도가 다 된 것은 같은 번호(429)로 와도 기다려서 풀리지 않는다."""
+    return code in BUSY and not any(word in told.lower() for word in (b'budget', b'insufficient_quota'))
+
+
 def send(body, conf):
+    """요청 하나를 보내고 서버가 준 답을 그대로 돌려준다. 기다리면 풀릴 거절이면 WAITS만큼 쉬며 다시 보내고, 그 밖의 거절과 끝내 풀리지 않은 거절은 까닭을 알리고 멈춘다."""
     request = urllib.request.Request(conf['OPENAI_BASE_URL'].rstrip('/') + '/chat/completions', data=json.dumps(body).encode('utf-8'),
                                      headers={'Authorization': 'Bearer ' + conf['LLM_API_KEY'], 'Content-Type': 'application/json'})
-    try:
-        with open_url(request, timeout=TIMEOUT_S) as response:
-            return json.loads(response.read())
-    except urllib.error.HTTPError as error:
-        raise Stop(f'요청을 보내지 못했습니다({error.code}): {_reason(error)}.')
-    except (urllib.error.URLError, TimeoutError) as error:
-        raise Stop(f'모델 서버에 닿지 못했습니다({getattr(error, "reason", error)}). 네트워크와 .env의 접속 주소(OPENAI_BASE_URL)를 보고, '
-                   f'첫 {WORD}이면 서버가 준비되는 데 1분쯤 걸리므로 1분 뒤 다시 실행합니다.')
+    begun = time.monotonic()
+    for again, wait in enumerate((*WAITS, None), 1):
+        try:
+            with open_url(request, timeout=TIMEOUT_S) as response:
+                return json.loads(response.read())
+        except urllib.error.HTTPError as error:
+            told = error.read()
+            if wait is None or time.monotonic() - begun > GIVE_UP_S or not will_pass(error.code, told):
+                error = urllib.error.HTTPError(error.url, error.code, error.msg, error.headers, io.BytesIO(told))      # 본문은 한 번만 읽힌다 — _reason이 읽을 수 있게 다시 담는다
+                raise Stop(f'요청을 보내지 못했습니다({error.code}): {_reason(error)}.')
+            why = f'LLM에 {WORD}이 한꺼번에 몰려' if error.code == 429 else f'LLM이 잠깐 {WORD}을 받지 못해'
+        except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as error:
+            raise Stop(f'모델 서버에 닿지 못했습니다({getattr(error, "reason", error)}). 네트워크와 .env의 접속 주소(OPENAI_BASE_URL)를 보고, '
+                       f'첫 {WORD}이면 서버가 준비되는 데 1분쯤 걸리므로 1분 뒤 다시 실행합니다.')
+        seconds = wait * random.uniform(0.7, 1.3)
+        print(f'{why} {max(1, round(seconds))}초 뒤에 저절로 다시 보냅니다(다시 보내기 {again}/{len(WAITS)}). 그대로 기다리면 됩니다.', flush=True)
+        time.sleep(seconds)
 
 
 def write_request(digest, messages):

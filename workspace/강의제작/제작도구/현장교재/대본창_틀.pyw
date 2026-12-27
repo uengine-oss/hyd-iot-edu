@@ -5,25 +5,30 @@ F9 다음 · F8 이전 · F6 복사(부탁 글, 명령) · F7 빔에 내 화면 
 처음에는 작업 표시줄처럼 화면 한쪽에 붙는다. 가득 채운 창(VS Code · 브라우저)은 윈도우가 남은 자리에 맞춰 주니 대본이 실습 화면을 가리지 않는다. 「띄우기」를 누르면 떠 있는 창이 된다.
 빔은 「확장」으로 붙은 두 번째 화면이다. 실습을 시작하면 그 화면에 내 화면을 비추되(윈도우 돋보기 기능) 이 창은 뺀다. 붙어 있을 때는 대본이 차지한 칸을 빼고 남은 자리만 빔에 꽉 차게 비춘다.
 복제로 바뀌면(파워포인트가 쇼를 끝내며 되돌리기도 한다) 대본을 먼저 숨기고 확장으로 다시 바꾼다.
+전에 켜 둔 대본 창이 있으면 닫고 이어받는다. 「▶」 줄을 누르면 수업에 쓸 프로그램을 켜거나, 내가 방금 푼 실습 폴더에 키를 넣어 준다.
 이 파일은 `실습대본.py`가 대본과 사진을 채워 만든다. 고칠 때는 대본 원고나 `대본창_틀.pyw`를 고쳐 다시 만든다."""
 import atexit
 import ctypes
 import json
+import os
 import queue
 import re
+import shutil
 import sys
 import threading
 import time
 import tkinter as tk
 import traceback
 import webbrowser
+import winreg
 from base64 import b64decode
 from ctypes import wintypes as w
 from pathlib import Path
 from tkinter import messagebox
 
-자료 = None      # {'제목', '실습': [{'번호', '이름', '안내', '주소', '빔', '장면': [...]}], '사진': {이름: PNG base64}} — 실습대본.py가 채운다
+자료 = None      # {'제목', '판', '실습': [{'번호', '이름', '안내', '주소', '빔', '장면': [...]}], '사진': {이름: PNG base64}} — 실습대본.py가 채운다
 기억자리 = Path.home() / '.현장실습대본창.json'
+여기 = Path(__file__).resolve().parent if '__file__' in globals() else Path()      # 교재와 실습 폴더, 학생에게 줄 키가 이 창 옆에 있다
 
 u = ctypes.WinDLL('user32', use_last_error=True)
 돋 = ctypes.WinDLL('Magnification', use_last_error=True)
@@ -102,6 +107,32 @@ def 클립보드에(창, 글):
         return bool(u.SetClipboardData(13, 칸))
     finally:
         u.CloseClipboard()
+
+
+def 앞창닫기():
+    """전에 켜 둔 대본 창을 닫는다 — 숨어 있어서 안 보일 때도 있다. 다시 켠 사람은 지금 누른 것이 나오기를 바란다."""
+    모음, 꼴 = [], ctypes.WINFUNCTYPE(w.BOOL, 핸들, w.LPARAM)
+
+    def 보기(h, _):
+        이름, 종류 = ctypes.create_unicode_buffer(99), ctypes.create_unicode_buffer(40)
+        u.GetWindowTextW(핸들(h), 이름, 99)
+        u.GetClassNameW(핸들(h), 종류, 40)
+        if 종류.value == 'TkTopLevel' and re.search(r'현장 \d+회 실습 대본', 이름.value):
+            모음.append(h)
+        return True
+    u.EnumWindows(꼴(보기), 0)
+    for h in 모음:
+        u.PostMessageW(핸들(h), 0x10, 0, 0)
+    return len(모음)
+
+
+def 받는곳():
+    """인터넷에서 받은 파일이 쌓이는 폴더. 다른 드라이브로 옮겨 쓰는 PC도 있어 윈도우에 물어본다."""
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as 칸:
+            return Path(os.path.expandvars(winreg.QueryValueEx(칸, '{374DE290-123F-4565-9164-39C4925E467B}')[0]))
+    except OSError:
+        return Path.home() / 'Downloads'
 
 
 def 마우스화면():
@@ -248,6 +279,7 @@ class 대본창(tk.Tk):
         super().__init__()
         s.맞추는중, s.글꼴들 = False, {}
         s.withdraw()
+        s.protocol('WM_DELETE_WINDOW', s.끝내기)
         s.배 = u.GetDpiForSystem() / 96
         s.기억 = {'글자': 19, '사진': True, '어디까지': {}, '붙임': '오른쪽', '폭': 420, '크기': [440, 640], '자리': None, '사진자리': None}      # 어디까지: {대본 이름: 몇 번째 실습} — 회마다 창이 따로라 따로 적는다
         s.시작, s.쉼, s.떠난 = {}, {}, {}      # {교재 장: 그 장의 실습을 시작한 때 · 쉬기 시작한 때 · 첫 화면으로 나온 때}
@@ -689,14 +721,15 @@ class 대본창(tk.Tk):
         s.빔상태()
 
     def 차례(s, n=None):
-        """다음에 할 실습. n을 주면 적어 둔다."""
-        끝 = len(자료['실습']) - 1
+        """다음에 할 실습. n을 주면 적어 둔다. 대본을 새로 만들면 처음부터 다시 센다."""
+        끝, 이름 = len(자료['실습']) - 1, f'{자료["제목"]} {자료["판"]}'
         if n is not None:
-            s.기억['어디까지'][자료['제목']] = min(n, 끝)
-        return min(s.기억['어디까지'].get(자료['제목'], 0), 끝)
+            s.기억['어디까지'] = {k: v for k, v in s.기억['어디까지'].items() if not k.startswith(자료['제목'])} | {이름: min(n, 끝)}
+        return min(s.기억['어디까지'].get(이름, 0), 끝)
 
     def 열기(s, n, j=0):
-        s.i, s.하던 = s.차례(n), None
+        s.i, s.하던 = n, None
+        s.차례(n + 1 if n == 0 and 자료['실습'][-1]['장'] else n)      # 맨 앞의 준비는 보다가 닫아도, 다시 켜면 첫 실습부터다
         if 자료['실습'][n]['빔']:
             장 = 자료['실습'][n]['장']
             if j == 0 and time.time() - s.떠난.pop(장, time.time()) > 180:      # 수업 전에 열어 보고 나온 것이다 — 처음부터 다시 센다
@@ -723,8 +756,8 @@ class 대본창(tk.Tk):
         s.쓰기(장['제목'], f'{j + 1} / {len(실습["장면"])}', 장['참고'])
         if 장['막힘'] and s.하던 is not None:
             s.누를줄('◀ F8 하던 장면으로 돌아가기', s.이전, '줄')
-        for 할것 in 장['할일']:
-            s.할줄(*할것)
+        for 앞글, 명령, 누르면 in 장['할일']:
+            s.누를줄('▶ ' + 앞글, getattr(s, 누르면), '누름') if 누르면 else s.할줄(앞글, 명령)
         if 장['갈곳'] is not None and not 장['정리로']:
             s.누를줄('▶ 추가 단계부터 하기', lambda: s.장면(장['갈곳']), '누름')
         for 문단 in 장['말']:
@@ -784,7 +817,7 @@ class 대본창(tk.Tk):
         if 장면들[s.j]['막힘'] and s.하던 is not None and s.j + 1 >= len(장면들):
             return s.장면(s.하던)
         if 장면들[s.j]['끝'] or s.j + 1 >= len(장면들):
-            s.차례(s.i + 1 if s.i + 1 < len(자료['실습']) else 1)      # 다 보았으면 다음은 수업 날의 첫 실습이다
+            s.차례(s.i + 1 if s.i + 1 < len(자료['실습']) else 0 if 자료['실습'][-1]['장'] else 1)      # 다 보았으면 맨 앞으로. 준비가 맨 뒤에 있으면 다음은 수업 날의 첫 실습이다
             return s.처음()
         s.장면(s.j + 1)
 
@@ -816,12 +849,59 @@ class 대본창(tk.Tk):
         if not 것:
             return
         이름, 글 = 것[s.복사차례 % len(것)]
+        if isinstance(글, list):      # 이 창 옆의 파일에서 읽어 온다 — 학생에게 줄 키처럼 대본에 적어 둘 수 없는 글
+            파일 = 여기.joinpath(*글)
+            if not 파일.is_file():
+                return s.알림(f'{파일.name}이 없습니다. 이 창이 있는 폴더에서 찾아보세요.', 빨강)
+            글 = 파일.read_text(encoding='utf-8-sig').strip()
         if not 클립보드에(겉창(s), 글):
             s.복사단추.configure(text='한 번 더 누르세요', bg=빨강)
             return
         s.복사차례 += 1
         s.복사단추.configure(text='복사됨 → Ctrl+V', bg=초록)
         s.after(1500, lambda j=(s.i, s.j): j == (s.i, s.j) and not s.목차중 and s.복사글())
+
+    # 「▶」 줄
+    def 비켜두기(s, 오늘):
+        """전에 풀어 둔 실습 폴더는 이름을 바꿔 비켜 둔다 — 그 자리에 새로 풀면 전에 한 것과 섞인다. 오늘 푼 것은 수업에서 쓰는 것이라 두고, 쓰는 중이라 못 바꾼 것을 돌려준다."""
+        못바꿈 = []
+        for 랩 in 여기.glob('수업용/*/'):
+            옛 = 받는곳() / 랩.name
+            날 = time.strftime('%Y-%m-%d', time.localtime(옛.stat().st_birthtime)) if 옛.is_dir() else 오늘
+            try:
+                if 날 < 오늘:
+                    옛.rename(옛.with_name(f'{랩.name} (지난 것 {날})'))
+            except OSError:
+                못바꿈.append(랩.name)
+        return 못바꿈
+
+    def 켜기(s):
+        """수업에 쓸 것을 한꺼번에 켠다. VS Code는 빈 창으로 연다 — 그냥 켜면 전에 열던 폴더와 파일이 그대로 나온다."""
+        묵은것 = s.비켜두기(time.strftime('%Y-%m-%d'))
+        if 묵은것:
+            return s.알림(f'다운로드 폴더에 전에 쓰던 실습 폴더({" · ".join(묵은것)})가 열려 있습니다. VS Code를 모두 닫고 이 줄을 한 번 더 누르세요.', 빨강)
+        못켬 = []
+        for 이름, 자리들, 붙일 in (('Docker Desktop', ['%ProgramFiles%/Docker/Docker/Docker Desktop.exe'], ''), ('VS Code', ['%LOCALAPPDATA%/Programs/Microsoft VS Code/Code.exe', '%ProgramFiles%/Microsoft VS Code/Code.exe'], '--new-window'),
+                                ('교재', sorted(x for x in 여기.glob('*교재.pptx') if x.name[0] != '~'), '')):
+            자리 = next((p for p in (Path(os.path.expandvars(x)) for x in 자리들) if p.is_file()), None)
+            try:
+                os.startfile(자리, arguments=붙일) if 자리 else 못켬.append(이름)
+            except OSError:
+                못켬.append(이름)
+        s.알림(f'{" · ".join(못켬)} — 켜지 못했습니다. 바탕화면에서 두 번 눌러 켜 주세요.' if 못켬 else '교재 · VS Code · Docker Desktop을 켰습니다. 다 뜰 때까지 1분쯤 걸려요.', 빨강 if 못켬 else 초록)
+
+    def 키넣기(s):
+        """내가 방금 받아서 푼 실습 폴더마다 키를 넣는다. ‘수업용’의 같은 이름 폴더에 미리 넣어 둔 .env를 그대로 옮기니 키가 화면에 나오지 않는다."""
+        원본들, 넣음 = list(여기.glob('수업용/*/.env')), []
+        if not 원본들:
+            return s.알림('‘수업용’ 폴더에 키가 없습니다. F7로 빔을 끄고, 학생들처럼 .env를 만들어 주세요.', 빨강)
+        for 원본 in 원본들:
+            이름 = 원본.parent.name
+            for 폴더 in (p for 뿌리 in (받는곳(), 여기.parent) for 꼴 in (이름, f'*/{이름}') for p in 뿌리.glob(꼴)):
+                if (폴더 / 'run.py').is_file():
+                    shutil.copyfile(원본, 폴더 / '.env')
+                    넣음.append(폴더)
+        s.알림(f'키를 넣었습니다: {" · ".join(str(p) for p in 넣음)}' if 넣음 else '받아서 푼 폴더를 찾지 못했습니다. VS Code로 ‘수업용’의 폴더를 열어 쓰세요. 거기에는 키가 들어 있습니다.', 초록 if 넣음 else '#8a5a00')
 
     def 가이드(s):
         if s.i is not None:
@@ -941,10 +1021,17 @@ def 준비():
 if __name__ == '__main__':
     try:
         준비()
-        하나 = k.CreateMutexW(None, False, '현장실습대본창')
-        if k.GetLastError() == 183:
-            messagebox.showinfo('이미 켜져 있습니다', '대본 창이 벌써 켜져 있습니다. 안 보이면 F10을 눌러 보세요.\n다른 회의 대본 창이 켜져 있으면 그 창의 ✕를 누르고 다시 켜 주세요.')
-            sys.exit(0)
+        끝 = time.time() + 6
+        while True:
+            하나 = k.CreateMutexW(None, False, '현장실습대본창')
+            if k.GetLastError() != 183:
+                break
+            k.CloseHandle(w.HANDLE(하나))
+            if time.time() > 끝:
+                messagebox.showinfo('이미 켜져 있습니다', '전에 켠 대본 창이 닫히지 않습니다. 그 창의 ✕를 누르고 다시 켜 주세요. 안 보이면 PC를 껐다 켜 주세요.')
+                sys.exit(0)
+            앞창닫기()
+            time.sleep(.3)
         대본창().mainloop()
     except Exception:      # 파이썬 창 없이 돌아가므로, 켜지지 못한 까닭을 창으로 보인다
         messagebox.showerror('대본 창을 켜지 못했습니다', traceback.format_exc()[-1500:])

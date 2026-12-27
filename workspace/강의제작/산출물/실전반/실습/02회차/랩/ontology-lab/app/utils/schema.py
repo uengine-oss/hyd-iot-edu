@@ -33,7 +33,7 @@ REPLY = {'클래스': ('classes.csv', {'이름': '클래스', '의미': '의미'
          '관계': ('relations.csv', {'이름': '관계', '시작': '시작', '종료': '종료', '카디널리티': '카디널리티', '까닭': '까닭'}),
          '질문': ('paths.csv', {'번호': '번호', '출발': '출발', '따라갈_관계': '따라갈_관계', '조건': '조건', '볼_것': '볼_것'})}
 JOIN = {'따라갈_관계': ' → ', '조건': ' ; ', '볼_것': ' | ', '식별자': ' + '}      # 답에서 목록으로 온 값을 표의 한 칸으로 이을 때
-KINDS = {'글자': '글자', '문자': '글자', '문자열': '글자', '텍스트': '글자', 'text': '글자', 'string': '글자', 'str': '글자',
+KINDS = {'글자': '글자', '글': '글자', '문자': '글자', '문자열': '글자', '텍스트': '글자', 'text': '글자', 'string': '글자', 'str': '글자',
          '수': '수', '숫자': '수', '정수': '수', '실수': '수', 'number': '수', 'int': '수', 'integer': '수', 'float': '수', 'decimal': '수',
          '날짜': '날짜', 'date': '날짜'}
 YES = {'예', '네', '필수', '꼭', 'yes', 'y', 'true', 'o', '○'}
@@ -204,9 +204,9 @@ def read(folder):
         elif cls.prop(row['속성']) or squash(row['속성']) in ID_WORDS:
             bad.append(f'{where} — {cls.name}에 속성 `{row["속성"]}`가 두 번 적혔거나, 식별자를 부르는 이름(id · 식별자)과 같아요')
         elif kind is None:
-            bad.append(f'{where} — 자료형 `{row["자료형"]}`를 읽지 못했어요(글자 · 수 · 날짜 가운데 하나)')
+            bad.append(f'{where} — 자료형을 읽지 못했어요: `{row["자료형"]}`(글자 · 수 · 날짜 가운데 하나여야 해요)')
         elif required is None:
-            bad.append(f'{where} — 필수 `{row["필수"]}`를 읽지 못했어요(예 · 아니오 가운데 하나)')
+            bad.append(f'{where} — 필수를 읽지 못했어요: `{row["필수"]}`(예 · 아니오 가운데 하나여야 해요)')
         else:
             cls.props.append(Prop(cls, row['속성'], kind, required, row['까닭'], where))
 
@@ -226,7 +226,7 @@ def read(folder):
             bad.append(f'{where} — ' + ' · '.join([f'시작 클래스 `{row["시작"]}`가 classes.csv에 없어요'] * (start is None)
                                                + [f'종료 클래스 `{row["종료"]}`가 classes.csv에 없어요'] * (end is None)))
         elif cardinality is None:
-            bad.append(f'{where} — 카디널리티 `{row["카디널리티"]}`를 읽지 못했어요(1:1 · 1:N · N:1 · N:M 가운데 하나)')
+            bad.append(f'{where} — 카디널리티를 읽지 못했어요: `{row["카디널리티"]}`(1:1 · 1:N · N:1 · N:M 가운데 하나여야 해요)')
         else:
             schema.relations.append(Relation(row['관계'], start, end, cardinality, row['까닭'], where))
     clash = sorted({squash(c.name) for c in schema.classes} & {squash(r.name) for r in schema.relations})

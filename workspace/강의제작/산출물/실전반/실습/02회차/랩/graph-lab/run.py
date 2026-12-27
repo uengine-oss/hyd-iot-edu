@@ -8,7 +8,8 @@ python run.py ask      app/features/questions.cypher의 질문마다(「// 질�
                        그 값을 $value로 넘겨 보내고, 랩 DB가 돌려준 줄을 답안지 줄과 나란히 보인다
 python run.py clear    랩 DB의 노드와 관계를 모두 지운다(매핑을 고쳐 처음부터 다시 넣을 때)
 python run.py add      나중에 받은 설비 자료(extra/new_unit/)의 줄을 같은 매핑 표로 엮어, 새로 생긴 노드 · 연결만 load와 같은 쿼리로 보낸다
-python run.py draft    스키마 초안 기능(app/features/draft_schema.py)을 다시 돌려 output/schema/에 적는다 — 그 뒤 load · ask는 그 스키마를 쓴다
+python run.py draft    스키마 초안 기능(app/features/draft_schema.py)을 다시 돌려 output/schema/에 적는다 — 그 뒤 load · ask는 그 스키마를 쓴다.
+                       같은 글이면 받아 둔 답을 쓰고, 받아 둔 답이 쓸 수 없는 초안이면 같은 글로 새로 받는다(같은 글은 두 번까지)
 
 매핑 표(mapping.csv)는 스키마의 클래스마다 식별자 한 줄 · 속성마다 한 줄 · 관계마다 한 줄이다(스키마에 없는 열은 적지 않는다):
   대상        클래스.id(그 클래스의 식별자) · 클래스.속성 · 관계 이름 가운데 하나

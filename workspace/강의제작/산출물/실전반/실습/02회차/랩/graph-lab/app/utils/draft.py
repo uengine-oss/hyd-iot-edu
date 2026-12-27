@@ -2,24 +2,26 @@
 
 1. app/features/draft_schema.py의 make_request(data 폴더, app/features 폴더)를 불러 AI에 보낼 부탁을 받고,
    질문 목록(questions.md)과 답안지(expected.csv)를 읽어 서로 맞는지 본다 — 고칠 곳이 있으면 보내기 전에 멈춘다.
-2. 그 부탁을 AI에 한 번 보낸다(app/utils/llm_client.py — 같은 부탁이면 다시 보내지 않고 받아 둔 답을 쓴다).
-   부탁 끝에는 답의 꼴(ANSWER_FORMAT — 답을 표로 옮기는 schema.py가 읽는 정해진 약속)을 이 코드가 그대로 붙인다.
+2. 그 부탁을 AI에 한 번 보낸다(app/utils/llm_client.py — 같은 부탁이면 다시 보내지 않고 받아 둔 답을 쓴다. 받아 둔 답이 쓸 수 없는 답이면 같은 부탁으로
+   새로 받는다 — forget_bad_answer). 부탁 끝에는 답의 꼴(ANSWER_FORMAT — 답을 표로 옮기는 schema.py가 읽는 정해진 약속)을 이 코드가 그대로 붙인다.
    직전에 받은 초안이 있으면 그 표 셋과 「이름은 그대로 두고 필요한 것만 더하라」는 말(KEEP_NAMES)도 답의 꼴 앞에 붙인다 — 다시 그릴 때마다
    AI가 이름을 새로 지어 「직전 초안과 달라진 곳」이 이름 바뀜으로 가득 차고, 묻지 않은 칸까지 슬쩍 더했다(06-2 시험 v115: 첫 초안은
    속성을 한글 칸 이름으로, 질문을 더한 둘째 초안은 영어로 지었고 계통을 더했다). 학생 기능의 부탁이 직전에 보낸 때와 같으면 직전에 보낸 부탁을
    그대로 다시 써서, 같은 부탁이면 받아 둔 답을 쓴다는 약속을 지킨다(SENT_FILE).
-3. 받은 답(JSON — 꼴은 ANSWER_FORMAT)을 스키마 표 넷으로 output/schema/에 적는다.
+3. 받은 답(JSON — 꼴은 ANSWER_FORMAT)을 스키마 표 넷으로 output/schema/에 적는다. 읽을 수 없는 줄이 있는 표는 거기에 두지 않는다 — 다음 부탁에 직전 초안으로
+   실리고 그래프 실습의 load가 넣는 스키마라, 틀린 표가 다음 답과 다음 명령까지 틀어 놓는다. 그런 표는 그 답의 기록 옆(output/model_responses/)에 둔다.
 4. 스키마의 꼴과, app/features/questions.md의 질문마다 스키마에서 답할 길이 있는지, 직전 초안과 달라진 곳을 보인다.
 맞다 · 틀리다는 가르지 않는다 — 길의 볼 것을 답안지(expected.csv) 한 줄과 나란히 놓아 사람이 본다. 미리 만들어 둔 코드 — 고치지 않는다.
 """
 import hashlib
 import importlib
 import json
+import tempfile
 import traceback
 
 from app.utils import llm_client
 from app.utils import schema as S
-from app.utils.tables import DATA, FEATURES, OUTPUT, READ_NOTES, Problem, Stop, read_expected, read_text, rel, squash
+from app.utils.tables import DATA, FEATURES, OUTPUT, READ_NOTES, ROOT, Problem, Stop, read_expected, read_text, rel, squash
 
 # AI에게 받을 답의 꼴 — 학생 기능이 만든 부탁 끝에 이 글을 그대로 붙여 보낸다. 답을 표로 옮기는 schema.py가 읽는 정해진 약속이라 판단할 몫이 아니고,
 # 학생 기능이 옮겨 적게 두었더니 Codex가 줄여 옮겨 자료형 · 카디널리티 낱말과 출발의 「클래스.속성」 꼴이 빠져 표로 옮기지 못했다(06-2 시험 2026-12-09).
@@ -51,6 +53,10 @@ NO_KEY = (f'키가 없어 LLM에 보내지 않았어요(.env가 없거나 LLM_AP
           '키가 있으면 .env.example을 복사해 이름을 .env로 바꾸고 LLM_API_KEY= 뒤에 넣어 저장한 뒤 같은 명령을 다시 실행합니다'
           '(수업에서 받은 키가 아니면 OPENAI_BASE_URL · LLM_MODEL도 그 키를 내준 서비스의 접속 주소와 모델 이름으로 바꿉니다).\n'
           '키가 없으면 따로 받는 완성본 폴더에서 같은 명령으로 실행 결과를 봅니다.')
+# 쓸 수 없는 초안을 받은 뒤 할 일 — 같은 글을 한 번 더 보낼 수 있을 때와, 두 번(llm_client.MAX_SAME) 다 보냈을 때
+RETRY = '같은 명령을 한 번 더 실행하면 LLM에게 새로 받습니다.\n그래도 같으면 기준(criteria.md)이나 보낼 글을 고쳐 다시 받습니다.'
+USED_UP = ('같은 글로 두 번 받았는데 제대로 된 초안이 오지 않았어요. 이제는 같은 명령을 다시 실행해도 새로 받지 않습니다.\n'
+           '여기 나온 글을 그대로 Codex에게 붙여 주고 기준(criteria.md)이나 보낼 글을 고쳐 달라고 한 뒤, python run.py draft를 다시 실행합니다.')
 
 
 class ModelStop(Exception):
@@ -58,7 +64,7 @@ class ModelStop(Exception):
 
     def __init__(self, message, code=1):
         super().__init__(message)
-        self.message = NO_KEY if str(message).startswith('키가 없어') else str(message)
+        self.message = next((say for head, say in (('키가 없어', NO_KEY), ('같은 요청을 이미', USED_UP)) if str(message).startswith(head)), str(message))
 
 
 llm_client.Stop = ModelStop
@@ -110,16 +116,9 @@ def with_format(request, before=None):
     return out
 
 
-def previous_tables():
-    """직전 초안의 표 셋(클래스 · 속성 · 관계)을 KEEP_NAMES와 함께 — 표가 하나라도 없으면 None(처음 받는 초안)."""
-    names = ('classes.csv', 'properties.csv', 'relations.csv')
-    if not all((SCHEMA_DIR / n).is_file() for n in names):
-        return None
-    return KEEP_NAMES + '\n' + '\n\n'.join(f'### {n}\n{read_text(SCHEMA_DIR / n).strip()}' for n in names)
-
-
-def to_send(own):
-    """(보낼 부탁, 직전 초안을 함께 실었는지, 학생 부탁의 지문). 학생 기능의 부탁(own)이 직전에 보낸 때와 같으면 직전에 보낸 부탁을 그대로 쓴다 —
+def to_send(own, before):
+    """(보낼 부탁, 직전 초안을 함께 실었는지, 학생 부탁의 지문). before = 직전 초안(previous의 스키마) — 있으면 그 표 셋(클래스 · 속성 · 관계)을 KEEP_NAMES와
+    함께 싣고, 없거나 읽지 못했으면 처음 받는 초안처럼 보낸다. 학생 기능의 부탁(own)이 직전에 보낸 때와 같으면 직전에 보낸 부탁을 그대로 쓴다 —
     직전 초안은 받을 때마다 바뀌므로 늘 새로 실으면, 아무것도 고치지 않고 다시 돌려도 부탁이 달라져 같은 부탁이면 받아 둔 답을 쓴다는 약속이 깨진다."""
     key = hashlib.sha256(json.dumps(own, ensure_ascii=False, sort_keys=True).encode('utf-8')).hexdigest()
     try:
@@ -130,8 +129,10 @@ def to_send(own):
                             '지우고 다시 실행하면 직전 초안을 실어 새로 보냅니다.')])
     if sent.get('own') == key and 'request' in sent:
         return sent['request'], bool(sent.get('kept')), key
-    before = previous_tables()
-    return with_format(own, before), before is not None, key
+    if before is None:
+        return with_format(own), False, key
+    tables = '\n\n'.join(f'### {n}\n{read_text(SCHEMA_DIR / n).strip()}' for n in ('classes.csv', 'properties.csv', 'relations.csv'))
+    return with_format(own, KEEP_NAMES + '\n' + tables), True, key
 
 
 def request_text(request):
@@ -140,20 +141,16 @@ def request_text(request):
     return ''.join(f'## {m["role"]}\n\n{m["content"]}\n\n' for m in request)
 
 
-def data_size():
-    """받은 원자료(data/ 바로 아래 파일들)의 글자 수 — 부탁에 원자료를 통째로 담았는지 견줘 보라고 함께 보인다."""
-    return sum(len(read_text(p)) for p in DATA.iterdir() if p.is_file())
-
-
 def previous():
     """직전에 뽑은 초안 → (스키마 또는 None, 읽지 못한 까닭 또는 None). 없으면 (None, None) — 처음 받는 초안이다.
     있는데 읽지 못하면 견주지 못한 까닭을 화면에 밝힌다(말없이 「직전 초안과 달라진 곳」을 빼지 않는다)."""
     if not (SCHEMA_DIR / 'classes.csv').is_file():
         return None, None
     try:
-        return S.read(SCHEMA_DIR)[0], None
+        schema, problems = S.read(SCHEMA_DIR)
     except Stop as stop:
         return None, stop.problems
+    return (None, problems) if problems else (schema, None)
 
 
 def expected_problems(asks, expected, table):
@@ -206,54 +203,55 @@ def draft(_=None):
         questions, expected = inputs()
     except Stop as stop:
         return '스키마 초안 받기', stopped('LLM에 보내기 전에 고칠 곳이 있어요', stop)
+    before, unread = previous()
     try:
-        request, kept, own_key = to_send(own)
+        request, kept, own_key = to_send(own, before)
     except Stop as stop:
         return '스키마 초안 받기', stopped('LLM에 보내기 전에 고칠 곳이 있어요', stop)
     text = request_text(request)
     OUTPUT.mkdir(exist_ok=True)
     REQUEST_FILE.write_text(text, encoding='utf-8', newline='\n')
-    before, unread = previous()
+    # 받아 둔 답이 쓸 수 없는 초안이면 다시 쓰지 않게 해 둔다 — 그래야 같은 명령을 다시 실행했을 때
+    # 바로 아래 줄이 그 답을 되풀이하지 않고 같은 글로 새로 묻는다
+    forget_bad_answer(request, questions)
     try:
         reply = llm_client.ask(request)
     except ModelStop as e:
         return '스키마 초안 받기', [block('lead', text='LLM에 보내지 못했어요', tone='stop', detail=e.message)]
-    if reply.get('finish_reason') == 'length':
-        # AI는 답을 쓰기 전에 생각하는 몫까지 답 길이 한도에 센다 — 잘린 답을 표로 옮기려 하면 「꼴이 아니에요」로 엉뚱한 까닭을 짚는다
-        return '스키마 초안 받기', [block('lead', tone='stop', text='LLM의 답이 길이 한도에서 잘려 끝까지 오지 않았어요',
-                                        detail=f'받은 답: {reply["file"]}\n같은 글이면 이 잘린 답을 다시 쓰므로, 보낼 글에 싣는 표 요약이나 질문을 줄이는 쪽으로 '
-                                               '글을 바꾼 뒤 python run.py draft로 다시 받습니다.')]
+    readable = check(reply, questions)[0]
+    folder = SCHEMA_DIR if readable else (ROOT / reply['file']).with_suffix('')      # 읽을 수 없는 표는 그 답의 기록 옆에 둔다(맨 위 설명 3)
+    # 글자 수 둘(부탁에 원자료를 통째로 담았는지 견줘 보는 값)과 파일 자리는 한 문장에 몰지 않고 이름 · 값으로 나눠 작게 — 한 문장에 몰아 쓴 줄은
+    # 영상에서 읽히지 않았다(코딩랩 K-6, 2026-12-09)
+    facts = [('보낸 글', f'{len(text):,}글자 · {rel(REQUEST_FILE)}'), ('받은 원자료', f'{data_size():,}글자 · data/'), ('받은 답', reply['file'])]
     try:
-        rows = S.rows_from_reply(reply.get('response_text') or '', reply['file'])
+        schema, problems, paths, extra = to_tables(reply, questions, folder)
     except Stop as stop:
-        return '스키마 초안 받기', stopped('받은 답을 스키마 표로 옮기지 못했어요', stop)
-    S.write_tables(rows, SCHEMA_DIR)
+        return '스키마 초안 받기', [block('lead', tone='stop', text='받은 답을 스키마 표로 옮기지 못했어요', detail=next_step(request)),
+                              block('facts', items=facts), block('problems', items=stop.problems)]
+    if problems:
+        return '스키마 초안 받기', [block('lead', tone='stop', text='받은 초안을 쓸 수 없어요 — 스키마 표에 읽을 수 없는 줄이 있어요', detail=next_step(request)),
+                              block('facts', items=facts + [('옮긴 표', f'{rel(folder)}/ — {rel(SCHEMA_DIR)}/에는 넣지 않았어요')]),
+                              block('problems', items=problems)]
     SENT_FILE.write_text(json.dumps({'own': own_key, 'kept': kept, 'request': request}, ensure_ascii=False, indent=1), encoding='utf-8', newline='\n')
-    schema, problems = S.read(SCHEMA_DIR)
-    paths, extra = S.paths_for(schema, questions)
     blocked = [q for q in paths if q.problems]
     counts = [('클래스', f'{len(schema.classes)}개'), ('속성', f'{sum(len(c.props) for c in schema.classes)}개'), ('관계', f'{len(schema.relations)}개'),
               ('질문', f'{len(paths)}개')]
-    if problems or blocked or not questions:
-        lead = block('lead', tone='stop', facts=counts, text='초안을 받았어요 — 스키마 표에 고칠 곳이 있어요' if problems else
-                     (f'초안을 받았어요 — 질문 {", ".join(str(q.number) for q in blocked)}에 답할 길이 없어요' if blocked else
-                      '초안을 받았어요 — app/features/questions.md에 「1. 질문 글」처럼 번호를 붙인 질문이 아직 없어요'),
-                     detail='기준(criteria.md)이나 보낼 글을 고쳐 python run.py draft로 다시 받습니다.')
+    if blocked:
+        lead = block('lead', tone='stop', facts=counts, text=f'초안을 받았어요 — 질문 {", ".join(str(q.number) for q in blocked)}에 답할 길이 없어요',
+                     detail=next_step(request))
+    elif not questions:
+        lead = block('lead', tone='stop', facts=counts, text='초안을 받았어요 — app/features/questions.md에 「1. 질문 글」처럼 번호를 붙인 질문이 아직 없어요',
+                     detail='질문을 적은 뒤 python run.py draft로 다시 받습니다.')
     else:
         lead = block('lead', tone='ok', facts=counts, text=f'초안을 받았어요 — 질문 {len(paths)}개 모두 스키마에 답할 길이 있어요')
-    # 글자 수 둘(부탁에 원자료를 통째로 담았는지 견줘 보는 값)과 파일 자리는 한 문장에 몰지 않고 이름 · 값으로 나눠 작게 — 한 문장에 몰아 쓴 줄은
-    # 영상에서 읽히지 않았다(코딩랩 K-6, 2026-12-09)
-    blocks = [lead, block('facts', items=[('보낸 글', f'{len(text):,}글자 · {rel(REQUEST_FILE)}'), ('받은 원자료', f'{data_size():,}글자 · data/'),
-                                          ('받은 답', reply['file']), ('스키마 표', f'{rel(SCHEMA_DIR)}/')])]
+    blocks = [lead, block('facts', items=facts + [('스키마 표', f'{rel(folder)}/')])]
     if kept:
         blocks.append(block('text', text='직전 초안을 함께 실어 보냈어요 — 이미 있는 이름은 그대로 두고, 질문에 답하는 데 새로 필요한 것만 더해 달라고 했어요.'))
-    if problems:
-        blocks.append(block('problems', items=problems))
     blocks += [block('notes', title='알아 둘 것', items=list(READ_NOTES))] if READ_NOTES else []
     blocks.append(block('schema', schema=schema, title='받은 스키마 초안'))
     changes = S.differences(before, schema)
-    if unread:
-        blocks.append(block('notes', title=f'직전 초안({rel(SCHEMA_DIR)}/)을 읽지 못해 달라진 곳은 견주지 않았어요', items=unread))
+    if unread:      # 그 표는 방금 이번 초안으로 바뀌었으니, 읽지 못한 줄의 자리는 대지 않는다
+        blocks.append(block('text', text='직전 초안의 표를 읽을 수 없어서, 이번 초안과 달라진 곳은 견주지 않았어요.'))
     if before is not None:
         blocks.append(block('table', title='직전 초안과 달라진 곳', header=['무엇', '직전', '이번'], rows=[list(c) for c in changes])
                       if changes else block('text', text='직전 초안과 같아요.'))
@@ -265,6 +263,57 @@ def draft(_=None):
     # 접힌 칸 제목은 무엇의 까닭인지로 짓는다 — 「표마다」는 이 편에서 줄곧 원자료 표를 가리켜 원자료 표마다 까닭이 있는 것으로 읽혔다(2회차 06-2 윤문)
     blocks.append(block('fold', title='클래스 · 속성 · 관계마다 까닭 보기', tables=tables_of(schema)))
     return '스키마 초안 받기', blocks
+
+
+def answers_to(request):
+    """이 글을 LLM에 보내 받은 답의 기록 [(경로, 내용)] — 이 폴더에서 받은 것만, 보낸 차례로."""
+    body = llm_client.body_of(llm_client.as_messages(request), llm_client.settings()['LLM_MODEL'])
+    found = llm_client.mine(llm_client.records(llm_client.request_hash(body)), llm_client.folder_mark(create=False))
+    return [(path, record) for path, record in found if record.get('method') == llm_client.SENT]
+
+
+def forget_bad_answer(request, questions):
+    """이 글에 받아 둔 답이 쓸 수 없는 초안이면 그 기록에 usable: false를 적는다 — llm_client는 그런 기록을 다시 쓰지 않으므로 바로 뒤의 ask가 같은 글로 새로 받는다.
+    적지 않으면 같은 명령을 몇 번을 다시 실행해도 그 틀린 답이 「받아 둔 답」으로 되풀이된다. 이미 두 번(MAX_SAME) 보낸 글이면 그대로 둔다 — ask가 마지막 답을
+    돌려주고, 화면은 글을 고쳐야 새로 받는다고 알린다(USED_UP)."""
+    sent = answers_to(request)
+    if not sent or len(sent) >= llm_client.MAX_SAME:
+        return
+    path, record = sent[-1]
+    if llm_client.usable(record) and not check(record, questions)[1]:
+        record = dict(record, usable=False, note='쓸 수 없는 초안이라 같은 글로 새로 받음')
+        path.write_text(json.dumps(record, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+        print('앞에 받은 초안이 제대로 되지 않아, 같은 글로 새로 받습니다.')
+
+
+def next_step(request):
+    """쓸 수 없는 초안을 받은 뒤 할 일을 알리는 글."""
+    return RETRY if len(answers_to(request)) < llm_client.MAX_SAME else USED_UP
+
+
+def to_tables(reply, questions, folder):
+    """받은 답을 folder에 스키마 표 넷으로 옮겨 적고 읽는다 → (스키마, 읽을 수 없는 곳, 질문마다 답할 길, 질문 목록에 없는 번호의 길). 표로 옮길 수 없는 답이면 멈춘다."""
+    if reply.get('finish_reason') == 'length':      # 잘린 답을 표로 옮기려 하면 「꼴이 아니에요」로 엉뚱한 까닭을 짚는다
+        raise Stop([Problem('LLM의 답이 길이 한도에서 잘려 끝까지 오지 않았어요', 'LLM은 답을 쓰기 전에 생각한 글까지 답 길이로 셉니다. '
+                            '새로 받아도 또 잘리면 보낼 글에 싣는 표 요약이나 질문을 줄입니다.')])
+    S.write_tables(S.rows_from_reply(reply.get('response_text') or '', reply.get('file')), folder)
+    schema, problems = S.read(folder)
+    return (schema, problems, *S.paths_for(schema, questions))
+
+
+def check(reply, questions):
+    """받은 답을 임시 폴더에서 표로 옮겨 본다 → (표를 다 읽을 수 있나, 질문마다 답할 길까지 있나)."""
+    try:
+        with tempfile.TemporaryDirectory() as folder:
+            _, problems, paths, _ = to_tables(reply, questions, folder)
+    except Stop:
+        return False, False
+    return not problems, not problems and not any(q.problems for q in paths)
+
+
+def data_size():
+    """받은 원자료(data/ 바로 아래 파일들)의 글자 수 — 부탁에 원자료를 통째로 담았는지 견줘 보라고 함께 보인다."""
+    return sum(len(read_text(p)) for p in DATA.iterdir() if p.is_file())
 
 
 def expected_rows(number, expected):

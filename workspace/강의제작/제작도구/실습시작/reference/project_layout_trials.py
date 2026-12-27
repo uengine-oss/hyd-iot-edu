@@ -57,7 +57,14 @@ def main():
         settings = json.loads((folder / '.vscode/settings.json').read_text(encoding='utf-8'))
         assert not settings['files.exclude'].get('AGENTS.md')
         assert settings['files.exclude']['**/__pycache__']
-        records.append('AGENTS 표시·실행 캐시 숨김 통과')
+        assert settings['extensions.ignoreRecommendations'] is True      # 없으면 .csv를 여는 순간 확장 설치 알림이 Codex 입력칸을 덮는다
+        own = {'explorer.compactFolders': False, 'extensions.ignoreRecommendations': False}      # 랩이 먼저 써 둔 설정은 그대로 두고 없는 것만 더한다(8회차 랩)
+        (folder / '.vscode/settings.json').write_text(json.dumps(own), encoding='utf-8')
+        write_metadata(folder, '구조 확인', '제공 자료로 기능을 만듭니다.')
+        merged = json.loads((folder / '.vscode/settings.json').read_text(encoding='utf-8'))
+        assert merged == own | {'files.exclude': settings['files.exclude']}, merged
+        (folder / '.vscode/settings.json').write_text(json.dumps(settings, ensure_ascii=False, indent=2) + '\n', encoding='utf-8', newline='\n')
+        records.append('AGENTS 표시·실행 캐시 숨김·확장 추천 알림 끔 · 랩이 먼저 쓴 설정 보존 통과')
         for invalid in ('한글-lab', 'Bad_Lab'):
             bad_folder = base / invalid
             shutil.copytree(folder, bad_folder)

@@ -16,24 +16,24 @@
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
-      "version": "v108-practical",
+      "version": "v109-practical",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "0f423504f13122df94fc75e851d417bce41affe2a2edfd379c2e1d076a5b91a9",
-      "layout": "project",
-      "guide_web": "2-8-plus"
+      "sha256": "cbfa9b24dbffa82e507b01280fe99aa3c5024ddf185c85f9635ae6b4f3922bf7",
+      "guide_web": "2-8-plus",
+      "layout": "project"
     },
     {
       "id": "practical-02-ontology",
       "course": "실전반",
       "session": "온라인 02회차",
       "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
-      "version": "v108-practical",
+      "version": "v109-practical",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "6e10b1948bf4c264745b429fe9135b63849ae63c0e5ccbe2fcda939456683c54",
-      "layout": "project",
-      "guide_web": "2-4"
+      "sha256": "f844c10589377c9edb6c18ab7f65844508e42f58ed812c77a265db61b22ea8a0",
+      "guide_web": "2-4",
+      "layout": "project"
     },
     {
       "id": "practical-03-action-criteria",
@@ -52,12 +52,12 @@
       "course": "실전반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v38-practical",
+      "version": "v39-practical",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/실전반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "4733e0efc3bae54c435268fdfbe032e51d8c53440f598d65d2eeb2992085b0fd",
-      "layout": "project",
-      "guide_web": "3-7-plus"
+      "sha256": "d0b5f5ad6f4799ecbc3da4c6bb623a684bfab2788cf1dae9efcd8d145019e8cc",
+      "guide_web": "3-7-plus",
+      "layout": "project"
     },
     {
       "id": "practical-04-ingest-extract",
@@ -162,24 +162,24 @@
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "스키마대로 원자료를 그래프 DB에 넣는 기능 만들기",
-      "version": "v108-lab",
+      "version": "v109-lab",
       "folder": "graph-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/graph-lab.zip",
-      "sha256": "14981f7834e66ddfd586dd1e7791f2b4696ff46a23bb718edf04dd280ca46335",
-      "layout": "project",
-      "guide_web": "2-8"
+      "sha256": "512913d13cf75a790e95b7167ce79e48f4686cfc05687196a07799283d23d358",
+      "guide_web": "2-8",
+      "layout": "project"
     },
     {
       "id": "integrated-02-ontology",
       "course": "통합반",
       "session": "온라인 02회차",
       "title": "역량 질문으로 온톨로지 스키마 초안을 내는 기능 만들기",
-      "version": "v108-lab",
+      "version": "v109-lab",
       "folder": "ontology-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/02회차/랩/ontology-lab.zip",
-      "sha256": "b0bb1498860d3080a39df5735ed8891ce29cda6ee5f2e2a84a6466b40a5fa080",
-      "layout": "project",
-      "guide_web": "2-4"
+      "sha256": "8d12ec4a9629108b3c764b5f0c832ce17f10ce00c0ac5352747986b183a7a55f",
+      "guide_web": "2-4",
+      "layout": "project"
     },
     {
       "id": "integrated-03-action-criteria",
@@ -198,12 +198,12 @@
       "course": "통합반",
       "session": "온라인 03회차",
       "title": "설비 조건별 최적의 조치를 비교하는 판단 기능 만들기",
-      "version": "v38-lab",
+      "version": "v39-lab",
       "folder": "judgement-lab",
       "path": "workspace/강의제작/산출물/통합반/실습/03회차/랩/judgement-lab.zip",
-      "sha256": "33aa0689f937269d472eb2cacd51a3e1f69d3d56c2eeb844985d1ec6f843f523",
-      "layout": "project",
-      "guide_web": "3-7"
+      "sha256": "c8b15ea46097d0c7fcafb215cda0ad10205a94453f5678afe12e736596d069b5",
+      "guide_web": "3-7",
+      "layout": "project"
     },
     {
       "id": "integrated-04-ingest-extract",

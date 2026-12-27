@@ -1,7 +1,7 @@
 """만든 대본 창이 수업에서 멈추거나 학생에게 보이지 않는지 본다.
 쓰는 법: <py> 대본창시험.py "<대본 창.pyw>"         화면 한쪽에 붙은 모양으로 — 다 안 들어가는 장면, 글자가 많이 작아진 장면, 사진이 빠진 장면, F9만 눌러 끝까지 가는 길, 쉬는 시간의 시계,
-                                               「막히면」에서 하던 장면으로 돌아오기, 복사 단추. 창을 화면 밖에 띄우고 F키도 화면 자리도 잡지 않아 PC를 쓰는 중에도 된다.
-                                               장면을 넷으로 나눠 창 여섯이 함께 돈다(한 창으로 다 넘기면 4분이 넘는다)
+                                               「막히면」에서 하던 장면으로 돌아오기, 복사 단추, 「▶」 줄(프로그램 켜기와 키 넣기는 흉내로 본다). 창을 화면 밖에 띄우고 F키도 화면 자리도 잡지 않아 PC를 쓰는 중에도 된다.
+                                               장면을 넷으로 나눠 창 일곱이 함께 돈다(한 창으로 다 넘기면 4분이 넘는다)
         <py> 대본창시험.py "<대본 창.pyw>" --띄움   떠 있는 모양으로 같은 것을 본다
         <py> 대본창시험.py "<대본 창.pyw>" --빔    두 번째 화면을 1초에 60장 찍어 대본이 비치는지 본다 — 한쪽에 붙은 채로, 그다음 떠 있는 채로(넘기면서, 끌고 다니면서, 그리고 일부러 숨기기를 끄고 — 마지막 것은 걸려야 맞다).
                                                화면에 창이 뜨고 빔이 덮이니 PC를 쓰지 않을 때만 한다. 방금 입력이 있었으면 멈춘다"""
@@ -85,12 +85,12 @@ class 가짜붙기:
 
 def 넘기기(파일, 띄움=False):
     모양, 나눔 = ['--띄움'] if 띄움 else [], 4
-    일들 = [subprocess.Popen([sys.executable, __file__, 파일, *모양, f'--몫={k}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8') for k in [*(f'{n}/{나눔}' for n in range(나눔)), '길', '복사']]
+    일들 = [subprocess.Popen([sys.executable, __file__, 파일, *모양, f'--몫={k}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8') for k in [*(f'{n}/{나눔}' for n in range(나눔)), '길', '누름', '복사']]
     나옴 = [p.communicate() for p in 일들]
     for p, (글, 오류) in zip(일들, 나옴):
         if p.returncode:
             raise SystemExit(f'시험이 멈췄다 {p.args[-1]}\n{글}{오류}')
-    *몫들, 복사 = [json.loads(글) for 글, _ in 나옴]
+    *몫들, 누름, 복사 = [json.loads(글) for 글, _ in 나옴]
     넘침, 작음, 사진빠짐 = ([어디 for _, 어디 in sorted(sum((x[이름] for x in 몫들[:-1]), []))] for 이름 in ('넘침', '작음', '사진빠짐'))
     본것, 모두, 길 = sum(x['본것'] for x in 몫들[:-1]), 몫들[-1]['모두'], 몫들[-1]
     print('넘겨 본 장면', 본것, '/', 모두)
@@ -100,7 +100,8 @@ def 넘기기(파일, 띄움=False):
     print('「막히면」에서 하던 장면으로', '돌아온다' if all(길['돌아옴']) else f'돌아오지 못한다 {길["돌아옴"]}', '| 나갔다 오면 시계', 길['시계'])
     print('F9만 눌러', '끝까지 갔다' if 길['끝까지'] else f'끝까지 가지 못했다 — {길["마지막"]}', '| 쉬는 시간', len(길['쉼']), '곳', '시계가 멈춘다' if all(길['쉼']) else '시계가 멈추지 않는다')
     print('복사 단추', f'{len(복사)}가지를 눌러 그대로 복사된다' if all(복사.values()) else f'그대로 복사되지 않는다 {[x for x, 됨 in 복사.items() if not 됨]}')
-    return 1 if not all(복사.values()) or 본것 != 모두 or 넘침 or not 길['끝까지'] or not all(길['쉼']) or not all(길['돌아옴']) or 길['시계'] != ['6분째', '0분째'] else 0
+    print('「▶」 줄', '모두 된다' if all(누름.values()) else f'안 되는 것 {[x for x, 됨 in 누름.items() if not 됨]}')
+    return 1 if not all(누름.values()) or not all(복사.values()) or 본것 != 모두 or 넘침 or not 길['끝까지'] or not all(길['쉼']) or not all(길['돌아옴']) or 길['시계'] != ['6분째', '0분째'] else 0
 
 
 def 복사시험(파일):
@@ -114,7 +115,11 @@ def 복사시험(파일):
     m.빔.비추기, m.빔.판 = (lambda s: time.sleep(.016)), property(lambda s: a)
     m.u.GetClipboardData.restype, m.k.GlobalLock.restype, m.k.GlobalLock.argtypes = w.HANDLE, ctypes.c_void_p, [ctypes.c_void_p]
     a, 답 = m.대본창(), {}
-    것들 = list({글: (i, j, n, 이름, 글) for i, x in enumerate(m.자료['실습']) for j, y in enumerate(x['장면']) for n, (이름, 글) in enumerate(y['복사'])}.values())[:12]
+    속 = lambda 글: m.여기.joinpath(*글).read_text(encoding='utf-8').strip() if isinstance(글, list) else 글      # 키 글처럼 창 옆의 파일에서 읽는 것
+    m.여기 = Path(파일).resolve().parent
+    모두 = list({str(글): (i, j, n, 이름, 속(글)) for i, x in enumerate(m.자료['실습']) for j, y in enumerate(x['장면']) for n, (이름, 글) in enumerate(y['복사'])}.values())
+    것들 = [x for x in 모두 if isinstance(m.자료['실습'][x[0]]['장면'][x[1]]['복사'][x[2]][1], list)]
+    것들 += [x for x in 모두 if x not in 것들][:12]
 
     def 누르기():
         i, j, n, _, _ = 것들[len(답) % len(것들)]
@@ -137,8 +142,46 @@ def 복사시험(파일):
     a.after(200, 누르기)
     a.after(20000, lambda: (print('복사 시험이 20초 안에 끝나지 않았다', file=sys.stderr, flush=True), os._exit(5)))
     a.mainloop()
-    print(json.dumps({f'{이름[:20]} · {글[:20]}': 됨 for (이름, 글), 됨 in 답.items()}, ensure_ascii=False))
+    print(json.dumps({f'{이름[:20]} · {n}': 됨 for n, ((이름, _), 됨) in enumerate(답.items())}, ensure_ascii=False))
     return 0
+
+
+def 누름시험(m, a):
+    """키는 내가 받아서 푼 폴더에만 들어가고, 연습용 · 완성본에는 들어가지 않는다. VS Code는 빈 창으로 켠다."""
+    곳, 답, 켠것 = Path(tempfile.mkdtemp()), {}, []
+    m.여기, m.받는곳 = 곳 / '바탕화면/실습', lambda: 곳 / '다운로드'
+    for p in ('바탕화면/실습/수업용/ontology-lab', '바탕화면/실습/연습용/ontology-lab', '바탕화면/실습/완성본/ontology-lab', '다운로드/ontology-lab', '다운로드/실습자료 · 2-4/ontology-lab', '다운로드/다른것'):
+        (곳 / p).mkdir(parents=True)
+        (곳 / p / 'run.py').write_text('')
+    a.키넣기()
+    답['수업용에 키가 없으면 알린다'] = '키가 없습니다' in a.참고.cget('text')
+    (곳 / '바탕화면/실습/수업용/graph-lab').mkdir()
+    for 랩 in ('graph-lab', 'ontology-lab'):      # 키가 든 폴더가 여럿이어도 저마다 제 이름의 폴더로 간다
+        (곳 / f'바탕화면/실습/수업용/{랩}/.env').write_text(f'LLM_API_KEY={랩}')
+    a.키넣기()
+    답['받은 폴더에만 키가 들어간다'] = {str(p.parent.relative_to(곳)).replace('\\', '/') for p in 곳.rglob('.env')} == {'바탕화면/실습/수업용/graph-lab', '바탕화면/실습/수업용/ontology-lab', '다운로드/ontology-lab', '다운로드/실습자료 · 2-4/ontology-lab'} and (곳 / '다운로드/ontology-lab/.env').read_text() == 'LLM_API_KEY=ontology-lab'
+    (곳 / '다운로드/다른것/ontology-lab').mkdir()
+    a.비켜두기(time.strftime('%Y-%m-%d'))
+    그대로 = (곳 / '다운로드/ontology-lab').is_dir()
+    a.비켜두기('2999-01-01')
+    답['전에 푼 폴더만 비켜 둔다'] = 그대로 and not (곳 / '다운로드/ontology-lab').exists() and len(list((곳 / '다운로드').glob('ontology-lab (지난 것 *)/.env'))) == 1 and (곳 / '다운로드/다른것/ontology-lab').is_dir()
+    m.os.startfile, 원래 = lambda p, arguments='': 켠것.append((Path(p).name, arguments)), m.os.startfile
+    try:
+        (m.여기 / '현장 9회 교재.pptx').write_text('')
+        (m.여기 / '~$현장 9회 교재.pptx').write_text('')
+        a.켜기()
+    finally:
+        m.os.startfile = 원래
+    답['교재 · VS Code · Docker를 켠다'] = sorted(켠것) == [('Code.exe', '--new-window'), ('Docker Desktop.exe', ''), ('현장 9회 교재.pptx', '')]
+    첫실습 = next(n for n, x in enumerate(m.자료['실습']) if x['장'])
+    a.기억['어디까지'] = {}
+    if 첫실습 and m.자료['실습'][-1]['장']:      # 준비가 맨 앞인 창 — 보다가 닫고 다시 켜면 F9가 첫 실습을 연다
+        a.열기(0, 1)
+        a.i = None
+        a.다음()
+        답['준비를 보다 닫아도 다음은 첫 실습'] = (a.i, a.j) == (첫실습, 0)
+    답['누를 줄이 모두 창에 있다'] = all(callable(getattr(a, x[2], None)) for y in m.자료['실습'] for z in y['장면'] for x in z['할일'] if x[2])
+    return 답
 
 
 def 한몫(파일, 띄움, 몫):
@@ -150,7 +193,7 @@ def 한몫(파일, 띄움, 몫):
     m.기억자리.write_text('{"붙임": null, "사진": false}' if 띄움 else '{}', encoding='utf-8')
     m.대본창.돌기 = m.대본창.살피기 = lambda s: None      # 비추는 일이 없으면 돌기가 쉬지 않고 돌아 update()가 돌아오지 않는다
     더 = [0]
-    m.time = types.SimpleNamespace(time=lambda: time.time() + 더[0], sleep=time.sleep)
+    m.time = types.SimpleNamespace(time=lambda: time.time() + 더[0], sleep=time.sleep, strftime=time.strftime, localtime=time.localtime)
     a, 자 = m.대본창(), m.자료['실습']
     글꼴, 줄임 = a.글꼴, [0]
 
@@ -164,6 +207,9 @@ def 한몫(파일, 띄움, 몫):
         a.update()
     그리기()
     모든 = [(i, j) for i, x in enumerate(자) for j in range(len(x['장면']))]
+    if 몫 == '누름':
+        print(json.dumps(누름시험(m, a), ensure_ascii=False))
+        return 0
     if 몫 != '길':
         k, 나눔 = map(int, 몫.split('/'))
         넘침, 작음, 사진빠짐 = [], [], []
@@ -218,7 +264,7 @@ def 한몫(파일, 띄움, 몫):
             더[0] += 600
             a.빔상태()
             쉼.append(가 == a.시계.cget('text'))
-        if a.i is None and len(길) > 1 and 길[-2] == (len(자) - 1, len(자[-1]['장면']) - 1):
+        if a.i is None and len(길) > 1 and 길[-2][0] == len(자) - 1:
             break
     a.destroy()
     print(json.dumps({'모두': len(모든), '돌아옴': 돌아옴, '시계': 시계, '쉼': 쉼, '마지막': 길[-1], '끝까지': 길[-1] == '첫 화면' and {x[0] for x in 길 if x != '첫 화면'} == set(range(len(자)))}, ensure_ascii=False))

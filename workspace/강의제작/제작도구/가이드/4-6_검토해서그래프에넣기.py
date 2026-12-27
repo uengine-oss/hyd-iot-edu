@@ -40,7 +40,7 @@ def guide(pro=False):
            '이론에서 배운 다섯 번째 단계부터 일곱 번째 단계까지 해요. 넣기 전에 답안지를 만들어 두는 일이 그 사이에 들어갑니다. 여기까지 하면 매뉴얼 두 편이 인제스천을 다 거친 거예요.')
     g.open('준비물',
            '4-5에서 쓰던 `ingest-load-lab` 폴더, VS Code와 Codex, Docker Desktop이 필요해요. LLM 키는 쓰지 않습니다. 사진은 누르면 크게 볼 수 있습니다.',
-           note('하다가 막히면 클래스룸 4-6에서 완성본을 받아 같은 방법으로 여세요. 판정도 기능도 다 되어 있으니까 Codex에게 부탁하는 일은 건너뛰고, 터미널에서 `python run.py db`, `python run.py link`, `python run.py pick`, `python run.py load`, `python run.py ask`를 차례로 실행하면 마지막 결과까지 볼 수 있습니다.',
+           note('하다가 막히면 클래스룸 4-6에서 완성본을 받아 쓰던 폴더와 다른 자리에 풀고, 같은 방법으로 여세요. 판정도 기능도 다 되어 있으니까 Codex에게 부탁하는 일은 건너뛰고, 터미널에서 `python run.py db`, `python run.py link`, `python run.py pick`, `python run.py load`, `python run.py ask`를 차례로 실행하면 마지막 결과까지 볼 수 있습니다.',
                 *(['완성본에는 추가 단계에서 넣는 열교환기 매뉴얼까지 들어 있어서, 줄 수와 개수가 사진보다 많이 나옵니다.'] if pro else []),
                 '그래프 DB는 폴더마다 따로 켜집니다. 중간에 완성본으로 바꿔 열었으면 `python run.py db`부터 다시 하세요.'))
 

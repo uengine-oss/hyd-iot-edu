@@ -161,6 +161,10 @@ def same_zip(practical, integrated, root, share=Share()):
 
 HIDDEN = {'.vscode': True,
           '**/__pycache__': True, '**/*.pyc': True}
+# 학생 VS Code의 화면 설정. 이것이 없으면 .csv를 처음 누르는 순간 「Rainbow CSV를 설치하겠냐」는 알림이 오른쪽 아래에 떠서 Codex 입력칸과 모델 단추를 덮는다(웹 VS Code 1.143에서 확인, 2026-12-27).
+# write_metadata를 쓰는 랩은 모두 이 한 곳을 거친다. 이미 낸 랩은 다음에 다시 지을 때 들어간다 — 낸 ZIP은 제 랩 폴더와 견주므로(verify_packages) 그때까지 걸리지 않는다.
+# 다시 지을 때는 두 반을 함께 짓는다 — 한 반만 지으면 다른 반의 낸 ZIP에는 이 줄이 없어 same_zip이 그 파일을 대며 멈춘다.
+EDITOR = {'extensions.ignoreRecommendations': True}
 
 
 def is_project(folder):
@@ -220,7 +224,7 @@ def write_metadata(folder, title, purpose, command='python run.py', extra_rules=
     readme_file=False — 랩 폴더에 규칙 · 입력 · 로직 · 실행 파일만 두고 학생 안내는 바깥 가이드 하나가 맡는 랩(코딩랩 K-5).
     아직 다시 만들지 않은 랩의 생성기는 기본값으로 README 하나를 쓴다(남은일 「랩 폴더의 md 정리」).
     extra_rules는 두지 않는 것이 기본이다. 둘 때는 없으면 학생이 막히거나 랩이 깨진다는 시험 근거가 있는 줄만 받는다(코딩랩 K-6). 정답·단계표·꼴 약속·제작 지시는 넣지 않는다.
-    이미 있는 VS Code 설정은 보존하고 이 프로젝트의 파일 숨김만 합친다.
+    이미 있는 VS Code 설정은 보존하고 모든 랩의 화면 설정(EDITOR)과 파일 숨김(HIDDEN)만 합친다.
     """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -233,6 +237,7 @@ def write_metadata(folder, title, purpose, command='python run.py', extra_rules=
         p.write_text(rules, encoding='utf-8', newline='\n')
     settings = folder / '.vscode/settings.json'
     value = json.loads(settings.read_text(encoding='utf-8-sig')) if settings.exists() else {}
+    value |= {key: on for key, on in EDITOR.items() if key not in value}
     value['files.exclude'] = value.get('files.exclude', {}) | HIDDEN
     value['files.exclude'].pop('AGENTS.md', None)
     settings.parent.mkdir(parents=True, exist_ok=True)

@@ -83,7 +83,9 @@ def ask(_):
     found = G.questions(QUESTIONS)
     numbered = sorted(n for n in found if n is not None)
     if not numbered:
-        show.say(f'{rel(QUESTIONS)}에 「// 질문 1」 같은 줄 아래 적은 쿼리가 아직 없어요 — 쿼리를 적은 뒤 다시 실행합니다.')
+        show.say(f'{rel(QUESTIONS)}에 쿼리는 {len(found[None])}개 있는데, 어느 질문의 쿼리인지 적은 줄이 없어요.\n'
+                 '이 글을 Codex에게 붙여 주고, 쿼리마다 바로 위에 「// 질문 1」처럼 질문 번호를 적은 줄을 넣어 달라고 한 뒤 다시 실행합니다.' if None in found else
+                 f'{rel(QUESTIONS)}에 「// 질문 1」 같은 줄 아래 적은 쿼리가 아직 없어요 — 쿼리를 적은 뒤 다시 실행합니다.')
         return 1
     _, expected = read_expected()
     url = G.endpoint()
@@ -99,7 +101,7 @@ def ask(_):
             show.say(f'  질문 {number} 아래 쿼리가 {len(found[number])}개라 첫 쿼리만 보냈어요.')
         show.say()
     if None in found:
-        show.say(f'「// 질문 N」 줄보다 위에 적은 쿼리 {len(found[None])}개는 보내지 않았어요.')
+        show.say(f'첫 「// 질문 N」 줄보다 위에 적은 글은 보내지 않았어요({rel(QUESTIONS)}:{found[None][0][0]}~{found[None][-1][1]}).')
     left = sorted({n for n, _ in expected if n not in found})
     if left:
         show.say(f'답안지에는 있는데 쿼리가 없는 질문: {", ".join(map(str, left))}')

@@ -50,6 +50,8 @@ v36 — 2026-12-17 판단 기능 랩만. 06 가이드 10단계에 `--set 못_만
 v37 — 2026-12-17 두 랩 가이드 글만(랩 폴더는 v36과 같다): 사용자 「가이드문서에는 진짜 필요한 정보만」으로 단계마다 겹친 풀이를 덜고, 결과 화면 글과 다른 이름(1 · 2 · 3호기 → HYD-01, HYD-02, HYD-03 · 「매뉴얼에 없음」 줄의 「—」 · 1,667원의 가정)을 맞추고,
   첫 단계 폴더 표의 AGENTS.md 줄에 되묻는 줄이 랩 연습용이라는 한 마디, 05 5단계에 「넣을 수 없는 줄」 알림이 뜨면 그 자리와 까닭을 Codex에 알려 고친다는 조심 한 줄(05덧 녹화에서 실제로 떴다).
 v38 — 2026-12-24 두 랩 모두 ZIP에서 가이드를 뺐다. 가이드는 웹 하나다(랩 폴더는 v37과 같다).
+v39 — 2026-12-28 판단 기능 랩만. .csv를 열 때 뜨는 확장 설치 알림을 끄는 설정 한 줄(.vscode/settings.json — project_layout.EDITOR). 그 밖의 바이트는 v38과 같다.
+  조치 기준 랩의 낸 ZIP은 v38 그대로이고, 다음에 다시 지을 때 같은 줄이 든다(두 반을 함께 짓는다 — 한 반만 지으면 same_zip이 그 파일을 대며 멈춘다).
 """
 from pathlib import Path
 import argparse
@@ -65,8 +67,8 @@ import session3_judge_lab as JL
 # 옛 구조 생성기가 같은 랩에 쓰던 package-index id(build_session3_lab.ID) — 이 생성기가 등록할 때 지운다
 OLD_IDS = {('통합반', 'criteria'): ('integrated-03-criteria',), ('통합반', 'judge'): ('integrated-03-judge',), ('실전반', 'judge'): ('practical-03-judge',)}
 
-COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v38-lab'),
-           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v38-practical')}
+COURSES = {'통합반': dict(dest=ROOT / 'workspace/강의제작/산출물/통합반/실습/03회차/랩', prefix='integrated', version='v39-lab'),
+           '실전반': dict(dest=ROOT / 'workspace/강의제작/산출물/실전반/실습/03회차/랩', prefix='practical', version='v39-practical')}
 LABS = {'criteria': CL, 'judge': JL}
 FOLDERS = {module.FOLDER for module in LABS.values()}
 # extra/에만 둘 자료의 표식 — extra/ 밖 학생 파일(랩 폴더 옆 가이드까지)에 한 번이라도 나오면 새어 든 것이다(extra_errors).
