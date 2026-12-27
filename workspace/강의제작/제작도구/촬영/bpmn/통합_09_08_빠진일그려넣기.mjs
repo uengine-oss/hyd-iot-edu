@@ -71,7 +71,7 @@ export const 큐 = {
   },
   ne0305: async (g, 때, 둠) => { await 때('목표한 만큼'); await g.강조({ 이름까지: 둠.k }); await 때('마름모를 누르고'); await g.판.누르고(둠.k); await 때('네모를 하나 더'); 둠.x = await g.판.붙여(둠.k, '작업'); await 때('‘미달 보고’라고'); await g.판.쓰기('미달 보고'); await g.판.엔터(); await 때('시스템이 맡을'); await 시스템일(g, 둠.x); await 때('로 바꿉니다'); await g.판.고르기('Service task'); await g.강조(둠.x); },
   ne0306: async (g, 때, 둠) => { await 때('테두리가 굵은'); 둠.e3 = await g.판.붙여(둠.x, '끝'); await 때('‘회복 안 됨’이라고'); await g.판.쓰기('회복 안 됨'); await g.판.엔터(); },
-  ne0307: async (g, 때, 둠) => { await 때('여기서 끝내도'); await g.강조({ 이름까지: 둠.e3 }); await 때('정비 요청만 남겨'); await g.강조(둠.w); await 때('그래서 미달 보고를'); await g.강조(둠.x); await 때('거기까지 맡는'); await g.강조({ 묶음: [둠.x, { 이름까지: 둠.e3 }] }); },
+  ne0307: async (g, 때, 둠) => { await 때('여기서 끝내도'); await g.강조({ 이름까지: 둠.e3 }); await 때('점검해 달라는 요청만'); await g.강조(둠.w); await 때('그래서 미달 보고를'); await g.강조(둠.x); await 때('거기까지 맡는'); await g.강조({ 묶음: [둠.x, { 이름까지: 둠.e3 }] }); },
   ne0308: async (g, 때, 둠) => {
     const kw = await g.판.선찾기(둠.k, 둠.w), kx = await g.판.선찾기(둠.k, 둠.x); await 때('기름이 식었다는 게'); await 길칠(g, kw); await 때('그 밖의 경우에는'); await 길칠(g, kx); await 때('아래로 내려가는 화살표를'); await g.판.선누르고(kx, .6); await 때('스패너에서'); await g.강조(옆('replace')); await g.판.스패너열기(kx); await g.강조(await 목록칸(g, 'Default flow'), 'box', { 둘레: -3 }); await 때('를 골라 주세요'); await g.판.고르기('Default flow');
     const r = await g.판.자리(둠.k); await g.층.확대({ x: r.x - 34, y: r.y - 5, w: r.w + 68, h: r.h + 32 }, { 배: 3.4, x: 1240, y: 60 });

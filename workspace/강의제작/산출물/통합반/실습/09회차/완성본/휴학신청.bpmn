@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="Definitions_17ttu88" targetNamespace="http://bpmn.io/schema/bpmn" exporter="bpmn-js (https://demo.bpmn.io)" exporterVersion="18.33.1">
+  <bpmn:process id="Process_1f95dck" isExecutable="false">
+    <bpmn:startEvent id="StartEvent_1lhurl1" name="휴학 신청서 들어옴">
+      <bpmn:outgoing>Flow_0zajqcs</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="Activity_0t3cfrq" name="학과 승인">
+      <bpmn:incoming>Flow_0zajqcs</bpmn:incoming>
+      <bpmn:outgoing>Flow_0a9kwyi</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:sequenceFlow id="Flow_0zajqcs" sourceRef="StartEvent_1lhurl1" targetRef="Activity_0t3cfrq" />
+    <bpmn:task id="Activity_0nnc32i" name="휴학 처리">
+      <bpmn:incoming>Flow_01mxpmr</bpmn:incoming>
+      <bpmn:outgoing>Flow_190j2mo</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:sequenceFlow id="Flow_0a9kwyi" sourceRef="Activity_0t3cfrq" targetRef="Gateway_1j5d3lx" />
+    <bpmn:endEvent id="Event_08qjpnw" name="휴학 완료">
+      <bpmn:incoming>Flow_190j2mo</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_190j2mo" sourceRef="Activity_0nnc32i" targetRef="Event_08qjpnw" />
+    <bpmn:exclusiveGateway id="Gateway_1j5d3lx" name="승인?" default="Flow_0k5hvp9">
+      <bpmn:incoming>Flow_0a9kwyi</bpmn:incoming>
+      <bpmn:outgoing>Flow_01mxpmr</bpmn:outgoing>
+      <bpmn:outgoing>Flow_0k5hvp9</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:sequenceFlow id="Flow_01mxpmr" name="승인" sourceRef="Gateway_1j5d3lx" targetRef="Activity_0nnc32i" />
+    <bpmn:task id="Activity_17f0b48" name="반려 안내">
+      <bpmn:incoming>Flow_0k5hvp9</bpmn:incoming>
+      <bpmn:outgoing>Flow_1qkz544</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:sequenceFlow id="Flow_0k5hvp9" sourceRef="Gateway_1j5d3lx" targetRef="Activity_17f0b48" />
+    <bpmn:endEvent id="Event_0jlxg18" name="반려 종결">
+      <bpmn:incoming>Flow_1qkz544</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1qkz544" sourceRef="Activity_17f0b48" targetRef="Event_0jlxg18" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Process_1f95dck">
+      <bpmndi:BPMNShape id="_BPMNShape_StartEvent_2" bpmnElement="StartEvent_1lhurl1">
+        <dc:Bounds x="156" y="82" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="130" y="125" width="88" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0t3cfrq_di" bpmnElement="Activity_0t3cfrq">
+        <dc:Bounds x="250" y="60" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_0nnc32i_di" bpmnElement="Activity_0nnc32i">
+        <dc:Bounds x="520" y="60" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_08qjpnw_di" bpmnElement="Event_08qjpnw">
+        <dc:Bounds x="682" y="82" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="678" y="125" width="44" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_1j5d3lx_di" bpmnElement="Gateway_1j5d3lx" isMarkerVisible="true">
+        <dc:Bounds x="415" y="75" width="50" height="50" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="426" y="51" width="27" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Activity_17f0b48_di" bpmnElement="Activity_17f0b48">
+        <dc:Bounds x="520" y="170" width="100" height="80" />
+        <bpmndi:BPMNLabel />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Event_0jlxg18_di" bpmnElement="Event_0jlxg18">
+        <dc:Bounds x="682" y="192" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="678" y="235" width="44" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_0zajqcs_di" bpmnElement="Flow_0zajqcs">
+        <di:waypoint x="192" y="100" />
+        <di:waypoint x="250" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0a9kwyi_di" bpmnElement="Flow_0a9kwyi">
+        <di:waypoint x="350" y="100" />
+        <di:waypoint x="415" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_190j2mo_di" bpmnElement="Flow_190j2mo">
+        <di:waypoint x="620" y="100" />
+        <di:waypoint x="682" y="100" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_01mxpmr_di" bpmnElement="Flow_01mxpmr">
+        <di:waypoint x="465" y="100" />
+        <di:waypoint x="520" y="100" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="482" y="82" width="21" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_0k5hvp9_di" bpmnElement="Flow_0k5hvp9">
+        <di:waypoint x="440" y="125" />
+        <di:waypoint x="440" y="210" />
+        <di:waypoint x="520" y="210" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_1qkz544_di" bpmnElement="Flow_1qkz544">
+        <di:waypoint x="620" y="210" />
+        <di:waypoint x="682" y="210" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
