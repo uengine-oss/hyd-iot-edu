@@ -105,7 +105,7 @@
     if (start && started) st[start.id] = 'done';
     const now = [...latest.entries()].filter(([id, w]) => !evIds.has(id) && ['now', 'hold', 'fail'].includes(rowState(w)) && w.status !== 'CANCELLED')
       .sort((a, b) => String(a[1].start_date || '').localeCompare(String(b[1].start_date || ''))).map(([id]) => id);
-    // 끝은 갈래마다 하나씩 닿는다(엔진이 닿을 때마다 적는다 — engine._advance end_arrivals). 처리 건의 end_event 는 그 가운데 마지막 하나라, 그것만 칠하면 승인을 기다리는 동안 갈라져 나간
+    // 끝은 갈래마다 하나씩 닿는다(엔진이 닿을 때마다 적는다 — engine._advance end_arrivals). 처리 건의 end_event 는 본 흐름의 끝 하나라(engine.where_ended), 그것만 칠하면 승인을 기다리는 동안 갈라져 나간
     // 알림 길의 끝이 끝까지 「남음」이어서 이미 간 알림이 아직 안 간 것으로 읽혔다(2026-12-26 9회차). 다만 지금 단계가 앞으로 닿을 수 있는 끝은 아직 남음이다 — 알림 길을 본 흐름의 끝으로
     // 모은 그림에서는 승인을 기다리는데 「처리 완료」가 끝남으로 보인다
     const reached = new Set(((inst.flow_state || {}).end_arrivals || []).map(a => a.event)), ahead = new Set();

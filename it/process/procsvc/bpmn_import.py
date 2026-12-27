@@ -1253,6 +1253,7 @@ def check(parsed: dict, mapping: dict, ctx: dict) -> dict:
     if start_node:
         problems.extend(_approval_problems(parsed, g, activities, cond_of, kind, undecided))
         notices.extend(_no_command_notices(parsed, g, activities, cond_of, alert_policy))
+        notices.extend(_dashed_clock_notices(parsed, g, activities, start_node))
 
     # -- 되돌아가는 화살표(루프): 빠져나올 X 마름모가 있어야, + 마름모는 안에 둘 수 없음
     loops = g.sccs()
@@ -1543,6 +1544,30 @@ def _no_command_notices(parsed: dict, g: _Graph, activities: list[dict], cond_of
             hit |= {n for n, _ in _reached_past_rejection(g, a["id"], set(), cond_of, commands, passed=asks)}
     return [problem(g.nodes[n], "part", "승인한 안에 설비 명령이 없으면(정비 요청만 있는 안) 이 단계에서 멈춥니다. 그런 안도 처리하려면 승인 뒤에 X 마름모를 하나 더 그려 "
                                         "「승인한 조치의 종류」로 길을 나누세요") for n in sorted(hit)]
+
+
+def _dashed_clock_notices(parsed: dict, g: _Graph, activities: list[dict], start: dict) -> list[dict]:
+    """점선 시계의 길이 그린 사람의 생각과 다르게 도는 두 경우 — 막지 않고 미리 알린다. 실선으로 그릴 시계를 점선으로 그린 실수가 여기서 드러난다.
+      알리기만 하는 길(engine.side_path)의 보고를 「지연」 · 「정상」처럼 끝맺는 결과로 골랐다  골라도 알리기만 한다(service_parts._run_report)
+      승인 단계의 시계가 다른 승인으로 간다(「늦으면 팀장이 대신 승인」)  늦은 사람의 승인도 그대로 열려 있어, 한쪽이 처리한 뒤에도 다른 쪽이 남는다"""
+    dashed = {b["id"]: b["attached_to"] for b in parsed["boundaries"] if b.get("interrupting") is False and b["id"] in g.nodes}
+    main = g.reach([start["id"]], stop=lambda n: n in dashed)
+    approvals = {a["id"] for a in activities if a["_part"].get("approval")}
+    acts = approvals | {a["id"] for a in activities if a["_part"].get("effect") and not effect_parts.is_read_check(a)}
+    out, told = [], set()
+    for clock, host_id in dashed.items():
+        way, host = g.reach(g.succ(clock), stop=lambda n: n in dashed) - main - told, _label(g.nodes[host_id])
+        told |= way
+        only_tells = not (way & acts)
+        for a in [a for a in activities if a["id"] in way]:
+            outcome = (a.get("service") or {}).get("outcome")
+            if a["id"] in approvals and host_id in approvals:
+                out.append(problem(g.nodes[a["id"]], "flow", f"점선 시계가 울려도 {host}{particle(host, '은')} 계속 열려 있습니다. 한쪽이 승인해 실행한 뒤에도 다른 쪽이 남아, 거기서 반려하면 결과가 "
+                                                             "「반려」가 됩니다. 늦으면 이 사람이 대신하게 하려면 그림에서 시계를 실선으로 바꾸세요"))
+            elif only_tells and a.get("tool") == effect_parts.REPORT_TOOL and effect_parts.REPORT_OUTCOMES.get(outcome) not in (None, "info"):
+                out.append(problem(g.nodes[a["id"]], "config", f"점선 시계가 울려서 가는 보고라 알리기만 합니다. 「{outcome}」{particle(outcome, '으로')} 골라도 사건을 닫거나 책임자에게 넘기지 않고, "
+                                                               f"{host}{particle(host, '을')} 계속 기다립니다. 시계가 울릴 때 끝내려면 그림에서 시계를 실선으로 바꾸세요", key="outcome"))
+    return out
 
 
 def _rejectable(select: dict) -> dict:

@@ -641,7 +641,12 @@ def process_submitted(defn: Definition, inst: dict, workitem: dict, workitems: l
     output = workitem.get("output") or {}
     if activity is not None:
         declared = activity.get("outputData") or []
-        set_variables(defn, inst, {k: v for k, v in output.items() if k in declared} if declared else {},
+        values = {k: v for k, v in output.items() if k in declared} if declared else {}
+        from .effect_parts import final_report          # effect_parts 가 이 모듈을 가져오므로 늦게 읽는다
+        report = values.get("result_report")
+        if isinstance(report, dict) and report.get("notice") and final_report(variables(inst)) is not None:
+            del values["result_report"]                 # 알림은 이미 난 결과를 덮지 않는다(그 단계의 결과로는 남는다)
+        set_variables(defn, inst, values,
                       source={'kind': 'workitem', 'id': workitem['id'], 'activity': node_id, 'version': workitem.get('version')})
     from . import dependency_schedule
     missing=dependency_schedule.completion_missing(defn,inst,workitem,workitems)
@@ -681,6 +686,58 @@ def non_interrupting(defn: Definition, node_id: str) -> bool:
     return ev.get("type") == "boundaryEvent" and ev.get("cancelActivity") is False
 
 
+def side_path(defn: Definition) -> set[str]:
+    """곁가지 — 점선 시계(non_interrupting)가 울려야만 가고, 알리기만 하는 길의 상자들(그 시계도 든다). 붙은 단계를 끊지 않고 소식을 보내는 길이라, 처리 건이 어디서
+    끝났고(where_ended) 무슨 결과인지(service_parts._run_report)는 본 흐름이 정한다. 두 길은 끝 이벤트 말고는 만나지 못하므로(등록 검사
+    definition_registry.uncollected_splits · stuck_joins) 어느 길인지는 그림만으로 갈린다. 점선 시계의 길이라도 승인하거나 실행하는 단계가 있으면(「늦으면 팀장이 대신 승인」)
+    알리는 길이 아니라 그 일을 함께 하는 길이다 — 곁가지에 들지 않는다."""
+    def reach(starts) -> set[str]:
+        seen, todo = set(), list(starts)
+        while todo:
+            node = todo.pop()
+            if node not in seen and not non_interrupting(defn, node):
+                seen.add(node)
+                todo += [s["target"] for s in defn.outgoing(node)] + [e["id"] for e in defn.attached_events(node)]
+        return seen
+    main = reach(e["id"] for e in defn.start_events())
+    for clock in defn.events:
+        if non_interrupting(defn, clock):
+            way = reach(s["target"] for s in defn.outgoing(clock))
+            if any(_decides_or_acts(defn.activities.get(node)) for node in way):
+                main |= way | {clock}
+    return (set(defn.activities) | set(defn.events) | set(defn.gateways)) - main
+
+
+def _decides_or_acts(activity: dict | None) -> bool:
+    """그 일을 승인하거나 바깥을 움직이는 단계인가(설비 명령 · 정비 요청 · 발주 · 쓰는 도구 호출 …) — 알리고 묻고 기다리기만 하는 단계가 아니다."""
+    from . import approval_part, effect_parts          # 둘 다 이 모듈을 가져오므로 늦게 읽는다
+    tools = (approval_part.CARD_TOOL, approval_part.TOOL, "incident:command", "enterprise:WO_CREATE", *effect_parts.EFFECTS)
+    return bool(activity) and activity.get("tool") in tools and not effect_parts.is_read_check(activity)
+
+
+def way_to(defn: Definition, node_id: str) -> set[str]:
+    """이 상자로 오는 길에 먼저 지나는 상자들(거슬러 시작까지). 시계는 붙은 단계를 하는 도중에 울리므로 그 단계 자신은 들지 않는다(되돌아오는 길로 앞서 지났으면 든다)."""
+    seen, todo = set(), [node_id]
+    while todo:
+        node = todo.pop()
+        host = defn.attached_activity(node) if node in defn.events else None
+        before = {s["source"] for s in defn.incoming(host["id"] if host else node)} - seen
+        seen |= before
+        todo += before
+    return seen
+
+
+def only_through(defn: Definition, gate: str, node_id: str) -> bool:
+    """gate 를 거치지 않고는 node_id 에 갈 수 없는가."""
+    seen, todo = {gate}, [e["id"] for e in defn.start_events()]
+    while todo:
+        node = todo.pop()
+        if node not in seen:
+            seen.add(node)
+            todo += [s["target"] for s in defn.outgoing(node)] + [e["id"] for e in defn.attached_events(node)]
+    return node_id == gate or node_id not in seen
+
+
 def _alternatives(defn: Definition, node_id: str) -> list[str]:
     if node_id in defn.activities:
         return [e["id"] for e in defn.attached_events(node_id)]
@@ -700,6 +757,16 @@ def _advance(defn: Definition, inst: dict, node_id: str, workitems: list[dict], 
             previous = None
             if row is None or row["status"] in TERMINAL_STATUSES:
                 previous = row
+                made_by = ((inst.get('variable_sources') or {}).get('result_report') or {}).get('activity')
+                if previous is not None and made_by and only_through(defn, target, made_by):
+                    # 이 단계를 거쳐야만 가는 곳에서 결과를 낸 뒤 이 단계로 다시 왔다 — 되돌아온 것이라 그 결과(「반려: 내용이 모자랍니다」)는 앞 바퀴의 것이다. 남겨 두면
+                    # 허가로 끝난 건이 반려된 것으로 보인다. 이 고리 밖에서 난 결과(나란한 길의 「정상」)가 있었으면 그것으로 돌아간다
+                    from .effect_parts import final_report
+                    clear_variables(inst, ['result_report'])
+                    outside = [w for w in rows.values() if w['status'] == 'DONE' and final_report(w.get('output') or {}) and not only_through(defn, target, w['activity_id'])]
+                    for w in sorted(outside, key=lambda w: w.get('end_date') or '')[-1:]:
+                        set_variables(defn, inst, {'result_report': w['output']['result_report']},
+                                      source={'kind': 'workitem', 'id': w['id'], 'activity': w['activity_id'], 'version': w.get('version')})
                 row = new_workitem(defn, inst, defn.activities[target], now)       # re-entry (loop) → a fresh row
                 adv.created.append(row)
                 rows[target] = row
@@ -750,22 +817,13 @@ def _advance(defn: Definition, inst: dict, node_id: str, workitems: list[dict], 
         adv.reached += [row] + events
         if row['activity_id'] not in inst.setdefault('current_activity_ids', []):
             inst['current_activity_ids'].append(row['activity_id'])
-    arrivals = (inst.get('flow_state') or {}).get('end_arrivals', [])
     live = any(row['status'] in {'IN_PROGRESS', 'SUBMITTED', 'PENDING'}
                for row in list(rows.values()) + adv.created)
     if live or dependency_schedule.waiting(inst, list(rows.values())):
         return
-    if arrivals:
-        _end(defn, inst, rows, adv, arrivals[-1]['event'], now)
-    else:
-        blocked = [join for join in adv.waiting_joins if _join_blocked(defn, join, list(rows.values()))]
-        if blocked:
-            # #15: 닫힌 가지(CANCELLED)가 병렬 합류로 들어가면 그 합류는 영영 열리지 않는다. 남은 가지가 합류에 닿아 더 진행할 일이 없으면
-            # 기술 끝으로 닫는다 — RUNNING 인데 열린 일이 0인 처리 건을 남기지 않는다. 끝 이름은 실제 까닭대로(P1-07): 사람이 [닫기]로 닫은
-            # 가지면 「사람이 닫음」, 아니면 「합류할 수 없어 닫음」(등록 검사가 그런 흐름 모양을 막지만, 막기 전에 등록된 판본이 남을 수 있다).
-            by_person = any(_closed_by_person(_by_activity(list(rows.values())).get(seq["source"]))
-                            for join in blocked for seq in defn.incoming(join))
-            _end(defn, inst, rows, adv, HUMAN_CLOSE_END_EVENT if by_person else JOIN_UNREACHABLE_END_EVENT, now)
+    end = where_ended(defn, inst, list(rows.values()))
+    if end:
+        _end(defn, inst, rows, adv, end, now)
 
 
 # ---------------------------------------------------------------- 처리 건의 끝
@@ -781,6 +839,28 @@ TECHNICAL_ENDS = {HUMAN_CLOSE_END_EVENT: '사람이 닫음', JOIN_UNREACHABLE_EN
                   DUPLICATE_END_EVENT: '중복으로 열려 닫음'}
 
 
+def where_ended(defn: Definition, inst: dict, workitems: list[dict]) -> str | None:
+    """더 할 일이 없는 처리 건이 끝난 곳 — 본 흐름이 정하고, 곁가지(side_path)가 언제 끝났는지는 상관없다. 전에는 마지막에 닿은 끝이라, PC 가 바빠 지연 알림이 승인 · 명령 ·
+    결과 보고보다 늦게 끝나면 다 끝난 건이 「알림 보냄」에서 끝난 것이 됐다(2026-12-27).
+      사람이 본 흐름의 단계를 닫았다  「사람이 닫음」 — 나란한 다른 길이 끝까지 갔어도 그 일은 끝까지 가지 않았다. 먼저 닫았는지 나중에 닫았는지는 상관없다(전에는 멈춘 냉각 명령을
+        먼저 닫고 나란한 일을 마치면, 명령이 나가지 않은 사건이 끝까지 간 것으로 종결되고 닫은 까닭이 사라졌다)
+      본 흐름이 끝 이벤트에 닿았다  그 끝(나란히 간 길이 여럿이면 마지막에 닿은 것)
+      닫히거나 취소된 가지가 병렬 합류로 들어간다  그 합류는 영영 열리지 않는다(#15). 사람이 닫은 가지면 「사람이 닫음」, 아니면 「합류할 수 없어 닫음」(P1-07 — 등록 검사가 막지만
+        그 전에 등록된 판본이 남을 수 있다)
+    None = 끝나지 않았다. 닿은 곳이 하나도 없는데 끝내지 않는다. (본 흐름이 끝 이벤트로 이어지지 않는 옛 판본이면 곁가지의 끝이라도 끝이다 — 열린 일 없이 진행 중으로 두지 않는다)"""
+    side, rows = side_path(defn), _by_activity(workitems)
+    arrivals = (inst.get('flow_state') or {}).get('end_arrivals') or []
+    main, closed = [a for a in arrivals if a['source'] not in side], closed_by_person(defn, workitems, side)
+    if main and not closed:
+        return main[-1]['event']
+    blocked = [g for g in defn.gateways if _join_blocked(defn, g, workitems)]
+    if closed or any(_closed_by_person(rows.get(s['source'])) for g in blocked for s in defn.incoming(g)):
+        return HUMAN_CLOSE_END_EVENT
+    if blocked:
+        return JOIN_UNREACHABLE_END_EVENT
+    return arrivals[-1]['event'] if arrivals else None
+
+
 def end_label(defn: Definition, inst: dict) -> str | None:
     """처리 건이 끝난 곳의 사람 이름. 업무 끝 이벤트면 정의의 이름, 기술 끝이면 TECHNICAL_ENDS(조치 전 종료는 그 결과 — 「조치 전 해소」 ·
     「조치 전 반려」 …). 끝나지 않았으면 None. 정의에도 표에도 없는 끝은 처리 건 기록이 어긋난 것이라 좌표를 붙여 실패한다."""
@@ -794,19 +874,29 @@ def end_label(defn: Definition, inst: dict) -> str | None:
         if outcome:
             return outcome
     if end in TECHNICAL_ENDS:
-        # P1-29: 기술 끝으로 닫기 전에 흐름이 이미 업무 끝에 닿았으면 그것도 말한다(곁가지만 멈춘 처리 건을 닫아도 본 흐름의 끝이 보이게).
-        # 끝을 바꾸지는 않는다 — 닿은 끝이 곁가지(승인 지연 알림 등)의 끝일 수 있어 「본 흐름의 결과」로 둘 근거가 없다.
+        # P1-29: 기술 끝으로 닫기 전에 본 흐름의 한 길이 이미 업무 끝에 닿았으면 그것도 말한다(나란히 가던 길이 멈춰 닫은 건). 곁가지의 끝(「알림 보냄」)은 본 흐름이
+        # 어디까지 갔는지가 아니라 적지 않는다.
+        side = side_path(defn)
         reached = [defn.events[a['event']].get('name') or a['event'] for a in (inst.get('flow_state') or {}).get('end_arrivals') or []
-                   if a.get('event') in defn.events]
+                   if a.get('event') in defn.events and a['source'] not in side]
         reached = list(dict.fromkeys(reached))
         return TECHNICAL_ENDS[end] + (f" (흐름이 닿은 끝: {', '.join(reached)})" if reached else '')
     raise ValueError(f"처리 건 {inst.get('proc_inst_id')}의 끝 {end!r}{particle(end, '이')} 정의 {defn.id}@{defn.raw.get('version')}에도 기술 끝 표에도 없습니다")
 
 
+#: 사람이 [닫기]로 닫은 행의 기록 머리 — instances.close_agent_task 가 적고 여기서 읽는다(화면은 ui.js logText 가 사람 말로 바꾼다)
+CLOSED_MARK = '[Closed by '
+
+
 def _closed_by_person(row: dict | None) -> bool:
-    """사람이 [닫기]로 닫은 행 — close_agent_task 는 상태와 실행 상태를 함께 CANCELLED 로 둔다(경계 타이머 · 조치 전 종료가 취소한 행은 실행
-    상태가 그대로다)."""
-    return bool(row) and row.get('status') == 'CANCELLED' and row.get('draft_status') == 'CANCELLED'
+    """사람이 [닫기]로 닫은 행. 상태만으로는 가를 수 없다 — [실행 취소]만 한 AI 단계를 시계나 조치 전 종료가 끊어도 상태와 실행 상태가 모두 CANCELLED 다."""
+    return bool(row) and row.get('status') == 'CANCELLED' and CLOSED_MARK in (row.get('log') or '')
+
+
+def closed_by_person(defn: Definition, workitems: list[dict], side: set[str]) -> list[dict]:
+    """사람이 닫아 본 흐름의 길이 거기서 끊긴 단계 행들(먼저 닫은 것부터). side = side_path(defn)."""
+    rows = [w for node, w in _by_activity(workitems).items() if node in defn.activities and node not in side and _closed_by_person(w)]
+    return sorted(rows, key=lambda w: w.get('end_date') or '')
 
 
 def _end(defn: Definition, inst: dict, rows: dict[str, dict], adv: Advance, end_event: str, now) -> None:

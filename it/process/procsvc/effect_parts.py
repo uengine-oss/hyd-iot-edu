@@ -680,10 +680,15 @@ def _text(v) -> str:
 
 
 def final_report(values: dict) -> dict | None:
-    """이 처리 건의 결과로 읽을 결과 보고. 처리 건이 이어지는 도중에 나간 알림(승인 지연 알림 — notice)은 결과가 아니다: 전에는 그 알림이 결과 자리에 남아,
-    승인하고 나서 사람이 닫은 건의 결과가 「승인 지연」이 됐다."""
+    """이 처리 건의 결과로 읽을 결과 보고. 곁가지의 알림과 처리 건이 이어지는 도중에 나간 알림(notice — service_parts._run_report 가 정한다)은 결과가 아니다: 전에는 그
+    알림이 결과 자리에 남아, 승인하고 나서 사람이 닫은 건의 결과가 「승인 지연」이 됐다."""
     report = (values or {}).get("result_report")
     return report if isinstance(report, dict) and not report.get("notice") else None
+
+
+def settled(values: dict) -> bool:
+    """일이 어떻게 됐는지를 말한 보고(정상 · 미달 · 반려 …)가 이미 있는가. 「알림」은 결과 자리에 있어도 일의 결과를 말한 것이 아니다."""
+    return (final_report(values) or {}).get("level") not in (None, "info")
 
 
 # ---------------------------------------------------------------- 시간

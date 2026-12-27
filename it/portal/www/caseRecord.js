@@ -816,7 +816,7 @@
       sections.push(sec('보고 내용', kvTable([['결과', outcome || NONE], ...values, ...Object.entries(rep.refs || {}).filter(([k]) => !values.some(([n]) => n === REF[k])).map(([k, x]) => [REF[k] || W().fieldName(k), x]),
         rep.notification_count == null ? null : ['알림', rep.notification_count > 0 ? `${told} ${rep.notification_count}명에게 보냄` : '받을 사람 없음']].filter(Boolean), { text: true })));
       if (rep.template_outcome && rep.template_outcome !== rep.outcome) sections.push(sec('흐름이 적은 결과와 다른 까닭', `<p>흐름에는 「${e(rep.template_outcome)}」${W().josa(rep.template_outcome, '으로/로')} 보고하도록 적혀 있지만, 실제로는 「${e(rep.outcome)}」입니다.${rep.cause?.text ? ` ${e(W().text(rep.cause.text))}` : ''}</p>`));
-      if (rep.incident_note || rep.incident_closed != null) sections.push(sec('사건은 어떻게 됐나', `<p>${e(rep.incident_note ? W().text(rep.incident_note) : hydResultReport.incidentMeaning(rep, ctx.inc, ctx.read.incident))}</p>`));
+      if (!rep.notice && (rep.incident_note || rep.incident_closed != null)) sections.push(sec('사건은 어떻게 됐나', `<p>${e(rep.incident_note ? W().text(rep.incident_note) : hydResultReport.incidentMeaning(rep, ctx.inc, ctx.read.incident))}</p>`));
     }
     sections.push(sec('결과 보고 원문', rawBlock(rep), { raw: true }));
     return Object.assign(b, { type: 'report', notice: !!(rep && rep.notice), lane: 'system', title: b.name, actor: LANE.system, sentence: say, sections, badge: rep && vv && vv.verdict === 'fail' ? (b.name.includes(outcome) ? false : [outcome, 'danger']) : null,

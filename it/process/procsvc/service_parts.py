@@ -503,12 +503,19 @@ class ServicePartsRuntime:
         """흐름의 결과를 담당자(처리 건 참여자)에게 알리고 기록한다. 사람 task 가 아니다 — 보기만 한다. 정상 · 미달 · 반려는 사건을 닫는다(닫는 법은
         machine.closing 표). 결과(정상 · 미달 …)와 글은 흐름이 적은 대로 싣되, 사건이 책임자 확인이면 「정상」이라고 보고하지 않는다: 설비가 명령을 거절했거나,
         효과 확인이 미달이었거나, 업무 시스템의 값이 그대로인데 잘 끝났다고 말하지 않게. 효과를 재지 않은 흐름의 「정상」은 그대로 두고, 재지 않았다는
-        사실을 함께 싣는다(incident_note)."""
+        사실을 함께 싣는다(incident_note).
+        곁가지(engine.side_path — 점선 시계가 울려 가는, 알리기만 하는 길)의 보고는 결과를 무엇으로 골랐든 알림이다: 본 흐름이 아직 그 일을 하고 있으므로 사건을 닫지 않고,
+        처리 건의 결과도 되지 않는다. 전에는 「지연」으로 고르면 점선인데도 사건을 닫아, 기다리던 승인이 취소됐다."""
         v = engine.variables(inst)
         activity, defn = self._activity_of(wi), self.definition_for(inst)
+        side = engine.side_path(defn)
+        aside = activity["id"] in side
+        way, made_by = engine.way_to(defn, activity["id"]), {k: (s or {}).get("activity") for k, s in (inst.get("variable_sources") or {}).items()}
+        if aside:                    # 시계가 울린 때의 일을 적는 글이다 — PC 가 바빠 늦게 나가도 그 뒤에 난 값(잰 유온 · 정비 요청 번호)은 모른다
+            v = {k: x for k, x in v.items() if made_by.get(k) in way | {None}}
         cfg = activity.get("service") or {}
         planned = outcome = cfg["outcome"]
-        level = effect_parts.REPORT_OUTCOMES[outcome]
+        level = "info" if aside else effect_parts.REPORT_OUTCOMES[outcome]
         context = dict(v, proc_inst_id=inst["proc_inst_id"], proc_inst_name=inst.get("proc_inst_name"), outcome=outcome)
         title = effect_parts.render_report(cfg.get("title") or ("{asset} 처리 결과" if v.get("asset") else "{proc_inst_name}"), context)
         written = summary = effect_parts.render_report(cfg.get("summary") or "", context)
@@ -519,7 +526,7 @@ class ServicePartsRuntime:
             self.hooks.close_incident_result(inc_id, level, (summary or title) if level == "rejected" else f"{outcome} · {title}", self._now(now),
                                              registered=outcome == "정비 요청 등록", approved=bool(v.get("approved_by")),
                                              alert_end=self.hooks.alert_end(inc_id) if level == "ok" else None, measured_later="incident:reobserve" in later)
-        snap = (self.hooks.incident_snapshot(inc_id) if inc_id else None) or {}
+        snap = (self.hooks.incident_snapshot(inc_id) if inc_id and not aside else None) or {}
         # 현장 검토로 간 경보의 사건은 처음부터 책임자 확인이라 그 처리 건의 결과와 상관없다
         escalated = snap.get("state") == "ESCALATED" and not str(snap.get("reason")).startswith("UNSUPPORTED_ALERT_PATTERN")
         reason = snap.get("reason") if escalated else None
@@ -542,8 +549,9 @@ class ServicePartsRuntime:
                   "facts": {k: v.get(k) for k in keep if v.get(k) is not None},
                   "refs": {k: (v.get(k) or {}).get("ref") for k in ("work_order", "purchase_order", "goods_receipt", "mcp_receipt")
                            if isinstance(v.get(k), dict) and (v.get(k) or {}).get("ref")}}
-        if level == "info" and self._others_live(inst, wi):
-            report["notice"] = True             # 도중에 나간 알림(승인 지연 …)이다 — 이 처리 건의 결과가 아니다(effect_parts.final_report)
+        # 알리기만 한 보고는 이 처리 건의 결과가 아니다(effect_parts.final_report): 곁가지의 알림, 이미 난 결과 뒤의 알림, 일이 이어지는 도중의 알림
+        if level == "info" and (aside or self._result_stands(defn, v, made_by.get("result_report"), way) or self._others_live(inst, wi, side)):
+            report["notice"] = True
         if level in ("ok", "fail") and v.get("approved_by") and incident_def.command_result(reason) is None:
             judged = decisions.as_proposed(self.hooks.get_decision(v["decision_id"])) if v.get("decision_id") else None
             price = effect_parts.choice_price(v.get("chosen_option"), judged, plant=engine.plant_case(inst))
@@ -595,7 +603,7 @@ class ServicePartsRuntime:
         # 포털 알림은 DB 쓰기다. 결과 보고에는 바깥 효과가 없어 알림을 보고 결과와 한 트랜잭션으로 저장한다(알림이 실패하면 함께 되돌아가 재시도).
         # 정비 수행 · 입고 확인의 알림은 커밋 뒤다 — 그 단계의 바깥 효과(작업지시 완료 · 입고 거래) 기록이 알림 실패로 되돌아가면 재시도가
         # 같은 거래를 다시 부르기 때문이다.
-        late = self._late_step(inst) if outcome == "승인 지연" else None         # 늦은 그 승인으로 가고, 승인하면 읽음이 되는 알림
+        late = self._late_step(inst, defn, side, activity["id"], outcome)      # 늦은 그 단계로 가고, 그 단계를 처리하면 읽음이 되는 알림
         report["notification_count"] = inbox.notify_participants(
             self.repo, self.tenant_id, dict(inst, participants=recipients), f"[{outcome}] {title}",
             report["summary"] or inst.get("proc_inst_name") or title,      # 글을 비운 보고: 제목을 되풀이하지 않고 어느 처리 건인지 말한다
@@ -605,15 +613,31 @@ class ServicePartsRuntime:
                            {"instance": inst["proc_inst_id"], "outcome": outcome, "level": level, "title": title}, incident=v.get("incident"))
         self.submit(wi["id"], {"result_report": report}, by="process", now=now)
 
-    def _late_step(self, inst: dict) -> dict | None:
-        """지금 사람을 기다리는 승인 단계(먼저 열린 것). 없으면 None."""
-        rows = [w for w in self.repo.list_workitems(proc_inst_id=inst["proc_inst_id"], limit=None) if w["status"] == "IN_PROGRESS" and self._tool_of(w) in self.APPROVAL_TOOLS]
-        return min(rows, key=engine.workitem_order, default=None)
+    @staticmethod
+    def _result_stands(defn, values: dict, made_by: str | None, way: set[str]) -> bool:
+        """앞서 난 결과(정상 · 미달 · 반려 …)가 뒤에 온 알림에도 그대로인가 — 알림은 일이 어떻게 됐는지를 말하지 않으므로 그렇다. way = 알림 단계로 오는 길. 다만 점선 시계로
+        갈라져 그 일을 함께 하는 길(「늦으면 팀장이 대신 승인」)과 본 흐름 사이에서는 마지막 보고를 따른다 — 명령이 나간 건에 다른 쪽이 낸 「반려」가 남지 않게."""
+        clocks = lambda nodes: {n for n in nodes if engine.non_interrupting(defn, n)}
+        return effect_parts.settled(values) and bool(made_by) and clocks(engine.way_to(defn, made_by)) == clocks(way)
 
-    def _others_live(self, inst: dict, wi: dict) -> bool:
-        """이 단계 말고 아직 하고 있는 단계가 있는가 — 있으면 처리 건은 이 보고 뒤에도 이어진다."""
+    def _late_step(self, inst: dict, defn, side: set[str], report_id: str, outcome: str) -> dict | None:
+        """「승인 지연」 보고가 늦다고 알리는 사람 단계. 점선 시계가 울려 온 보고면 그 시계가 붙은 단계다 — 이미 처리했어도 그 단계를 돌려준다: 알림이 늦게 나가 그 사이 승인이
+        끝났으면 알림은 곧바로 읽음이 되어, 끝난 일을 하라는 말이 안 읽음으로 남지 않는다. 그 밖에는 지금 사람을 기다리는 승인 단계(먼저 열린 것). 없으면 None. 다른 결과로 고른
+        보고(「알림」 · 「지연」)는 그 단계를 처리해도 끝나지 않는 소식일 수 있어 묶지 않는다."""
+        if outcome != "승인 지연":
+            return None
+        rows = self.repo.list_workitems(proc_inst_id=inst["proc_inst_id"], limit=None)
+        hosts = {defn.attached_activity(n)["id"] for n in engine.way_to(defn, report_id) if engine.non_interrupting(defn, n)} if report_id in side else set()
+        waited = [w for w in rows if w["activity_id"] in hosts and engine.is_human(defn.activities[w["activity_id"]])]
+        if waited:
+            return max(waited, key=engine.workitem_order)
+        waiting = [w for w in rows if w["status"] == "IN_PROGRESS" and self._tool_of(w) in self.APPROVAL_TOOLS]
+        return min(waiting, key=engine.workitem_order, default=None)
+
+    def _others_live(self, inst: dict, wi: dict, side: set[str]) -> bool:
+        """본 흐름에 이 단계 말고 아직 하고 있는 단계가 있는가 — 있으면 처리 건은 이 보고 뒤에도 이어진다. 곁가지의 알림이 아직 안 끝난 것은 이어지는 것이 아니다."""
         events = self.definition_for(inst).events
-        return any(w["id"] != wi["id"] and w["status"] in engine.LIVE_STATUSES and w["activity_id"] not in events
+        return any(w["id"] != wi["id"] and w["status"] in engine.LIVE_STATUSES and w["activity_id"] not in events and w["activity_id"] not in side
                    for w in self.repo.list_workitems(proc_inst_id=inst["proc_inst_id"], limit=None))
 
     # ---------------------------------------------------------------- 재관측 (한 벌 — 승인한 일이 무엇이든)

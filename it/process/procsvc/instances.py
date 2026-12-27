@@ -667,7 +667,8 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         1분에 백 번을 보내도 처리 건은 하나이고, 진짜 다른 경보의 판단이 그 뒤에서 기다리지 않는다. 다른 종류의 경보는 묶지 않는다(원인이 다르다).
         지금 그 경보를 받는 흐름 · 판본으로 연 건에만 적는다(takes_repeats): 받는 흐름이 없어 현장 검토로 간 건이나 멈춘 옛 판본의 건에 적으면, 안내대로
         흐름을 새로 배포해도 그 흐름이 영영 돌지 않는다. 그런 앞 건은 새 처리 건이 이어받는다(_take_over).
-        앞 건이 끝난 뒤 온 경보는 새 건이다. 적었으면 접수 결과, 적을 건이 없으면 None."""
+        앞 건이 끝난 뒤 온 경보는 새 건이다. 본 흐름이 끝나고 곁가지(점선 시계의 알림 · 확인)만 남은 건도 그 일은 끝난 것이라 새 건이다 — 거기에 적으면 아무도 다루지 않는다.
+        적었으면 접수 결과, 적을 건이 없으면 None."""
         for row in self.repo.open_alert_cases(self.tenant_id, alert.get('asset'), alert.get('pattern')):
             with self._transition(row['proc_inst_id']):
                 inst = self.repo.get_instance(row['proc_inst_id'])
@@ -676,8 +677,9 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
                 if not snap or inst['status'] != 'RUNNING' or inst.get('is_deleted') or snap['state'] in self.ENDING \
                         or not self.takes_repeats(inst, target):
                     continue
-                if snap['state'] == 'ESCALATED' and self._before_action_route(self.definition_for(inst), 'ESCALATED') == 'close' \
-                        and self._ended_before_action(inst, self.repo.list_workitems(proc_inst_id=inst['proc_inst_id'], limit=None), snap):
+                defn, rows = self.definition_for(inst), self.repo.list_workitems(proc_inst_id=inst['proc_inst_id'], limit=None)
+                if self._only_side_left(defn, inst, rows) or (snap['state'] == 'ESCALATED' and self._before_action_route(defn, 'ESCALATED') == 'close'
+                                                              and self._ended_before_action(inst, rows, snap)):
                     continue
                 new = self.hooks.repeat_alert(inc_id, alert)
                 repeats = self.hooks.incident_snapshot(inc_id)['repeats']
@@ -843,17 +845,19 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
             self.hooks.update_incident_card(engine.variables(inst)["incident"], incident_card(decision))
         if not adv.pending:
             self._incident_approved(defn, inst, wi)
+        if adv.ended == engine.HUMAN_CLOSE_END_EVENT:
+            self._report_closed(defn, inst, rows, now)
         inbox.apply_advance(self, inst, adv)      # U5: 사람 단계 → 업무분장으로 담당자 해석(저장 전) · 알림(커밋 뒤)
         for row in adv.updated:
             self.repo.update_workitem(row)
         self.repo.insert_workitems(adv.created)
         self.repo.update_instance(inst)
         if adv.ended in (engine.HUMAN_CLOSE_END_EVENT, engine.JOIN_UNREACHABLE_END_EVENT):
-            # #15: 닫힌 가지가 병렬 합류로 들어가 더 진행할 길이 없다 — 왜 끝났는지 처리 기록에 남긴다(까닭대로 — P1-07)
-            why = ('사람이 닫은 단계가 합류 지점으로 들어가' if adv.ended == engine.HUMAN_CLOSE_END_EVENT
-                   else '기한이 지났거나 취소된 단계가 합류 지점으로 들어가')
+            # #15: 본 흐름이 더 나아갈 길이 없다 — 왜 끝났는지 처리 기록에 남긴다(까닭대로 — P1-07)
+            why, name = (('사람이 닫은 단계 뒤로는', '사람이 닫은 단계 뒤로 갈 길이 없어 처리 건을 닫음') if adv.ended == engine.HUMAN_CLOSE_END_EVENT
+                         else ('기한이 지났거나 취소된 단계가 합류 지점으로 들어가', '합류할 수 없어 처리 건을 닫음'))
             self.repo.record_events([{'job_id':'CLOSED_BRANCH_END','todo_id':wi['id'],'proc_inst_id':wi['proc_inst_id'],'crew_type':'result',
-                'event_type':'task_completed','data':{'name':'합류할 수 없어 처리 건을 닫음','join':adv.waiting_joins,
+                'event_type':'task_completed','data':{'name':name,'join':adv.waiting_joins,
                 'friendly':f'{why} 흐름이 더 나아갈 수 없습니다. 처리 건을 「{engine.TECHNICAL_ENDS[adv.ended]}」{particle(engine.TECHNICAL_ENDS[adv.ended], "으로")} 끝냈습니다. '
                            '같은 일을 다시 하려면 새 처리 건으로 시작하세요'}}])
         if citation_changes:
@@ -1701,7 +1705,7 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         now = self._now(now)
         previous = dict(status=wi['status'], draft_status=wi.get('draft_status'), retry=wi.get('retry'), kind=kind)
         wi.update(status='CANCELLED', draft_status='CANCELLED', consumer=None, end_date=engine.now_iso(now),
-                  log=(wi.get('log') or '') + f'[Closed by {person}] {reason.strip()[:300]}; ')
+                  log=(wi.get('log') or '') + f'{engine.CLOSED_MARK}{person}] {reason.strip()[:300]}; ')
         self.repo.update_workitem(wi)
         # event_type is the product's enum (no 'task_closed'); the person's close is a task_cancelled with job_id TASK_CLOSED
         self.repo.record_events([{'job_id': 'TASK_CLOSED', 'todo_id': wi['id'], 'proc_inst_id': wi['proc_inst_id'], 'crew_type': 'human',
@@ -1710,6 +1714,11 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
                                            'by': person, 'reason': reason.strip()[:1000],
                                            'previous': previous}}])
         rows = self.repo.list_workitems(proc_inst_id=wi['proc_inst_id'], limit=None)
+        clocks = {e['id'] for e in defn.attached_events(wi['activity_id'])}
+        for r in rows:                       # 이 단계에 붙은 시계도 함께 끝난다(끝낸 단계의 시계처럼) — 남겨 두면 할 일이 없는데 시계가 울릴 때까지 진행 중이고, 닫은 단계가 늦는다고 알린다
+            if r['activity_id'] in clocks and r['status'] not in engine.TERMINAL_STATUSES:
+                r.update(status='CANCELLED', end_date=engine.now_iso(now), log=(r.get('log') or '') + '취소: 붙은 단계를 담당자가 닫음; ')
+                self.repo.update_workitem(r)
         # 엔진과 같은 기준(engine._advance 의 live): 닿은 단계만 열린 일이다. 엔진은 단계마다 TODO 행을 미리 만들어 두므로(아직 닿지 않은
         # 단계) TODO 를 열린 일로 세면 단계가 여럿인 흐름은 닫아도 끝나지 않는다. 흐름은 이미 닿았고 예정 시각만 기다리는 TODO 행
         # (dependency_schedule.waiting)은 열린 일이다.
@@ -1717,10 +1726,12 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         live = [r for r in others if r['status'] in engine.LIVE_STATUSES and r['activity_id'] not in defn.events]
         ended = not live and not dependency_schedule.waiting(inst, others)
         if ended:
-            if effect_parts.final_report(engine.variables(inst)) is None:
-                engine.set_variables(defn, inst, {'result_report': self._closed_report(inst, wi, rows, kind, person, reason.strip(), now)},
-                                     source={'kind': 'runtime', 'by': 'process', 'reason': '사람이 멈춘 단계를 닫아 처리 건이 끝남'})
-            for r in engine.finish(defn, inst, others, engine.HUMAN_CLOSE_END_EVENT, now, reason='담당자가 처리 건을 닫음'):   # 누가 닫았는지는 닫은 행의 [Closed by] · 감사 기록
+            # 본 흐름은 끝까지 갔는데 곁가지(점선 시계의 알림 길)만 멈춰 닫은 것이면, 처리 건은 본 흐름이 닿은 끝에서 그 결과로 끝난다
+            end = (engine.where_ended(defn, inst, rows) if wi['activity_id'] in engine.side_path(defn) else None) or engine.HUMAN_CLOSE_END_EVENT
+            closed = end == engine.HUMAN_CLOSE_END_EVENT
+            if closed:
+                self._report_closed(defn, inst, rows, now, wi)
+            for r in engine.finish(defn, inst, others, end, now, reason='담당자가 처리 건을 닫음' if closed else None):   # 누가 닫았는지는 닫은 행의 [Closed by] · 감사 기록
                 self.repo.update_workitem(r)
             self.repo.update_instance(inst)
             self._after_commit(self._settle_incident, inst['proc_inst_id'])
@@ -1729,6 +1740,17 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         self._after_commit(self._project, inst)
         return {'workitem': wi['id'], 'status': wi['status'], 'instance': wi['proc_inst_id'],
                 'instance_status': inst['status'], 'instance_ended': ended, 'end_event': inst.get('end_event')}
+
+    def _report_closed(self, defn, inst: dict, rows: list[dict], now, wi: dict | None = None) -> None:
+        """사람이 본 흐름의 단계를 닫아 처리 건이 끝났다 — 일이 어떻게 됐는지를 말한 보고가 앞서 없었으면, 무엇을 왜 닫았는지가 결과다. 닫은 그 자리에서 끝나기도 하고
+        (close_agent_task — wi 가 방금 닫은 단계), 곁가지의 알림이나 나란히 가던 길이 뒤따라 끝나면서 끝나기도 한다(process_workitem · _fire_timeout)."""
+        closed = engine.closed_by_person(defn, rows, engine.side_path(defn)) or ([wi] if wi else [])
+        if not closed or effect_parts.settled(engine.variables(inst)):
+            return
+        wi = closed[-1]
+        said = next(e['data'] for e in reversed(self.repo.list_events(todo_id=wi['id'], limit=None)) if e.get('job_id') == 'TASK_CLOSED')      # 닫을 때 그 기록(engine.CLOSED_MARK)과 함께 남긴다
+        engine.set_variables(defn, inst, {'result_report': self._closed_report(inst, wi, rows, (said.get('previous') or {}).get('kind'), said['by'], said['reason'], now)},
+                             source={'kind': 'runtime', 'by': 'process', 'reason': '사람이 멈춘 단계를 닫아 처리 건이 끝남'})
 
     #: 승인한 일을 바깥에 낸 단계 — 하나라도 끝났으면 「아무것도 실행하지 않았다」고 하지 않는다
     ACTING_TOOLS = ('enterprise:WO_CREATE', effect_parts.MCP_TOOL, effect_parts.PR_TOOL, effect_parts.RESTORE_TOOL, effect_parts.GR_TOOL)
@@ -1817,6 +1839,7 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         adv=engine.fire_event(defn,inst,wi,rows,now=now,time_scale=self.time_scale)
         recheck=self._recheck_round(inst,rows+[w for w in adv.created if w not in rows],defn) if adv.reached else None
         if recheck is not None:engine.clear_variables(inst,self.ROUND_VALUES)      # 납기 초과 → 다른 공급사로 다시 판단처럼 시한이 새 판단으로 간다
+        if adv.ended==engine.HUMAN_CLOSE_END_EVENT:self._report_closed(defn,inst,rows,now)
         inbox.apply_advance(self,inst,adv)
         for row in adv.updated:self.repo.update_workitem(row)
         self.repo.insert_workitems(adv.created)
@@ -2174,6 +2197,14 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         return snap is not None and all(w.get("tool") == "incident:command" and w["status"] == "PENDING" for w in started)
 
     @staticmethod
+    def _only_side_left(defn, inst: dict, rows: list[dict]) -> bool:
+        """본 흐름은 제 끝까지 갔고(반려 보고가 사건을 닫았다 · 사람이 단계를 닫았다) 곁가지의 알림만 남은 처리 건인가 — 조치 전에 끝난 사건으로 다시 닫지 않는다. 알림까지
+        끝나면 엔진이 본 흐름의 끝에서 닫는다."""
+        side = engine.side_path(defn)
+        return (not any(w["status"] in engine.LIVE_STATUSES and w["activity_id"] in defn.activities and w["activity_id"] not in side for w in rows)
+                and not dependency_schedule.waiting(inst, rows))
+
+    @staticmethod
     def _escalation_not_open(rows) -> bool:
         return not any(w.get("tool") == InstanceRuntime.ESCALATE_TOOL and w["status"] not in ("TODO", "CANCELLED") for w in rows)
 
@@ -2183,7 +2214,7 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         to the escalation review so the instance ends through ev:escalated with the recorded reason. 돌려줌 = 바꿨는가."""
         defn = self.definition_for(inst)
         route = self._before_action_route(defn, inc_state)
-        if route is None:
+        if route is None or self._only_side_left(defn, inst, rows):
             return False
         if route == "close":
             return self._end_before_action(defn, inst, rows, inc_state, cleared, now)
@@ -2222,8 +2253,8 @@ class InstanceRuntime(ApprovalDelivery, ReworkRuntime, EffectRuntime, ServicePar
         잘못 남았다). 흐름 안에는 이 결과로 가는 길이 없으므로(끝 이벤트는 정상 · 미달 · 반려 · 알림뿐) 흐름의 끝을 지어내지 않고, 열린 작업을
         사유와 함께 취소한 뒤 기술 끝(BEFORE_ACTION_END_EVENT)으로 닫는다. 결과 보고 값에는 실제 사유('조치 전 해소' 등)를 싣는다 — 사건은 이미
         끝났으므로 다시 닫지 않는다. 사람 검토 대기열(alert_triage — 승인 단계 없음)은 건드리지 않는다. 흐름의 결과 보고가 이미 돌고 있으면
-        (예: 반려 보고가 사건을 닫는 중) 흐름이 스스로 끝내게 둔다."""
-        reports = {aid for aid, a in defn.activities.items() if a.get("tool") == effect_parts.REPORT_TOOL}
+        (예: 반려 보고가 사건을 닫는 중) 흐름이 스스로 끝내게 둔다. 곁가지의 알림은 처리 건을 끝내지 않으므로 기다리지 않는다."""
+        reports = {aid for aid, a in defn.activities.items() if a.get("tool") == effect_parts.REPORT_TOOL} - engine.side_path(defn)
         if any(w["activity_id"] in reports and w["status"] in engine.LIVE_STATUSES for w in rows):
             return False
         snap = self.hooks.incident_snapshot(engine.variables(inst).get("incident")) or {}
