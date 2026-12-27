@@ -1,5 +1,6 @@
 """찍은 take의 시간과 강조만 고친 사본을 만든다. 합성(encode.py)에는 그 사본의 이름을 준다. 원본 take는 그대로 두고 프레임은 하드 링크로 잇는다(디스크를 더 쓰지 않는다).
 사용: <py> 시간고침.py [--도구 <이름>] <take> <새 take> <고침> …      예: <py> 시간고침.py p0503-2 p0503-2n 미룸:131200:pa0204+900 끝:pa0204+2400
+      <py> 시간고침.py <take> <새 take>              고침 없이 — 끄는 화살표의 경로만 이동 시각에 맞춘 사본(2026-12-27 앞에 만든 사본은 경로를 두고 시각만 옮겨서, 물체는 끌리는데 화살표가 제자리에 섰다)
       <py> 시간고침.py 보기 <take>                    말 · 기다림 · 화면이 크게 바뀐 때를 찍는다(고침에 넣을 시각을 고를 때)
       <py> 시간고침.py 시험                           지어낸 take로 스스로 확인한다
 고침 — <때>는 원본 take의 ms, <큐 id>+<ms>(그 큐의 말이 끝나고 몇 ms 뒤), <큐 id>@<구절>(그 큐에서 그 구절을 말하기 시작하는 때) 가운데 하나다. 적은 차례와 상관없이 원본의 시각으로 읽는다.
@@ -47,7 +48,15 @@ def 때(t, s):
 
 
 def 옮긴(x, d, *칸):
-    return {**x, **{k: x[k] + d for k in 칸 if x.get(k) is not None}}
+    새 = {**x, **{k: x[k] + d for k in 칸 if x.get(k) is not None}}
+    if x.get('path') and 'start' in 칸: 새['path'] = [[p[0] + d, *p[1:]] for p in x['path']]      # 끄는 이동은 지나간 자리마다의 시각도 함께 간다 — 두고 가면 물체는 끌리는데 화살표만 제자리에 선다
+    return 새
+
+
+def 경로맞춤(t, 이름=''):      # 경로를 두고 시각만 옮기던 때(2026-12-27 앞)에 만든 사본을 다시 고칠 때 — 첫 점을 이동의 시작에 맞춘다
+    for m in t['motions']:
+        if m.get('path') and abs(d := m['start'] - m['path'][0][0]) > 1:
+            m['path'] = [[p[0] + d, *p[1:]] for p in m['path']]; print(f"{이름}: {m['start'] / 1000:.1f}초의 끌기 경로를 {d / 1000:+.1f}초 옮김")
 
 
 def 조작끝(t, f):      # 말은 앞에서 시작하고 조작(답 기다리기)은 고친 때 뒤에 끝난 큐 — 조작이 끝난 때만 따로 옮긴다
@@ -274,7 +283,7 @@ def 고치기(t, 고침들):
 def 만들기(이름, 새이름, 고침들):
     src, dst = WORK / 이름, WORK / 새이름
     if dst.exists(): raise SystemExit(f'{새이름}이 이미 있다 — 새 이름으로')
-    t = json.loads((src / 'timing.json').read_text(encoding='utf-8')); 전 = t['duration']; 고치기(t, 고침들); t['시간고침'] = {'원본': 이름, '고침': 고침들}
+    t = json.loads((src / 'timing.json').read_text(encoding='utf-8')); 전 = t['duration']; 경로맞춤(t, 이름); 고치기(t, 고침들); t['시간고침'] = {'원본': 이름, '고침': 고침들}
     (dst / 'frames').mkdir(parents=True)
     for f in t['frames']:      # 다른 take에서 온 프레임은 이름이 겹치지 않게 그 take 이름을 앞에 붙인다
         그림 = f.pop('사진', None)
@@ -336,6 +345,10 @@ def 시험():
     t = 고치기(새(), ['멈춤:3000-5000']); assert [(f['file'][7], round(f['time'])) for f in t['frames']][:5] == [('0', 0), ('1', 1000), ('2', 2000), ('4', 4999), ('5', 5000)] and t['duration'] == 10000 and t['highlights'][0]['end'] == 4999, t['frames']
     t = 고치기(새(), ['늦춤:1400-3000:1000']); assert [(f['file'][7], round(f['time'])) for f in t['frames']][:5] == [('0', 0), ('1', 1000), ('2', 3000), ('3', 4000), ('4', 4000)] and t['motions'][0]['start'] == 2500 and t['highlights'][0]['start'] == 2800, (t['frames'][:6], t['motions'])
     t = 고치기(새(), ['늘림:7500:2000']); assert t['duration'] == 12000 and round(t['frames'][-1]['time']) == 11000 and t['actions'][0]['duration'] == 6000
+    def 끄는(): t = 새(); s = t['motions'][0]; s['path'] = [[s['start'], 1, 1], [s['end'], 5, 5]]; return t
+    for 고 in ('늦춤:1400-3000:1000', '늘림:1200:700', '당김:1400-3000:300', '덜기:200-900', '미룸:1200:2600'):
+        m = 고치기(끄는(), [고])['motions'][0]; assert m['path'][0][0] == m['start'] != 새()['motions'][0]['start'] and m['path'][-1][0] == m['end'], (고, m)
+    t = 끄는(); t['motions'][0]['path'] = [[p[0] + 3000, *p[1:]] for p in t['motions'][0]['path']]; 경로맞춤(t, '옛 사본'); assert t['motions'][0]['path'][0][0] == t['motions'][0]['start']
     t = 새(); 늘림(t, 7000, 1500); 말(t, 'aa0001', {'text': '새 글', 'duration_ms': 7500}); assert t['actions'][0]['duration'] == 7500 and t['duration'] == 11500
     t = 새(); t['actions'].append({'id': 'aa0002', 'time': 7500, 'duration': 500})
     try: 말(t, 'aa0001', {'text': '새 글', 'duration_ms': 7500}); raise AssertionError('말이 겹치는데 지나갔다')
@@ -372,5 +385,5 @@ if __name__ == '__main__':
     A = sys.argv[1:]
     if A == ['시험']: 시험()
     elif len(A) == 2 and A[0] == '보기': 보기(A[1])
-    elif len(A) >= 3: 만들기(A[0], A[1], A[2:])
+    elif len(A) >= 2: 만들기(A[0], A[1], A[2:])
     else: raise SystemExit(__doc__)

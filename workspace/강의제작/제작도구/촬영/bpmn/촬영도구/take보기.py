@@ -2,7 +2,9 @@
 """찍은 take 하나를 말의 시각에 맞춰 들여다본다. 다시 찍거나 시간고침.py로 때를 고치기 전에 어디를 얼마나 고칠지 고를 때 쓴다.
   <py> take보기.py 큐 <take> <큐 id …>                       한 큐 안에서 말의 구절 · 누르기 · 강조 · 화면이 선 때를 시각순으로
   <py> take보기.py 장면 <낼 그림> <take> <초,초,…> [--칸 3] [--자름 x,y,w,h]   그 시각들의 녹화 장을 늘어놓는다(강조와 화살표는 합칠 때 얹으므로 없다)
-  <py> take보기.py 빈틈 <take 꼴 …> [--초 3]                 말이 끝난 뒤 다음 말까지 말 없이 흐르는 자리와, 그동안 화면이 섰는지"""
+  <py> take보기.py 빈틈 <take 꼴 …> [--초 3]                 말이 끝난 뒤 다음 말까지 말 없이 흐르는 자리와, 그동안 화면이 섰는지
+  <py> take보기.py 검사 <take 꼴 …> [--그림 <낼 그림>]       합치기 전에 — 누르는 순간 화살표가 그 자리에 있나 · 끄는 화살표가 물체와 함께 가나 · 강조가 떠 있는 동안 상자 속 화면이 딴것으로 바뀌나.
+      앞의 둘은 걸리면 결함이다. 셋째는 토큰이 도착하거나 글을 치는 자리도 걸리니 --그림으로 뜰 때 · 바뀐 뒤 · 꺼질 때를 보고 가른다(시계가 울려 그림이 옆으로 밀렸는데 네모만 남은 것을 이렇게 찾는다)"""
 import glob, json, re, sys
 from pathlib import Path
 
@@ -54,7 +56,39 @@ def 빈틈(a):
     assert n, f'그런 take가 없다: {a}'
 
 
+def 검사(a):
+    import bisect
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFont
+    그림 = 값(a, '--그림', None); 폴더 = sorted({Path(p) for g in a for p in glob.glob(str(W / g)) if (Path(p) / 'timing.json').is_file()}); assert 폴더, f'그런 take가 없다: {a}'; 결함, 볼것 = 0, []
+    for d in 폴더:
+        j = 읽기(d / 'timing.json'); M = sorted(j['motions'], key=lambda m: m['start']); F = j['frames']; T = [f['time'] for f in F]; 배 = 읽기(d / 'pointer-start.json').get('scale') or 1.25; 기억 = {}
+        for c in j['clicks']:
+            m = next((m for m in reversed(M) if m['start'] <= c['time']), None)
+            if m and not m.get('path') and (c['time'] < m['end'] - 20 or abs(m['x'] - c['x']) + abs(m['y'] - c['y']) > 12): 결함 += 1; print(f"✗ {d.name} {c['time'] / 1000:.2f}초 누를 때 화살표가 아직 그 자리에 없다")
+        for m in M:
+            if m.get('path') and abs(m['path'][0][0] - m['start']) > 5: 결함 += 1; print(f"✗ {d.name} {m['start'] / 1000:.2f}초 끄는 화살표가 물체와 {(m['path'][0][0] - m['start']) / 1000:+.1f}초 어긋난다 — 시간고침.py <take> <새 take>")
+        def 작게(ms, 틀):
+            f = F[max(0, bisect.bisect_right(T, ms) - 1)]['file']
+            if f not in 기억: im = Image.open(d / f); im.draft('L', (960, 540)); 기억[f] = np.asarray(im.convert('L').resize((960, 540)), dtype=np.int16); len(기억) > 6 and 기억.pop(next(iter(기억)))
+            return f, 기억[f][틀[1]:틀[3], 틀[0]:틀[2]]
+        for h in j['highlights']:
+            x, y, w, g = h['rects'][0]; 틀 = [int(max(0, x * 배 / 2)), int(max(0, y * 배 / 2)), int(min(960, (x + w) * 배 / 2 + 1)), int(min(540, (y + g) * 배 / 2 + 1))]
+            if h['end'] - h['start'] < 900 or 틀[2] - 틀[0] < 6 or 틀[3] - 틀[1] < 5: continue
+            처음, 앞 = 작게(h['start'] + 250, 틀); 때 = next((ms for ms in np.arange(h['start'] + 500, h['end'] - 200, 400) for f, 뒤 in [작게(ms, 틀)] if f != 처음 and (abs(뒤 - 앞) > 45).mean() > .1), None)
+            if 때 is not None and h['end'] - 때 > 500: 볼것.append((d, h, 때, 배)); print(f"? {d.name} {h['cue']} {h['start'] / 1000:.1f} ~ {h['end'] / 1000:.1f}초 강조 — {때 / 1000:.1f}초에 상자 속이 바뀐다")
+    print(f'take {len(폴더)} · 결함 {결함} · 그림으로 볼 것 {len(볼것)}')
+    if 그림 and 볼것:
+        글 = ImageFont.truetype('C:/Windows/Fonts/malgunbd.ttf', 17); P = Image.new('RGB', (1920, 362 * len(볼것)), 'white')
+        for i, (d, h, 때, 배) in enumerate(볼것):
+            x, y, w, g = [v * 배 for v in h['rects'][0]]; l, t0 = int(min(max(0, x + w / 2 - 320), 1280)), int(min(max(0, y + g / 2 - 180), 720)); F = 읽기(d / 'timing.json')['frames']
+            for k, ms in enumerate((h['start'] + 250, 때 + 700, h['end'] - 200)):
+                im = Image.open(d / [f for f in F if f['time'] <= ms][-1]['file']).convert('RGB').crop((l, t0, l + 640, t0 + 360)); e = ImageDraw.Draw(im); e.rectangle([x - l - 5, y - t0 - 5, x + w - l + 5, y + g - t0 + 5], outline=(230, 30, 30), width=3); e.text((6, 4), f'{d.name} {h["cue"]} {ms / 1000:.1f}초', font=글, fill=(0, 60, 160)); P.paste(im, (k * 640, i * 362))
+        P.save(그림, quality=86); print(그림, P.size)
+    if 결함: sys.exit(1)
+
+
 if __name__ == '__main__':
-    할일 = {'큐': 큐, '장면': 장면, '빈틈': 빈틈}
+    할일 = {'큐': 큐, '장면': 장면, '빈틈': 빈틈, '검사': 검사}
     if len(sys.argv) < 3 or sys.argv[1] not in 할일: sys.exit(__doc__)
     할일[sys.argv[1]](sys.argv[2:])
