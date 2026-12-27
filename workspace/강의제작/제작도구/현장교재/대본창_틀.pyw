@@ -44,6 +44,9 @@ for 이름, 답, 받기 in (
 돋.MagSetWindowTransform.argtypes = [핸들, ctypes.c_void_p]
 돋.MagSetWindowFilterList.argtypes = [핸들, w.DWORD, ctypes.c_int, ctypes.POINTER(핸들)]
 k.GetModuleHandleW.restype, k.GetModuleHandleW.argtypes = w.HMODULE, [w.LPCWSTR]
+k.GlobalAlloc.restype, k.GlobalAlloc.argtypes = ctypes.c_void_p, [w.UINT, ctypes.c_size_t]
+k.GlobalLock.restype, k.GlobalLock.argtypes, k.GlobalUnlock.argtypes = ctypes.c_void_p, [ctypes.c_void_p], [ctypes.c_void_p]
+u.OpenClipboard.argtypes, u.SetClipboardData.restype, u.SetClipboardData.argtypes = [핸들], w.HANDLE, [w.UINT, w.HANDLE]
 k.CreateMutexW.restype, k.CreateMutexW.argtypes = w.HANDLE, [w.LPVOID, w.BOOL, w.LPCWSTR]
 
 남색, 파랑, 글색, 흐림, 종이, 연파랑, 형광, 초록, 빨강 = '#12284B', '#1B5FAA', '#1d2733', '#5D6876', '#fffdf7', '#e6eff9', '#ffe98a', '#1c7c4a', '#b3261e'
@@ -80,6 +83,25 @@ def 보이는창들():
         return True
     u.EnumWindows(꼴(보기), 0)
     return 모음
+
+
+def 클립보드에(창, 글):
+    """글을 그 자리에서 넣는다. Tk의 복사는 `update()`로 마무리해야 하는데, 빔을 비추는 동안에는 할 일이 끊이지 않아 `update()`가 돌아오지 않는다 — 단추가 「복사됨」으로 바뀌지 않고, 창을 닫을 때 오류가 났다."""
+    b = (글.replace('\r\n', '\n').replace('\n', '\r\n') + '\0').encode('utf-16-le')
+    for _ in range(20):      # 다른 프로그램이 쓰는 중이면 잠깐 기다린다
+        if u.OpenClipboard(창):
+            break
+        time.sleep(.01)
+    else:
+        return False
+    try:
+        u.EmptyClipboard()
+        칸 = k.GlobalAlloc(2, len(b))
+        ctypes.memmove(k.GlobalLock(칸), b, len(b))
+        k.GlobalUnlock(칸)
+        return bool(u.SetClipboardData(13, 칸))
+    finally:
+        u.CloseClipboard()
 
 
 def 마우스화면():
@@ -794,9 +816,9 @@ class 대본창(tk.Tk):
         if not 것:
             return
         이름, 글 = 것[s.복사차례 % len(것)]
-        s.clipboard_clear()
-        s.clipboard_append(글)
-        s.update()
+        if not 클립보드에(겉창(s), 글):
+            s.복사단추.configure(text='한 번 더 누르세요', bg=빨강)
+            return
         s.복사차례 += 1
         s.복사단추.configure(text='복사됨 → Ctrl+V', bg=초록)
         s.after(1500, lambda j=(s.i, s.j): j == (s.i, s.j) and not s.목차중 and s.복사글())

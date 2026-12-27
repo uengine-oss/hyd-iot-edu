@@ -360,8 +360,8 @@ header{grid-column:1/-1;margin:0 -10mm;padding:0 10mm;background:#12284B;color:#
 def 탭사진(im):
     b = io.BytesIO()
     im = im.copy()
-    im.thumbnail((1376, 1100), Image.LANCZOS)
-    im.save(b, 'JPEG', quality=80)
+    im.thumbnail((1000, 800), Image.LANCZOS)      # 구글 드라이브로 태블릿에 옮기려면 7.5MB를 넘지 않아야 한다
+    im.save(b, 'JPEG', quality=68)
     return 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()
 
 

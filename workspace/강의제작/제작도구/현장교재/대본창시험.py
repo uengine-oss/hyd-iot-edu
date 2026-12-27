@@ -1,7 +1,7 @@
 """만든 대본 창이 수업에서 멈추거나 학생에게 보이지 않는지 본다.
 쓰는 법: <py> 대본창시험.py "<대본 창.pyw>"         화면 한쪽에 붙은 모양으로 — 다 안 들어가는 장면, 글자가 많이 작아진 장면, 사진이 빠진 장면, F9만 눌러 끝까지 가는 길, 쉬는 시간의 시계,
-                                               「막히면」에서 하던 장면으로 돌아오기. 창을 화면 밖에 띄우고 F키도 화면 자리도 잡지 않아 PC를 쓰는 중에도 된다.
-                                               장면을 넷으로 나눠 창 다섯이 함께 돈다(한 창으로 다 넘기면 4분이 넘는다)
+                                               「막히면」에서 하던 장면으로 돌아오기, 복사 단추. 창을 화면 밖에 띄우고 F키도 화면 자리도 잡지 않아 PC를 쓰는 중에도 된다.
+                                               장면을 넷으로 나눠 창 여섯이 함께 돈다(한 창으로 다 넘기면 4분이 넘는다)
         <py> 대본창시험.py "<대본 창.pyw>" --띄움   떠 있는 모양으로 같은 것을 본다
         <py> 대본창시험.py "<대본 창.pyw>" --빔    두 번째 화면을 1초에 60장 찍어 대본이 비치는지 본다 — 한쪽에 붙은 채로, 그다음 떠 있는 채로(넘기면서, 끌고 다니면서, 그리고 일부러 숨기기를 끄고 — 마지막 것은 걸려야 맞다).
                                                화면에 창이 뜨고 빔이 덮이니 PC를 쓰지 않을 때만 한다. 방금 입력이 있었으면 멈춘다"""
@@ -85,12 +85,12 @@ class 가짜붙기:
 
 def 넘기기(파일, 띄움=False):
     모양, 나눔 = ['--띄움'] if 띄움 else [], 4
-    일들 = [subprocess.Popen([sys.executable, __file__, 파일, *모양, f'--몫={k}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8') for k in [*(f'{n}/{나눔}' for n in range(나눔)), '길']]
+    일들 = [subprocess.Popen([sys.executable, __file__, 파일, *모양, f'--몫={k}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8') for k in [*(f'{n}/{나눔}' for n in range(나눔)), '길', '복사']]
     나옴 = [p.communicate() for p in 일들]
     for p, (글, 오류) in zip(일들, 나옴):
         if p.returncode:
             raise SystemExit(f'시험이 멈췄다 {p.args[-1]}\n{글}{오류}')
-    몫들 = [json.loads(글) for 글, _ in 나옴]
+    *몫들, 복사 = [json.loads(글) for 글, _ in 나옴]
     넘침, 작음, 사진빠짐 = ([어디 for _, 어디 in sorted(sum((x[이름] for x in 몫들[:-1]), []))] for 이름 in ('넘침', '작음', '사진빠짐'))
     본것, 모두, 길 = sum(x['본것'] for x in 몫들[:-1]), 몫들[-1]['모두'], 몫들[-1]
     print('넘겨 본 장면', 본것, '/', 모두)
@@ -99,10 +99,51 @@ def 넘기기(파일, 띄움=False):
     print('사진이 빠진 장면(「사진」을 누르면 크게 뜬다)', len(사진빠짐), *사진빠짐, sep='\n  ')
     print('「막히면」에서 하던 장면으로', '돌아온다' if all(길['돌아옴']) else f'돌아오지 못한다 {길["돌아옴"]}', '| 나갔다 오면 시계', 길['시계'])
     print('F9만 눌러', '끝까지 갔다' if 길['끝까지'] else f'끝까지 가지 못했다 — {길["마지막"]}', '| 쉬는 시간', len(길['쉼']), '곳', '시계가 멈춘다' if all(길['쉼']) else '시계가 멈추지 않는다')
-    return 1 if 본것 != 모두 or 넘침 or not 길['끝까지'] or not all(길['쉼']) or not all(길['돌아옴']) or 길['시계'] != ['6분째', '0분째'] else 0
+    print('복사 단추', f'{len(복사)}가지를 눌러 그대로 복사된다' if all(복사.values()) else f'그대로 복사되지 않는다 {[x for x, 됨 in 복사.items() if not 됨]}')
+    return 1 if not all(복사.values()) or 본것 != 모두 or 넘침 or not 길['끝까지'] or not all(길['쉼']) or not all(길['돌아옴']) or 길['시계'] != ['6분째', '0분째'] else 0
+
+
+def 복사시험(파일):
+    """복사할 글을 하나씩 눌러 그대로 들어갔는지 보고, 마지막에는 누르자마자 창을 닫아 본다(그러면 오류가 났었다). 클립보드까지 따로인 자리(창 스테이션)로 옮겨 가서 해, 쓰던 사람이 복사해 둔 것은 그대로다."""
+    ctypes.windll.kernel32.CreateMutexW.restype = u.CreateWindowStationW.restype = u.CreateDesktopW.restype = w.HANDLE
+    ctypes.windll.kernel32.WaitForSingleObject(w.HANDLE(ctypes.windll.kernel32.CreateMutexW(None, False, '대본창시험_복사')), 60000)      # 그 자리는 하나뿐이라, 두 시험을 함께 돌리면 차례를 기다린다
+    if not u.SetProcessWindowStation(w.HANDLE(u.CreateWindowStationW(None, 0, 0x10000000, None))) or not u.SetThreadDesktop(w.HANDLE(u.CreateDesktopW('시험', None, None, 0, 0x10000000, None))):
+        raise SystemExit('따로 시험할 자리를 만들지 못했다')
+    m = 불러오기(파일)
+    m.키듣기, m.빔, m.붙기, m.화면바꾸기, m.대본창.살피기 = 없는것, 가짜빔, 가짜붙기, lambda n: False, lambda s: None
+    m.빔.비추기, m.빔.판 = (lambda s: time.sleep(.016)), property(lambda s: a)
+    m.u.GetClipboardData.restype, m.k.GlobalLock.restype, m.k.GlobalLock.argtypes = w.HANDLE, ctypes.c_void_p, [ctypes.c_void_p]
+    a, 답 = m.대본창(), {}
+    것들 = list({글: (i, j, n, 이름, 글) for i, x in enumerate(m.자료['실습']) for j, y in enumerate(x['장면']) for n, (이름, 글) in enumerate(y['복사'])}.values())[:12]
+
+    def 누르기():
+        i, j, n, _, _ = 것들[len(답) % len(것들)]
+        a.열기(i, j)
+        a.복사차례 = n
+        if len(답) == len(것들):
+            a.after_idle(a.끝내기)      # 누르자마자 ✕
+        a.복사()
+        if len(답) < len(것들):
+            a.after(80, 보기)
+
+    def 보기():
+        *_, 이름, 글 = 것들[len(답)]
+        m.u.OpenClipboard(None)
+        칸 = m.u.GetClipboardData(13)
+        붙음 = ctypes.wstring_at(m.k.GlobalLock(칸)) if 칸 else ''
+        m.u.CloseClipboard()
+        답[이름, 글] = 붙음.replace('\r\n', '\n') == 글.replace('\r\n', '\n') and '복사됨' in a.복사단추.cget('text')
+        누르기()
+    a.after(200, 누르기)
+    a.after(20000, lambda: (print('복사 시험이 20초 안에 끝나지 않았다', file=sys.stderr, flush=True), os._exit(5)))
+    a.mainloop()
+    print(json.dumps({f'{이름[:20]} · {글[:20]}': 됨 for (이름, 글), 됨 in 답.items()}, ensure_ascii=False))
+    return 0
 
 
 def 한몫(파일, 띄움, 몫):
+    if 몫 == '복사':
+        return 복사시험(파일)
     m = 불러오기(파일)
     m.키듣기, m.빔, m.붙기 = 없는것, 가짜빔, 가짜붙기
     m.마우스화면 = lambda: ((-4000, 0, -2080, 1080), (-4000, 0, -2080, 1020))      # 화면 밖
