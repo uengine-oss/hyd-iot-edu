@@ -55,7 +55,7 @@
     {
       "kind": "실습",
       "title": "bpmn.io에서 정기 정비를 빈 화면에 그리기",
-      "minutes": 40,
+      "minutes": 35,
       "slides": [
         12,
         13
@@ -91,7 +91,7 @@
     {
       "kind": "실습",
       "title": "포털에서 물건이 온 건과 늦은 건 돌려 보기",
-      "minutes": 30,
+      "minutes": 35,
       "slides": [
         27,
         28
