@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """찍은 take 하나를 말의 시각에 맞춰 들여다본다. 다시 찍거나 시간고침.py로 때를 고치기 전에 어디를 얼마나 고칠지 고를 때 쓴다.
   <py> take보기.py 큐 <take> <큐 id …>                       한 큐 안에서 말의 구절 · 누르기 · 강조 · 화면이 선 때를 시각순으로
-  <py> take보기.py 장면 <낼 그림> <take> <초,초,…> [--칸 3] [--자름 x,y,w,h]   그 시각들의 녹화 장을 늘어놓는다(강조와 화살표는 합칠 때 얹으므로 없다)
+  <py> take보기.py 장면 <낼 그림> <take> <초,초,…> [--칸 3] [--자름 x,y,w,h] [--강조]   그 시각들의 녹화 장을 늘어놓는다. --강조면 그때 떠 있을 강조와 화살표를 합성기와 같은 함수로 얹는다(녹화한 장에는 없다) — 고친 강조가 제자리에 오는지 합치기 전에 본다
   <py> take보기.py 빈틈 <take 꼴 …> [--초 3]                 말이 끝난 뒤 다음 말까지 말 없이 흐르는 자리와, 그동안 화면이 섰는지
   <py> take보기.py 검사 <take 꼴 …> [--그림 <낼 그림>]       합치기 전에 — 누르는 순간 화살표가 그 자리에 있나 · 끄는 화살표가 물체와 함께 가나 · 강조가 떠 있는 동안 상자 속 화면이 딴것으로 바뀌나.
       앞의 둘은 걸리면 결함이다. 셋째는 토큰이 도착하거나 글을 치는 자리도 걸리니 --그림으로 뜰 때 · 바뀐 뒤 · 꺼질 때를 보고 가른다(시계가 울려 그림이 옆으로 밀렸는데 네모만 남은 것을 이렇게 찾는다)"""
@@ -31,11 +31,21 @@ def 큐(a):
         for s, v in sorted(L, key=lambda v: v[0]): print(f'  {s / 1000:7.2f}  {v}')
 
 
+def 얹기(im, j, p, ms):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / '포털/촬영도구'))
+    from encode import ARROW_CSS, arrow, mark_patch, on_paper, pointer_at
+    배 = p.get('scale') or 1.25
+    for h in j['highlights']:
+        if h['start'] <= ms < h['end']: 판, 자리 = mark_patch(h['shape'], h['rects'], 배); im.paste(판.convert('RGB') if h['shape'] == 'band' else 판, 자리, on_paper(판, im.crop((*자리, 자리[0] + 판.width, 자리[1] + 판.height))) if h['shape'] == 'band' else 판)
+    x, y = pointer_at(ms, j['motions'], (p['x'], p['y'])); 화살 = arrow(배, ARROW_CSS); im.paste(화살, (round(x * 배), round(y * 배)), 화살)
+
+
 def 장면(a):
     from PIL import Image, ImageDraw, ImageFont
-    칸 = int(값(a, '--칸', 3)); 자름 = 값(a, '--자름', None); 낼, take, 초 = a[0], a[1], [float(v) for v in a[2].split(',')]; F = 읽기(W / take / 'timing.json')['frames']; 글 = ImageFont.truetype('C:/Windows/Fonts/malgunbd.ttf', 17); L = []
+    강조 = '--강조' in a and not a.remove('--강조'); 칸 = int(값(a, '--칸', 3)); 자름 = 값(a, '--자름', None); 낼, take, 초 = a[0], a[1], [float(v) for v in a[2].split(',')]; j = 읽기(W / take / 'timing.json'); F = j['frames']; 글 = ImageFont.truetype('C:/Windows/Fonts/malgunbd.ttf', 17); L = []
     for s in 초:
         x = [v for v in F if v['time'] <= s * 1000][-1]; im = Image.open(W / take / x['file']).convert('RGB')
+        if 강조: 얹기(im, j, 읽기(W / take / 'pointer-start.json'), s * 1000)
         if 자름: l, t, w, h = map(int, 자름.split(',')); im = im.crop((l, t, l + w, t + h))
         L.append((s, x['time'], im))
     w = 1920 // 칸; h = round(w * L[0][2].height / L[0][2].width); S = Image.new('RGB', (w * 칸, (h + 24) * ((len(L) + 칸 - 1) // 칸)), 'white'); d = ImageDraw.Draw(S)

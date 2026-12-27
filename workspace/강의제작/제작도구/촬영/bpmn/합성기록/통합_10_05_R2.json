@@ -1,0 +1,10684 @@
+{
+ "output": "통합_10_05_R2_1080p.mp4",
+ "duration_s": 1340.167,
+ "source": "1920x1080 JPEG screencast",
+ "output_fps": 30,
+ "pointer": [
+  "overlay"
+ ],
+ "segments": [
+  {
+   "segment": "v1005-R1-1",
+   "tool": "bpmn",
+   "part": 1,
+   "from_ms": 0.0,
+   "used_ms": 149219.0,
+   "start_s": 0.0,
+   "frames": 4477,
+   "mode": "overlay",
+   "recorded_ms": 149219,
+   "error": null,
+   "end_url": "http://127.0.0.1:18088/#/scenario",
+   "end_tab": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "tool": "bpmn",
+   "part": 2,
+   "from_ms": 0.0,
+   "used_ms": 467918.0,
+   "start_s": 149.233,
+   "frames": 14038,
+   "mode": "overlay",
+   "recorded_ms": 467918,
+   "error": null,
+   "end_url": "http://127.0.0.1:18088/#/flows",
+   "end_tab": null
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "tool": "bpmn",
+   "part": 3,
+   "from_ms": 0.0,
+   "used_ms": 91986.0,
+   "start_s": 617.167,
+   "frames": 2760,
+   "mode": "overlay",
+   "recorded_ms": 91986.0,
+   "error": null,
+   "end_url": "http://127.0.0.1:18088/#/instances/Process_1qkgcxp.a7d698c8-02d0-43cf-a474-b2a24a92b6c5",
+   "end_tab": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "tool": "bpmn",
+   "part": 4,
+   "from_ms": 0.0,
+   "used_ms": 158282.0,
+   "start_s": 709.167,
+   "frames": 4748,
+   "mode": "overlay",
+   "recorded_ms": 158282.0,
+   "error": null,
+   "end_url": "http://127.0.0.1:18088/#/scenario",
+   "end_tab": null
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "tool": "bpmn",
+   "part": 5,
+   "from_ms": 0.0,
+   "used_ms": 229663.0,
+   "start_s": 867.433,
+   "frames": 6890,
+   "mode": "overlay",
+   "recorded_ms": 229663,
+   "error": null,
+   "end_url": "http://127.0.0.1:18088/#/instances/Process_1qkgcxp.3039eca4-17ac-458b-97fb-5abfb1c74c68",
+   "end_tab": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "tool": "bpmn",
+   "part": 6,
+   "from_ms": 0.0,
+   "used_ms": 170159.0,
+   "start_s": 1097.1,
+   "frames": 5105,
+   "mode": "overlay",
+   "recorded_ms": 170159.0,
+   "error": null,
+   "end_url": "http://127.0.0.1:18088/#/instances/Process_1qkgcxp.3039eca4-17ac-458b-97fb-5abfb1c74c68",
+   "end_tab": null
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "tool": "bpmn",
+   "part": 7,
+   "from_ms": 0.0,
+   "used_ms": 72909.0,
+   "start_s": 1267.267,
+   "frames": 2187,
+   "mode": "overlay",
+   "recorded_ms": 72909,
+   "error": null,
+   "end_url": "http://127.0.0.1:18088/#/fabric",
+   "end_tab": null
+  }
+ ],
+ "speech_cues": 55,
+ "cue_timeline": [
+  {
+   "id": "tb0101",
+   "speech": [
+    "00:00.007",
+    "00:21.287"
+   ],
+   "action": [
+    "00:00.008",
+    "00:16.218"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 6371
+  },
+  {
+   "id": "tb0102",
+   "speech": [
+    "00:22.589",
+    "00:47.389"
+   ],
+   "action": [
+    "00:22.603",
+    "00:41.802"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 6887
+  },
+  {
+   "id": "tb0103",
+   "speech": [
+    "00:48.689",
+    "01:05.969"
+   ],
+   "action": [
+    "00:48.690",
+    "01:04.340"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2933
+  },
+  {
+   "id": "tb0104",
+   "speech": [
+    "01:07.273",
+    "01:20.073"
+   ],
+   "action": [
+    "01:07.275",
+    "01:19.213"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2160
+  },
+  {
+   "id": "tb0105",
+   "speech": [
+    "01:21.373",
+    "02:01.213"
+   ],
+   "action": [
+    "01:21.374",
+    "01:58.564"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4656
+  },
+  {
+   "id": "tb0106",
+   "speech": [
+    "02:03.220",
+    "02:28.795"
+   ],
+   "action": [
+    "02:03.221",
+    "02:25.580"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5543
+  },
+  {
+   "id": "tb0201",
+   "speech": [
+    "02:31.123",
+    "02:55.653"
+   ],
+   "action": [
+    "02:31.125",
+    "02:55.769"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1300
+  },
+  {
+   "id": "tb0202",
+   "speech": [
+    "02:57.069",
+    "03:18.429"
+   ],
+   "action": [
+    "02:57.070",
+    "03:10.770"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 9659
+  },
+  {
+   "id": "tb0203",
+   "speech": [
+    "03:20.429",
+    "03:42.669"
+   ],
+   "action": [
+    "03:20.430",
+    "03:41.777"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2193
+  },
+  {
+   "id": "tb0204",
+   "speech": [
+    "03:43.970",
+    "04:07.810"
+   ],
+   "action": [
+    "03:43.970",
+    "03:59.981"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 9129
+  },
+  {
+   "id": "tb0205",
+   "speech": [
+    "04:09.110",
+    "04:23.270"
+   ],
+   "action": [
+    "04:09.111",
+    "04:23.067"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1517
+  },
+  {
+   "id": "tb0206",
+   "speech": [
+    "04:24.584",
+    "05:02.184"
+   ],
+   "action": [
+    "04:24.585",
+    "04:56.048"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 8139
+  },
+  {
+   "id": "tb0207",
+   "speech": [
+    "05:04.187",
+    "05:25.867"
+   ],
+   "action": [
+    "05:04.188",
+    "05:19.277"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7890
+  },
+  {
+   "id": "tb0208",
+   "speech": [
+    "05:27.167",
+    "05:52.287"
+   ],
+   "action": [
+    "05:27.168",
+    "05:51.680"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1919
+  },
+  {
+   "id": "tb0209",
+   "speech": [
+    "05:53.599",
+    "06:18.260"
+   ],
+   "action": [
+    "05:53.602",
+    "06:10.993"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 8574
+  },
+  {
+   "id": "tb0210",
+   "speech": [
+    "06:19.567",
+    "06:49.975"
+   ],
+   "action": [
+    "06:19.568",
+    "06:44.154"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7823
+  },
+  {
+   "id": "tb0211",
+   "speech": [
+    "06:51.977",
+    "07:04.537"
+   ],
+   "action": [
+    "06:51.978",
+    "07:01.944"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3894
+  },
+  {
+   "id": "tb0212",
+   "speech": [
+    "07:05.838",
+    "07:16.236"
+   ],
+   "action": [
+    "07:05.839",
+    "07:13.069"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4473
+  },
+  {
+   "id": "tb0213",
+   "speech": [
+    "07:17.542",
+    "07:38.342"
+   ],
+   "action": [
+    "07:17.543",
+    "07:35.820"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3822
+  },
+  {
+   "id": "tb0214",
+   "speech": [
+    "07:39.642",
+    "08:09.082"
+   ],
+   "action": [
+    "07:39.642",
+    "08:05.974"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4418
+  },
+  {
+   "id": "tb0215",
+   "speech": [
+    "08:10.392",
+    "08:15.032"
+   ],
+   "action": [
+    "08:10.394",
+    "08:14.660"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1674
+  },
+  {
+   "id": "tb0216",
+   "speech": [
+    "08:16.334",
+    "08:42.174"
+   ],
+   "action": [
+    "08:16.335",
+    "08:34.226"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 9248
+  },
+  {
+   "id": "tb0217",
+   "speech": [
+    "08:43.474",
+    "08:59.314"
+   ],
+   "action": [
+    "08:43.476",
+    "08:54.570"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 6049
+  },
+  {
+   "id": "tb0218",
+   "speech": [
+    "09:00.619",
+    "09:15.019"
+   ],
+   "action": [
+    "09:00.620",
+    "09:06.815"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 9506
+  },
+  {
+   "id": "tb0219",
+   "speech": [
+    "09:16.321",
+    "09:42.314"
+   ],
+   "action": [
+    "09:16.322",
+    "09:40.408"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3911
+  },
+  {
+   "id": "tb0220",
+   "speech": [
+    "09:44.319",
+    "10:15.999"
+   ],
+   "action": [
+    "09:44.320",
+    "10:16.282"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2043
+  },
+  {
+   "id": "tb0301",
+   "speech": [
+    "10:18.326",
+    "10:36.796"
+   ],
+   "action": [
+    "10:18.327",
+    "10:39.366"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1300
+  },
+  {
+   "id": "tb0302",
+   "speech": [
+    "10:40.666",
+    "11:02.714"
+   ],
+   "action": [
+    "10:40.667",
+    "11:00.478"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4246
+  },
+  {
+   "id": "tb0303",
+   "speech": [
+    "11:04.724",
+    "11:34.724"
+   ],
+   "action": [
+    "11:04.725",
+    "11:31.567"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4457
+  },
+  {
+   "id": "tb0304",
+   "speech": [
+    "11:36.024",
+    "11:48.744"
+   ],
+   "action": [
+    "11:36.025",
+    "11:43.041"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 8044
+  },
+  {
+   "id": "tb0401",
+   "speech": [
+    "11:51.085",
+    "12:26.691"
+   ],
+   "action": [
+    "11:51.087",
+    "12:20.476"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7516
+  },
+  {
+   "id": "tb0402",
+   "speech": [
+    "12:27.992",
+    "12:40.072"
+   ],
+   "action": [
+    "12:27.993",
+    "12:39.563"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1110
+  },
+  {
+   "id": "tb0403",
+   "speech": [
+    "12:40.673",
+    "13:09.901"
+   ],
+   "action": [
+    "12:40.674",
+    "13:09.839"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2063
+  },
+  {
+   "id": "tb0404",
+   "speech": [
+    "13:11.902",
+    "13:41.813"
+   ],
+   "action": [
+    "13:11.904",
+    "13:29.176"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 14637
+  },
+  {
+   "id": "tb0405",
+   "speech": [
+    "13:43.813",
+    "14:01.003"
+   ],
+   "action": [
+    "13:43.815",
+    "13:55.261"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 7042
+  },
+  {
+   "id": "tb0406",
+   "speech": [
+    "14:02.303",
+    "14:27.023"
+   ],
+   "action": [
+    "14:02.304",
+    "14:20.723"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 8585
+  },
+  {
+   "id": "tb0501",
+   "speech": [
+    "14:29.307",
+    "14:52.113"
+   ],
+   "action": [
+    "14:29.310",
+    "14:52.516"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1311
+  },
+  {
+   "id": "tb0502",
+   "speech": [
+    "14:53.827",
+    "15:15.027"
+   ],
+   "action": [
+    "14:53.828",
+    "15:06.099"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 10230
+  },
+  {
+   "id": "tb0503",
+   "speech": [
+    "15:16.329",
+    "15:29.609"
+   ],
+   "action": [
+    "15:16.330",
+    "15:25.713"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5198
+  },
+  {
+   "id": "tb0504",
+   "speech": [
+    "15:30.911",
+    "15:53.221"
+   ],
+   "action": [
+    "15:30.913",
+    "15:50.453"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4076
+  },
+  {
+   "id": "tb0505",
+   "speech": [
+    "15:54.529",
+    "16:14.449"
+   ],
+   "action": [
+    "15:54.530",
+    "16:09.967"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5785
+  },
+  {
+   "id": "tb0506",
+   "speech": [
+    "16:15.752",
+    "16:34.472"
+   ],
+   "action": [
+    "16:15.753",
+    "16:31.466"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4316
+  },
+  {
+   "id": "tb0507",
+   "speech": [
+    "16:35.782",
+    "17:04.262"
+   ],
+   "action": [
+    "16:35.783",
+    "16:56.943"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 9319
+  },
+  {
+   "id": "tb0508",
+   "speech": [
+    "17:06.262",
+    "17:26.422"
+   ],
+   "action": [
+    "17:06.264",
+    "17:16.206"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 12221
+  },
+  {
+   "id": "tb0509",
+   "speech": [
+    "17:28.427",
+    "17:57.633"
+   ],
+   "action": [
+    "17:28.428",
+    "17:55.062"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3871
+  },
+  {
+   "id": "tb0510",
+   "speech": [
+    "17:58.933",
+    "18:13.973"
+   ],
+   "action": [
+    "17:58.935",
+    "18:16.024"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1099
+  },
+  {
+   "id": "tb0601",
+   "speech": [
+    "18:17.123",
+    "18:46.564"
+   ],
+   "action": [
+    "18:17.147",
+    "18:46.639"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2001
+  },
+  {
+   "id": "tb0602",
+   "speech": [
+    "18:48.640",
+    "19:18.400"
+   ],
+   "action": [
+    "18:48.640",
+    "19:17.724"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 2675
+  },
+  {
+   "id": "tb0603",
+   "speech": [
+    "19:20.399",
+    "19:42.343"
+   ],
+   "action": [
+    "19:20.400",
+    "19:42.022"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 1628
+  },
+  {
+   "id": "tb0604",
+   "speech": [
+    "19:43.650",
+    "20:19.700"
+   ],
+   "action": [
+    "19:43.652",
+    "20:17.032"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4668
+  },
+  {
+   "id": "tb0605",
+   "speech": [
+    "20:21.700",
+    "20:52.990"
+   ],
+   "action": [
+    "20:21.701",
+    "20:49.541"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4748
+  },
+  {
+   "id": "tb0606",
+   "speech": [
+    "20:54.289",
+    "21:06.849"
+   ],
+   "action": [
+    "20:54.290",
+    "21:03.925"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 5232
+  },
+  {
+   "id": "tb0701",
+   "speech": [
+    "21:09.157",
+    "21:45.573"
+   ],
+   "action": [
+    "21:09.160",
+    "21:42.813"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 4772
+  },
+  {
+   "id": "tb0702",
+   "speech": [
+    "21:47.585",
+    "22:02.305"
+   ],
+   "action": [
+    "21:47.586",
+    "22:00.345"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null,
+   "next_speech_after_action_ms": 3261
+  },
+  {
+   "id": "tb0703",
+   "speech": [
+    "22:03.606",
+    "22:19.766"
+   ],
+   "action": [
+    "22:03.608",
+    "22:13.193"
+   ],
+   "commit": null,
+   "commit_before_speech_end_ms": null
+  }
+ ],
+ "clicks": [
+  {
+   "segment": "v1005-R1-1",
+   "x": 128,
+   "y": 176,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 128,
+   "y": 144,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 129.39999771118164,
+   "y": 176,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 802.3999862670898,
+   "y": 347.1000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 881.8312873840332,
+   "y": 483.3999938964844,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 1210.400047302246,
+   "y": 347.1000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 881.8312873840332,
+   "y": 505.3999938964844,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 128,
+   "y": 112,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 129.39999771118164,
+   "y": 240,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 428,
+   "y": 491.6000061035156,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 128,
+   "y": 272,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1-1",
+   "x": 129.39999771118164,
+   "y": 176,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 128,
+   "y": 368,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1396.5063247680664,
+   "y": 96,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 702.4312362670898,
+   "y": 378.3999938964844,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1214.975025177002,
+   "y": 480.3999938964844,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1372.3562774658203,
+   "y": 84,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1276,
+   "y": 615,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1446.368797302246,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1111.6500244140625,
+   "y": 144.40000915527344,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1276,
+   "y": 251.20000839233398,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1492,
+   "y": 302,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1436.025047302246,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1276,
+   "y": 163.20000839233398,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1492,
+   "y": 302,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1422.3500747680664,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1088,
+   "y": 168.8000030517578,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1216,
+   "y": 168.8000030517578,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1470.268726348877,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1492,
+   "y": 144.40000915527344,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1236,
+   "y": 335.3999938964844,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1430.0187301635742,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1276,
+   "y": 571.200023651123,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1492,
+   "y": 298,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1200,
+   "y": 400,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1200,
+   "y": 512,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1092.6062507629395,
+   "y": 632,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1089.75,
+   "y": 704,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1320,
+   "y": 706,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1460.043773651123,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1276,
+   "y": 571.200023651123,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1492,
+   "y": 298,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1409.556297302246,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1276,
+   "y": 240.79999923706055,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1276,
+   "y": 376.8000183105469,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1200,
+   "y": 497.6000061035156,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1200,
+   "y": 741.2000122070312,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1157.1625289916992,
+   "y": 642.7999877929688,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1416.34375,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1276,
+   "y": 571.200023651123,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1492,
+   "y": 298,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1089.75,
+   "y": 706,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1320,
+   "y": 672,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1489.1875,
+   "y": 834,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1403.168773651123,
+   "y": 84,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 1403.168773651123,
+   "y": 84,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 676.4000244140625,
+   "y": 446.6000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "x": 981.5875244140625,
+   "y": 559.4000244140625,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "x": 128,
+   "y": 144,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "x": 129.39999771118164,
+   "y": 176,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "x": 802.3999862670898,
+   "y": 311.1000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "x": 407.4125061035156,
+   "y": 704.2999877929688,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "x": 1420.3125,
+   "y": 500,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 740.0375366210938,
+   "y": 627.2000122070312,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 801.6000366210938,
+   "y": 668.4000244140625,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 678.0875358581543,
+   "y": 785.2000122070312,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 1435.5125732421875,
+   "y": 234.0500030517578,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 1414.3187255859375,
+   "y": 291.6499938964844,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 1413.0499992370605,
+   "y": 80.80000305175781,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 1371.8125495910645,
+   "y": 234.0500030517578,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 128,
+   "y": 144,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "x": 129.39999771118164,
+   "y": 176,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "x": 802.3999862670898,
+   "y": 311.1000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "x": 407.4125061035156,
+   "y": 704.2999877929688,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "x": 821.0125389099121,
+   "y": 627.2000122070312,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "x": 980.5937805175781,
+   "y": 768,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "x": 675.4125366210938,
+   "y": 414.7875061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 1420.3125,
+   "y": 344.3999938964844,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 1414.3187255859375,
+   "y": 402,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 1413.0499992370605,
+   "y": 80.80000305175781,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 1371.8125495910645,
+   "y": 234,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 1068.800048828125,
+   "y": 640.4000244140625,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 1504,
+   "y": 36,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 1380.4562301635742,
+   "y": 461.6000061035156,
+   "dx": 0.0,
+   "dy": 0.0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 419.3812446594238,
+   "y": 184,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "x": 128,
+   "y": 336,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "x": 128,
+   "y": 112,
+   "dx": 0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "x": 129.39999771118164,
+   "y": 240,
+   "dx": 0.0,
+   "dy": 0,
+   "gliding": null
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "x": 428,
+   "y": 543.6000366210938,
+   "dx": 0,
+   "dy": 0.0,
+   "gliding": null
+  }
+ ],
+ "motion_summary": {
+  "count": 258,
+  "page_count": 0,
+  "max_gap_ms_max": null,
+  "start_delay_max_ms": null,
+  "over_100ms": []
+ },
+ "motions": [
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 36527,
+   "duration_ms": 450,
+   "planned_ms": 450,
+   "frames": 15,
+   "start_delay_ms": 8,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 37599,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 2,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 41363,
+   "duration_ms": 380,
+   "planned_ms": 380,
+   "frames": 12,
+   "start_delay_ms": 155,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 49752,
+   "duration_ms": 380,
+   "planned_ms": 380,
+   "frames": 13,
+   "start_delay_ms": 15,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 51413,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 88,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 53973,
+   "duration_ms": 555,
+   "planned_ms": 555,
+   "frames": 26,
+   "start_delay_ms": 27,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 57653,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 14,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 59377,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 60492,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 92,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 63129,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 4,
+   "start_delay_ms": 21,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 68342,
+   "duration_ms": 357,
+   "planned_ms": 357,
+   "frames": 17,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 72909,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 75640,
+   "duration_ms": 277,
+   "planned_ms": 277,
+   "frames": 15,
+   "start_delay_ms": 10,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 77949,
+   "duration_ms": 346,
+   "planned_ms": 346,
+   "frames": 4,
+   "start_delay_ms": 51,
+   "max_gap_ms": 150
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 84724,
+   "duration_ms": 540,
+   "planned_ms": 540,
+   "frames": 13,
+   "start_delay_ms": 9,
+   "max_gap_ms": 117
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 86030,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 90417,
+   "duration_ms": 405,
+   "planned_ms": 405,
+   "frames": 9,
+   "start_delay_ms": 15,
+   "max_gap_ms": 223
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 91275,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 96120,
+   "duration_ms": 342,
+   "planned_ms": 342,
+   "frames": 11,
+   "start_delay_ms": 12,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 104406,
+   "duration_ms": 526,
+   "planned_ms": 526,
+   "frames": 20,
+   "start_delay_ms": 9,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 107698,
+   "duration_ms": 487,
+   "planned_ms": 487,
+   "frames": 18,
+   "start_delay_ms": 17,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 109299,
+   "duration_ms": 261,
+   "planned_ms": 261,
+   "frames": 11,
+   "start_delay_ms": 33,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 124711,
+   "duration_ms": 573,
+   "planned_ms": 573,
+   "frames": 25,
+   "start_delay_ms": 20,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 126187,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 11,
+   "max_gap_ms": 199
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 127608,
+   "duration_ms": 555,
+   "planned_ms": 555,
+   "frames": 28,
+   "start_delay_ms": 6,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 128853,
+   "duration_ms": 273,
+   "planned_ms": 273,
+   "frames": 14,
+   "start_delay_ms": 11,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 138490,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 140791,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 6,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 142934,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 13,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1-1",
+   "mode": "overlay",
+   "start_ms": 145275,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 5,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 151151,
+   "duration_ms": 518,
+   "planned_ms": 518,
+   "frames": 27,
+   "start_delay_ms": 15,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 154050,
+   "duration_ms": 380,
+   "planned_ms": 380,
+   "frames": 11,
+   "start_delay_ms": 16,
+   "max_gap_ms": 131
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 162640,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 7,
+   "start_delay_ms": 9,
+   "max_gap_ms": 51
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 169089,
+   "duration_ms": 570,
+   "planned_ms": 570,
+   "frames": 23,
+   "start_delay_ms": 43,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 170023,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 25,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 171020,
+   "duration_ms": 500,
+   "planned_ms": 500,
+   "frames": 16,
+   "start_delay_ms": 12,
+   "max_gap_ms": 172
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 173874,
+   "duration_ms": 409,
+   "planned_ms": 409,
+   "frames": 23,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 177113,
+   "duration_ms": 374,
+   "planned_ms": 374,
+   "frames": 20,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 180749,
+   "duration_ms": 273,
+   "planned_ms": 273,
+   "frames": 13,
+   "start_delay_ms": 16,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 186526,
+   "duration_ms": 526,
+   "planned_ms": 526,
+   "frames": 21,
+   "start_delay_ms": 5,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 200518,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 12,
+   "max_gap_ms": 31
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 201119,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 209153,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 10,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 214266,
+   "duration_ms": 353,
+   "planned_ms": 353,
+   "frames": 5,
+   "start_delay_ms": 31,
+   "max_gap_ms": 133
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 218295,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 7,
+   "start_delay_ms": 18,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 219222,
+   "duration_ms": 292,
+   "planned_ms": 292,
+   "frames": 9,
+   "start_delay_ms": 8,
+   "max_gap_ms": 34
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 220568,
+   "duration_ms": 291,
+   "planned_ms": 291,
+   "frames": 10,
+   "start_delay_ms": 12,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 224993,
+   "duration_ms": 542,
+   "planned_ms": 542,
+   "frames": 17,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 227637,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 8,
+   "start_delay_ms": 9,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 231426,
+   "duration_ms": 278,
+   "planned_ms": 278,
+   "frames": 8,
+   "start_delay_ms": 20,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 235396,
+   "duration_ms": 293,
+   "planned_ms": 293,
+   "frames": 11,
+   "start_delay_ms": 16,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 237567,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 29,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 239684,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 249158,
+   "duration_ms": 415,
+   "planned_ms": 415,
+   "frames": 16,
+   "start_delay_ms": 21,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 254587,
+   "duration_ms": 476,
+   "planned_ms": 476,
+   "frames": 20,
+   "start_delay_ms": 25,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 258905,
+   "duration_ms": 307,
+   "planned_ms": 307,
+   "frames": 11,
+   "start_delay_ms": 6,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 260379,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 6,
+   "start_delay_ms": 99,
+   "max_gap_ms": 44
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 262762,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 7,
+   "start_delay_ms": 33,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 265029,
+   "duration_ms": 415,
+   "planned_ms": 415,
+   "frames": 12,
+   "start_delay_ms": 16,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 268189,
+   "duration_ms": 515,
+   "planned_ms": 515,
+   "frames": 18,
+   "start_delay_ms": 22,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 270803,
+   "duration_ms": 276,
+   "planned_ms": 276,
+   "frames": 9,
+   "start_delay_ms": 8,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 273500,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 28,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 275756,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 5,
+   "start_delay_ms": 171,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 285154,
+   "duration_ms": 296,
+   "planned_ms": 296,
+   "frames": 13,
+   "start_delay_ms": 6,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 287996,
+   "duration_ms": 266,
+   "planned_ms": 266,
+   "frames": 13,
+   "start_delay_ms": 14,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 292507,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 20,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 304812,
+   "duration_ms": 437,
+   "planned_ms": 437,
+   "frames": 21,
+   "start_delay_ms": 14,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 308161,
+   "duration_ms": 483,
+   "planned_ms": 483,
+   "frames": 16,
+   "start_delay_ms": 32,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 310569,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 313290,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 3,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 315989,
+   "duration_ms": 332,
+   "planned_ms": 332,
+   "frames": 20,
+   "start_delay_ms": 4,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 318196,
+   "duration_ms": 308,
+   "planned_ms": 308,
+   "frames": 11,
+   "start_delay_ms": 13,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 318961,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 15,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 327194,
+   "duration_ms": 426,
+   "planned_ms": 426,
+   "frames": 24,
+   "start_delay_ms": 15,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 328530,
+   "duration_ms": 535,
+   "planned_ms": 535,
+   "frames": 25,
+   "start_delay_ms": 12,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 340236,
+   "duration_ms": 340,
+   "planned_ms": 340,
+   "frames": 11,
+   "start_delay_ms": 22,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 344879,
+   "duration_ms": 521,
+   "planned_ms": 521,
+   "frames": 25,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 346578,
+   "duration_ms": 348,
+   "planned_ms": 348,
+   "frames": 20,
+   "start_delay_ms": 30,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 349266,
+   "duration_ms": 339,
+   "planned_ms": 339,
+   "frames": 13,
+   "start_delay_ms": 9,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 351406,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 18,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 357327,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 31,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 358531,
+   "duration_ms": 322,
+   "planned_ms": 322,
+   "frames": 18,
+   "start_delay_ms": 10,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 363168,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 6,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 370555,
+   "duration_ms": 322,
+   "planned_ms": 322,
+   "frames": 14,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 385528,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 387882,
+   "duration_ms": 355,
+   "planned_ms": 355,
+   "frames": 14,
+   "start_delay_ms": 8,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 388703,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 16,
+   "start_delay_ms": 3,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 391274,
+   "duration_ms": 372,
+   "planned_ms": 372,
+   "frames": 17,
+   "start_delay_ms": 16,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 413505,
+   "duration_ms": 378,
+   "planned_ms": 378,
+   "frames": 16,
+   "start_delay_ms": 17,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 415767,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 5,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 417473,
+   "duration_ms": 292,
+   "planned_ms": 292,
+   "frames": 11,
+   "start_delay_ms": 65,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 419553,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 19,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 421222,
+   "duration_ms": 298,
+   "planned_ms": 298,
+   "frames": 13,
+   "start_delay_ms": 33,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 421617,
+   "duration_ms": 298,
+   "planned_ms": 298,
+   "frames": 11,
+   "start_delay_ms": 5,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 425880,
+   "duration_ms": 268,
+   "planned_ms": 268,
+   "frames": 13,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 427071,
+   "duration_ms": 549,
+   "planned_ms": 549,
+   "frames": 14,
+   "start_delay_ms": 0,
+   "max_gap_ms": 283
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 428565,
+   "duration_ms": 424,
+   "planned_ms": 424,
+   "frames": 13,
+   "start_delay_ms": 40,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 430613,
+   "duration_ms": 339,
+   "planned_ms": 339,
+   "frames": 15,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 432732,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 39,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 437964,
+   "duration_ms": 418,
+   "planned_ms": 418,
+   "frames": 15,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 439337,
+   "duration_ms": 528,
+   "planned_ms": 528,
+   "frames": 19,
+   "start_delay_ms": 1,
+   "max_gap_ms": 200
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 447295,
+   "duration_ms": 285,
+   "planned_ms": 285,
+   "frames": 14,
+   "start_delay_ms": 9,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 453066,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 4,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 455491,
+   "duration_ms": 291,
+   "planned_ms": 291,
+   "frames": 15,
+   "start_delay_ms": 13,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 460651,
+   "duration_ms": 361,
+   "planned_ms": 361,
+   "frames": 15,
+   "start_delay_ms": 19,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 464313,
+   "duration_ms": 276,
+   "planned_ms": 276,
+   "frames": 14,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 471401,
+   "duration_ms": 304,
+   "planned_ms": 304,
+   "frames": 16,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 472535,
+   "duration_ms": 322,
+   "planned_ms": 322,
+   "frames": 13,
+   "start_delay_ms": 18,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 482017,
+   "duration_ms": 329,
+   "planned_ms": 329,
+   "frames": 13,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 485483,
+   "duration_ms": 378,
+   "planned_ms": 378,
+   "frames": 14,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 491074,
+   "duration_ms": 299,
+   "planned_ms": 299,
+   "frames": 13,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 494286,
+   "duration_ms": 329,
+   "planned_ms": 329,
+   "frames": 12,
+   "start_delay_ms": 16,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 496747,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 5,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 527413,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 4,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 529339,
+   "duration_ms": 326,
+   "planned_ms": 326,
+   "frames": 10,
+   "start_delay_ms": 28,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 530021,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 13,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 534147,
+   "duration_ms": 341,
+   "planned_ms": 341,
+   "frames": 12,
+   "start_delay_ms": 20,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 557235,
+   "duration_ms": 303,
+   "planned_ms": 303,
+   "frames": 8,
+   "start_delay_ms": 15,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 558501,
+   "duration_ms": 530,
+   "planned_ms": 530,
+   "frames": 16,
+   "start_delay_ms": 15,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 564008,
+   "duration_ms": 415,
+   "planned_ms": 415,
+   "frames": 13,
+   "start_delay_ms": 25,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 566701,
+   "duration_ms": 339,
+   "planned_ms": 339,
+   "frames": 14,
+   "start_delay_ms": 15,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 570967,
+   "duration_ms": 429,
+   "planned_ms": 429,
+   "frames": 10,
+   "start_delay_ms": 15,
+   "max_gap_ms": 114
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 573438,
+   "duration_ms": 293,
+   "planned_ms": 293,
+   "frames": 6,
+   "start_delay_ms": 28,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 575783,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 5,
+   "start_delay_ms": 32,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 576120,
+   "duration_ms": 275,
+   "planned_ms": 275,
+   "frames": 9,
+   "start_delay_ms": 12,
+   "max_gap_ms": 46
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 578360,
+   "duration_ms": 453,
+   "planned_ms": 453,
+   "frames": 10,
+   "start_delay_ms": 22,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 579945,
+   "duration_ms": 361,
+   "planned_ms": 361,
+   "frames": 13,
+   "start_delay_ms": 4,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 585556,
+   "duration_ms": 405,
+   "planned_ms": 405,
+   "frames": 15,
+   "start_delay_ms": 9,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 586324,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 590366,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 32,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 591004,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 593093,
+   "duration_ms": 431,
+   "planned_ms": 431,
+   "frames": 3,
+   "start_delay_ms": 88,
+   "max_gap_ms": 217
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 599701,
+   "duration_ms": 268,
+   "planned_ms": 268,
+   "frames": 1,
+   "start_delay_ms": 80,
+   "max_gap_ms": 188
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 609837,
+   "duration_ms": 335,
+   "planned_ms": 335,
+   "frames": 3,
+   "start_delay_ms": 77,
+   "max_gap_ms": 117
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 613959,
+   "duration_ms": 330,
+   "planned_ms": 330,
+   "frames": 3,
+   "start_delay_ms": 5,
+   "max_gap_ms": 150
+  },
+  {
+   "segment": "v1005-R1f-2",
+   "mode": "overlay",
+   "start_ms": 615844,
+   "duration_ms": 404,
+   "planned_ms": 404,
+   "frames": 7,
+   "start_delay_ms": 37,
+   "max_gap_ms": 133
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 620950,
+   "duration_ms": 466,
+   "planned_ms": 466,
+   "frames": 20,
+   "start_delay_ms": 8,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 622357,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 1,
+   "max_gap_ms": 42
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 624701,
+   "duration_ms": 463,
+   "planned_ms": 463,
+   "frames": 19,
+   "start_delay_ms": 124,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 628347,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 632585,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 23,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 635515,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 9,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 641151,
+   "duration_ms": 415,
+   "planned_ms": 415,
+   "frames": 16,
+   "start_delay_ms": 23,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 653438,
+   "duration_ms": 447,
+   "planned_ms": 447,
+   "frames": 16,
+   "start_delay_ms": 19,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 660009,
+   "duration_ms": 447,
+   "planned_ms": 447,
+   "frames": 19,
+   "start_delay_ms": 14,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 664794,
+   "duration_ms": 505,
+   "planned_ms": 505,
+   "frames": 16,
+   "start_delay_ms": 12,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 668821,
+   "duration_ms": 437,
+   "planned_ms": 437,
+   "frames": 17,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 672275,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 8,
+   "start_delay_ms": 31,
+   "max_gap_ms": 46
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 680514,
+   "duration_ms": 496,
+   "planned_ms": 496,
+   "frames": 23,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 681896,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 26,
+   "max_gap_ms": 34
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 683876,
+   "duration_ms": 434,
+   "planned_ms": 434,
+   "frames": 7,
+   "start_delay_ms": 13,
+   "max_gap_ms": 188
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 699119,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 8,
+   "start_delay_ms": 2,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-3",
+   "mode": "overlay",
+   "start_ms": 702732,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 7,
+   "start_delay_ms": 6,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 712087,
+   "duration_ms": 335,
+   "planned_ms": 335,
+   "frames": 15,
+   "start_delay_ms": 9,
+   "max_gap_ms": 76
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 713512,
+   "duration_ms": 285,
+   "planned_ms": 285,
+   "frames": 16,
+   "start_delay_ms": 1,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 718786,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 176,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 740115,
+   "duration_ms": 264,
+   "planned_ms": 264,
+   "frames": 9,
+   "start_delay_ms": 13,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 748099,
+   "duration_ms": 427,
+   "planned_ms": 427,
+   "frames": 20,
+   "start_delay_ms": 12,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 748852,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 9,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 750122,
+   "duration_ms": 453,
+   "planned_ms": 453,
+   "frames": 9,
+   "start_delay_ms": 22,
+   "max_gap_ms": 231
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 750636,
+   "duration_ms": 428,
+   "planned_ms": 428,
+   "frames": 25,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 757435,
+   "duration_ms": 265,
+   "planned_ms": 265,
+   "frames": 14,
+   "start_delay_ms": 26,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 758069,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 9,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 761039,
+   "duration_ms": 398,
+   "planned_ms": 398,
+   "frames": 11,
+   "start_delay_ms": 22,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 765404,
+   "duration_ms": 461,
+   "planned_ms": 461,
+   "frames": 12,
+   "start_delay_ms": 23,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 770830,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 20,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 771540,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 27,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 774038,
+   "duration_ms": 498,
+   "planned_ms": 498,
+   "frames": 5,
+   "start_delay_ms": 29,
+   "max_gap_ms": 133
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 777094,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 2,
+   "start_delay_ms": 123,
+   "max_gap_ms": 133
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 779545,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 38,
+   "max_gap_ms": 117
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 780995,
+   "duration_ms": 343,
+   "planned_ms": 343,
+   "frames": 4,
+   "start_delay_ms": 72,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 783063,
+   "duration_ms": 352,
+   "planned_ms": 352,
+   "frames": 4,
+   "start_delay_ms": 4,
+   "max_gap_ms": 183
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 788001,
+   "duration_ms": 451,
+   "planned_ms": 451,
+   "frames": 3,
+   "start_delay_ms": 49,
+   "max_gap_ms": 183
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 788881,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 3,
+   "start_delay_ms": 19,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 796840,
+   "duration_ms": 263,
+   "planned_ms": 263,
+   "frames": 12,
+   "start_delay_ms": 9,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 798475,
+   "duration_ms": 381,
+   "planned_ms": 381,
+   "frames": 20,
+   "start_delay_ms": 24,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 802808,
+   "duration_ms": 282,
+   "planned_ms": 282,
+   "frames": 12,
+   "start_delay_ms": 24,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 806229,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 3,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 808771,
+   "duration_ms": 340,
+   "planned_ms": 340,
+   "frames": 13,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 827229,
+   "duration_ms": 398,
+   "planned_ms": 398,
+   "frames": 16,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 834945,
+   "duration_ms": 282,
+   "planned_ms": 282,
+   "frames": 14,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 847454,
+   "duration_ms": 618,
+   "planned_ms": 618,
+   "frames": 22,
+   "start_delay_ms": 10,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 848977,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 4,
+   "start_delay_ms": 187,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 850572,
+   "duration_ms": 555,
+   "planned_ms": 555,
+   "frames": 18,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-4",
+   "mode": "overlay",
+   "start_ms": 851488,
+   "duration_ms": 273,
+   "planned_ms": 273,
+   "frames": 10,
+   "start_delay_ms": 26,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 879567,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 13,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 882309,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 15,
+   "start_delay_ms": 4,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 885443,
+   "duration_ms": 417,
+   "planned_ms": 417,
+   "frames": 16,
+   "start_delay_ms": 120,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 886172,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 7,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 898429,
+   "duration_ms": 559,
+   "planned_ms": 559,
+   "frames": 22,
+   "start_delay_ms": 66,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 901131,
+   "duration_ms": 324,
+   "planned_ms": 324,
+   "frames": 13,
+   "start_delay_ms": 31,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 905810,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 917431,
+   "duration_ms": 273,
+   "planned_ms": 273,
+   "frames": 13,
+   "start_delay_ms": 30,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 937169,
+   "duration_ms": 289,
+   "planned_ms": 289,
+   "frames": 15,
+   "start_delay_ms": 8,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 939591,
+   "duration_ms": 286,
+   "planned_ms": 286,
+   "frames": 15,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 944575,
+   "duration_ms": 286,
+   "planned_ms": 286,
+   "frames": 14,
+   "start_delay_ms": 2,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 950082,
+   "duration_ms": 309,
+   "planned_ms": 309,
+   "frames": 13,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 958412,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 14,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 960288,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 5,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 961413,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 13,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 964282,
+   "duration_ms": 265,
+   "planned_ms": 265,
+   "frames": 11,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 968510,
+   "duration_ms": 274,
+   "planned_ms": 274,
+   "frames": 8,
+   "start_delay_ms": 33,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 975786,
+   "duration_ms": 322,
+   "planned_ms": 322,
+   "frames": 9,
+   "start_delay_ms": 40,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 983089,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 8,
+   "start_delay_ms": 20,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 988093,
+   "duration_ms": 298,
+   "planned_ms": 298,
+   "frames": 7,
+   "start_delay_ms": 15,
+   "max_gap_ms": 83
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 996514,
+   "duration_ms": 329,
+   "planned_ms": 329,
+   "frames": 12,
+   "start_delay_ms": 11,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1006115,
+   "duration_ms": 387,
+   "planned_ms": 387,
+   "frames": 13,
+   "start_delay_ms": 10,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1010391,
+   "duration_ms": 431,
+   "planned_ms": 431,
+   "frames": 18,
+   "start_delay_ms": 0,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1016554,
+   "duration_ms": 363,
+   "planned_ms": 363,
+   "frames": 21,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1026401,
+   "duration_ms": 342,
+   "planned_ms": 342,
+   "frames": 13,
+   "start_delay_ms": 6,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1028389,
+   "duration_ms": 405,
+   "planned_ms": 405,
+   "frames": 12,
+   "start_delay_ms": 1,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1034505,
+   "duration_ms": 410,
+   "planned_ms": 410,
+   "frames": 14,
+   "start_delay_ms": 18,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1036133,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1056137,
+   "duration_ms": 406,
+   "planned_ms": 406,
+   "frames": 9,
+   "start_delay_ms": 19,
+   "max_gap_ms": 87
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1066713,
+   "duration_ms": 332,
+   "planned_ms": 332,
+   "frames": 12,
+   "start_delay_ms": 26,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1074677,
+   "duration_ms": 368,
+   "planned_ms": 368,
+   "frames": 19,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1090406,
+   "duration_ms": 433,
+   "planned_ms": 433,
+   "frames": 16,
+   "start_delay_ms": 32,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1092951,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 10,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-5",
+   "mode": "overlay",
+   "start_ms": 1093528,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 10,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1098064,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 2,
+   "start_delay_ms": 5,
+   "max_gap_ms": 222
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1102495,
+   "duration_ms": 279,
+   "planned_ms": 279,
+   "frames": 10,
+   "start_delay_ms": 7,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1107421,
+   "duration_ms": 395,
+   "planned_ms": 395,
+   "frames": 12,
+   "start_delay_ms": 14,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1109053,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 2,
+   "start_delay_ms": 215,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1113758,
+   "duration_ms": 375,
+   "planned_ms": 375,
+   "frames": 4,
+   "start_delay_ms": 44,
+   "max_gap_ms": 117
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1115257,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 1,
+   "start_delay_ms": 128,
+   "max_gap_ms": 132
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1120619,
+   "duration_ms": 347,
+   "planned_ms": 347,
+   "frames": 3,
+   "start_delay_ms": 32,
+   "max_gap_ms": 167
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1124761,
+   "duration_ms": 388,
+   "planned_ms": 388,
+   "frames": 3,
+   "start_delay_ms": 57,
+   "max_gap_ms": 148
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1125617,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 2,
+   "start_delay_ms": 67,
+   "max_gap_ms": 100
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1133069,
+   "duration_ms": 263,
+   "planned_ms": 263,
+   "frames": 8,
+   "start_delay_ms": 32,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1134251,
+   "duration_ms": 403,
+   "planned_ms": 403,
+   "frames": 8,
+   "start_delay_ms": 216,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1142632,
+   "duration_ms": 312,
+   "planned_ms": 312,
+   "frames": 8,
+   "start_delay_ms": 2,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1146201,
+   "duration_ms": 390,
+   "planned_ms": 390,
+   "frames": 17,
+   "start_delay_ms": 33,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1150198,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 7,
+   "start_delay_ms": 35,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1156456,
+   "duration_ms": 403,
+   "planned_ms": 403,
+   "frames": 16,
+   "start_delay_ms": 11,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1173536,
+   "duration_ms": 375,
+   "planned_ms": 375,
+   "frames": 19,
+   "start_delay_ms": 30,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1174258,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 8,
+   "max_gap_ms": 52
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1179958,
+   "duration_ms": 592,
+   "planned_ms": 592,
+   "frames": 23,
+   "start_delay_ms": 8,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1180857,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 16,
+   "start_delay_ms": 9,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1184215,
+   "duration_ms": 322,
+   "planned_ms": 322,
+   "frames": 19,
+   "start_delay_ms": 17,
+   "max_gap_ms": 17
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1185940,
+   "duration_ms": 620,
+   "planned_ms": 620,
+   "frames": 20,
+   "start_delay_ms": 9,
+   "max_gap_ms": 267
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1191720,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 13,
+   "start_delay_ms": 28,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1198512,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1210299,
+   "duration_ms": 360,
+   "planned_ms": 360,
+   "frames": 14,
+   "start_delay_ms": 49,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1222232,
+   "duration_ms": 589,
+   "planned_ms": 589,
+   "frames": 24,
+   "start_delay_ms": 15,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1227881,
+   "duration_ms": 353,
+   "planned_ms": 353,
+   "frames": 10,
+   "start_delay_ms": 16,
+   "max_gap_ms": 133
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1230474,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 9,
+   "start_delay_ms": 23,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1237050,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 0,
+   "start_delay_ms": null,
+   "max_gap_ms": 260
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1243057,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 7,
+   "start_delay_ms": 20,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1249246,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 14,
+   "start_delay_ms": 14,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1k-6",
+   "mode": "overlay",
+   "start_ms": 1256678,
+   "duration_ms": 413,
+   "planned_ms": 413,
+   "frames": 12,
+   "start_delay_ms": 15,
+   "max_gap_ms": 81
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "mode": "overlay",
+   "start_ms": 1275255,
+   "duration_ms": 582,
+   "planned_ms": 582,
+   "frames": 17,
+   "start_delay_ms": 11,
+   "max_gap_ms": 67
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "mode": "overlay",
+   "start_ms": 1276896,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 11,
+   "start_delay_ms": 3,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "mode": "overlay",
+   "start_ms": 1278420,
+   "duration_ms": 416,
+   "planned_ms": 416,
+   "frames": 19,
+   "start_delay_ms": 13,
+   "max_gap_ms": 87
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "mode": "overlay",
+   "start_ms": 1279199,
+   "duration_ms": 260,
+   "planned_ms": 260,
+   "frames": 12,
+   "start_delay_ms": 0,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "mode": "overlay",
+   "start_ms": 1284211,
+   "duration_ms": 319,
+   "planned_ms": 319,
+   "frames": 15,
+   "start_delay_ms": 21,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "mode": "overlay",
+   "start_ms": 1289656,
+   "duration_ms": 299,
+   "planned_ms": 299,
+   "frames": 15,
+   "start_delay_ms": 26,
+   "max_gap_ms": 33
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "mode": "overlay",
+   "start_ms": 1302502,
+   "duration_ms": 261,
+   "planned_ms": 261,
+   "frames": 5,
+   "start_delay_ms": 80,
+   "max_gap_ms": 50
+  },
+  {
+   "segment": "v1005-R1f-7",
+   "mode": "overlay",
+   "start_ms": 1310061,
+   "duration_ms": 261,
+   "planned_ms": 261,
+   "frames": 12,
+   "start_delay_ms": 4,
+   "max_gap_ms": 33
+  }
+ ],
+ "decode": "passed",
+ "stream_end_s": {
+  "v": 1340.167,
+  "a": 1340.167
+ },
+ "seams": [
+  {
+   "번호": 1,
+   "시각": "02:29.233",
+   "앞": "v1005-R1-1@149219",
+   "뒤": "v1005-R1f-2@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    103,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.031,
+   "바뀐영역": [
+    52,
+    372,
+    164,
+    388
+   ],
+   "화면_ok": true,
+   "그림": "이음새_01.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 2,
+   "시각": "10:17.167",
+   "앞": "v1005-R1f-2@467918",
+   "뒤": "v1005-R1k-3@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    119,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.081,
+   "바뀐영역": [
+    940,
+    84,
+    1024,
+    124
+   ],
+   "화면_ok": true,
+   "그림": "이음새_02.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 3,
+   "시각": "11:49.167",
+   "앞": "v1005-R1k-3@91986",
+   "뒤": "v1005-R1k-4@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    129,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.005,
+   "바뀐영역": [
+    1164,
+    28,
+    1572,
+    440
+   ],
+   "화면_ok": true,
+   "그림": "이음새_03.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 4,
+   "시각": "14:27.433",
+   "앞": "v1005-R1k-4@158282",
+   "뒤": "v1005-R1k-5@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    71,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.001,
+   "바뀐영역": [
+    1568,
+    48,
+    1572,
+    52
+   ],
+   "화면_ok": true,
+   "그림": "이음새_04.jpg",
+   "허용": false,
+   "판정": "통과"
+  },
+  {
+   "번호": 5,
+   "시각": "18:17.100",
+   "앞": "v1005-R1k-5@229663",
+   "뒤": "v1005-R1k-6@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    179,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0637,
+   "소리시작_어긋남_ms": [
+    0.0
+   ],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 8.832,
+   "바뀐영역": [
+    320,
+    208,
+    1908,
+    1080
+   ],
+   "화면_ok": false,
+   "그림": "이음새_05.jpg",
+   "허용": true,
+   "판정": "허용"
+  },
+  {
+   "번호": 6,
+   "시각": "21:07.267",
+   "앞": "v1005-R1k-6@170159",
+   "뒤": "v1005-R1f-7@0",
+   "종류": "이음새",
+   "프레임간격_ok": true,
+   "원본정지_ms": [
+    74,
+    0
+   ],
+   "소리튐": false,
+   "표본차": 0.0,
+   "기준": 0.0,
+   "소리시작_어긋남_ms": [],
+   "소리_ok": true,
+   "바뀐화소퍼센트": 0.002,
+   "바뀐영역": [
+    856,
+    172,
+    992,
+    208
+   ],
+   "화면_ok": true,
+   "그림": "이음새_06.jpg",
+   "허용": false,
+   "판정": "통과"
+  }
+ ],
+ "voice": "config audio 캐시",
+ "revoiced": [],
+ "not_verified": [
+  "직접 청취",
+  "사용자 재생 확인"
+ ],
+ "이름": "통합_10_05_R2",
+ "도구": "bpmn",
+ "crf": 18,
+ "fps": 30,
+ "size": [
+  1920,
+  1080
+ ],
+ "origin": {
+  "명세": [
+   "v1005-R1-1",
+   "v1005-R1f-2",
+   "v1005-R1k-3",
+   "v1005-R1k-4",
+   "v1005-R1k-5",
+   "v1005-R1k-6",
+   "v1005-R1f-7"
+  ]
+ },
+ "음성교체": [],
+ "조각": [
+  {
+   "키": "e0554492cc9fe2cec70fc9ea",
+   "도구": "bpmn",
+   "take": "v1005-R1-1",
+   "from_ms": 0.0,
+   "to_ms": 149219.0,
+   "frames": 4477,
+   "mode": "overlay",
+   "part": 1,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 149219,
+   "end_url": "http://127.0.0.1:18088/#/scenario",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    103
+   ],
+   "cues": [
+    {
+     "id": "tb0101",
+     "text": "앞에서 설비보전팀장에게 들은 이야기를 가지고 정기 정비 그림을 그렸죠. 이번 시간에는 그 그림을 포털에 넣고 2호기의 정비를 잡아 볼게요. 먼저 한 번 반려해서 생산관리자에게 우리가 적은 말이 잘 가는지 보고, 다시 한 건을 열어서 이번에는 정비 요청을 등록하는 데까지 가 보겠습니다.",
+     "time": 7,
+     "duration": 21280,
+     "actionStart": 8,
+     "actionEnd": 16218,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "tb0102",
+     "text": "그 전에 창고에 씰 키트가 몇 개 있는지 저하고 맞춰 놓을게요. 전에 포털에서 정비를 잡아 보셨거나 부품을 사 보셨으면, 지금 쓸 수 있는 부품 수가 저하고 다를 수 있거든요. 먼저 왼쪽에서 ‘처리 건’을 열어 보세요. 쿨러 경보든 정기 정비든 아직 안 끝난 건이 있으면 승인하거나 반려해서 그 건부터 다 끝내 주세요.",
+     "time": 22589,
+     "duration": 24800,
+     "actionStart": 22603,
+     "actionEnd": 41802,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "tb0103",
+     "text": "이제 왼쪽에서 ‘유압 설비’를 펼치고 ‘결함 시뮬레이션’을 누르세요. 가운데 있는 2호기 카드에 ‘업무 데이터 초기화’라는 단추가 있죠. 이걸 누르면 처음 값으로 되돌릴지 물어봅니다. 한 번 더 눌러서 되돌려 주세요.",
+     "time": 48689,
+     "duration": 17280,
+     "actionStart": 48690,
+     "actionEnd": 64340,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "tb0104",
+     "text": "그 오른쪽에 있는 3호기 카드에도 ‘업무 데이터 초기화’가 있어요. 부품은 세 대가 한 창고에서 꺼내 쓰거든요. 여기서도 같은 단추를 눌러서 처음으로 돌려놓겠습니다.",
+     "time": 67273,
+     "duration": 12800,
+     "actionStart": 67275,
+     "actionEnd": 79213,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "tb0105",
+     "text": "그럼 창고를 한번 열어 볼까요? 왼쪽에서 ‘지식’을 펼치고 ‘데이터 원천’을 누르세요. 표 이름 가운데 ‘예비품 재고’를 찾아서 엽니다. 오른쪽을 아래로 내려 보시면 부품 번호가 나와요. 맨 끝이 영어로 SEAL이라고 돼 있는 ‘P-PMP-SEAL’이 씰 키트예요. 씰 키트가 나온 줄을 오른쪽으로 따라가 보세요. 현재고가 세 개고, 예정된 정비가 잡아 둔 수량이 두 개죠. 그러면 지금 새로 쓸 수 있는 건 한 개네요. 조금 뒤에 2호기 정비를 승인하고 나서 이 숫자 두 개를 다시 보겠습니다.",
+     "time": 81373,
+     "duration": 39840,
+     "actionStart": 81374,
+     "actionEnd": 118564,
+     "commit": null,
+     "segment": 1
+    },
+    {
+     "id": "tb0106",
+     "text": "다시 ‘유압 설비’에서 ‘결함 시뮬레이션’을 열고 2호기 카드를 보세요. ‘정기 점검 도래’라고 적혀 있죠. 2호기를 정비할 때가 됐다는 말이에요. 그 아래를 보시면 지난번에 정비하고 나서 1,950시간을 돌렸고, 정비 주기인 2,000시간까지 이제 50시간 남았네요. 이때 오는 알림을 우리 그림으로 받아 볼 겁니다.",
+     "time": 123220,
+     "duration": 25575,
+     "actionStart": 123221,
+     "actionEnd": 145580,
+     "commit": null,
+     "segment": 1
+    }
+   ],
+   "motions": [
+    {
+     "start": 36527,
+     "end": 36977,
+     "glide": 36527,
+     "planned_ms": 450,
+     "start_delay_ms": 8,
+     "max_gap_ms": 50,
+     "frames": 15
+    },
+    {
+     "start": 37599,
+     "end": 37859,
+     "glide": 37599,
+     "planned_ms": 260,
+     "start_delay_ms": 2,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 41363,
+     "end": 41743,
+     "glide": 41363,
+     "planned_ms": 380,
+     "start_delay_ms": 155,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 49752,
+     "end": 50132,
+     "glide": 49752,
+     "planned_ms": 380,
+     "start_delay_ms": 15,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 51413,
+     "end": 51673,
+     "glide": 51413,
+     "planned_ms": 260,
+     "start_delay_ms": 88,
+     "max_gap_ms": 33,
+     "frames": 10
+    },
+    {
+     "start": 53973,
+     "end": 54528,
+     "glide": 53973,
+     "planned_ms": 555,
+     "start_delay_ms": 27,
+     "max_gap_ms": 33,
+     "frames": 26
+    },
+    {
+     "start": 57653,
+     "end": 57913,
+     "glide": 57653,
+     "planned_ms": 260,
+     "start_delay_ms": 14,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 59377,
+     "end": 59637,
+     "glide": 59377,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 60492,
+     "end": 60752,
+     "glide": 60492,
+     "planned_ms": 260,
+     "start_delay_ms": 92,
+     "max_gap_ms": 83,
+     "frames": 3
+    },
+    {
+     "start": 63129,
+     "end": 63389,
+     "glide": 63129,
+     "planned_ms": 260,
+     "start_delay_ms": 21,
+     "max_gap_ms": 83,
+     "frames": 4
+    },
+    {
+     "start": 68342,
+     "end": 68699,
+     "glide": 68342,
+     "planned_ms": 357,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 17
+    },
+    {
+     "start": 72909,
+     "end": 73169,
+     "glide": 72909,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 75640,
+     "end": 75917,
+     "glide": 75640,
+     "planned_ms": 277,
+     "start_delay_ms": 10,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 77949,
+     "end": 78295,
+     "glide": 77949,
+     "planned_ms": 346,
+     "start_delay_ms": 51,
+     "max_gap_ms": 150,
+     "frames": 4
+    },
+    {
+     "start": 84724,
+     "end": 85264,
+     "glide": 84724,
+     "planned_ms": 540,
+     "start_delay_ms": 9,
+     "max_gap_ms": 117,
+     "frames": 13
+    },
+    {
+     "start": 86030,
+     "end": 86290,
+     "glide": 86030,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 90417,
+     "end": 90822,
+     "glide": 90417,
+     "planned_ms": 405,
+     "start_delay_ms": 15,
+     "max_gap_ms": 223,
+     "frames": 9
+    },
+    {
+     "start": 91275,
+     "end": 91535,
+     "glide": 91275,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 96120,
+     "end": 96462,
+     "glide": 96120,
+     "planned_ms": 342,
+     "start_delay_ms": 12,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 104406,
+     "end": 104932,
+     "glide": 104406,
+     "planned_ms": 526,
+     "start_delay_ms": 9,
+     "max_gap_ms": 50,
+     "frames": 20
+    },
+    {
+     "start": 107698,
+     "end": 108185,
+     "glide": 107698,
+     "planned_ms": 487,
+     "start_delay_ms": 17,
+     "max_gap_ms": 50,
+     "frames": 18
+    },
+    {
+     "start": 109299,
+     "end": 109560,
+     "glide": 109299,
+     "planned_ms": 261,
+     "start_delay_ms": 33,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 124711,
+     "end": 125284,
+     "glide": 124711,
+     "planned_ms": 573,
+     "start_delay_ms": 20,
+     "max_gap_ms": 33,
+     "frames": 25
+    },
+    {
+     "start": 126187,
+     "end": 126447,
+     "glide": 126187,
+     "planned_ms": 260,
+     "start_delay_ms": 11,
+     "max_gap_ms": 199,
+     "frames": 3
+    },
+    {
+     "start": 127608,
+     "end": 128163,
+     "glide": 127608,
+     "planned_ms": 555,
+     "start_delay_ms": 6,
+     "max_gap_ms": 50,
+     "frames": 28
+    },
+    {
+     "start": 128853,
+     "end": 129126,
+     "glide": 128853,
+     "planned_ms": 273,
+     "start_delay_ms": 11,
+     "max_gap_ms": 50,
+     "frames": 14
+    },
+    {
+     "start": 138490,
+     "end": 138750,
+     "glide": 138490,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 140791,
+     "end": 141051,
+     "glide": 140791,
+     "planned_ms": 260,
+     "start_delay_ms": 6,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 142934,
+     "end": 143194,
+     "glide": 142934,
+     "planned_ms": 260,
+     "start_delay_ms": 13,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 145275,
+     "end": 145535,
+     "glide": 145275,
+     "planned_ms": 260,
+     "start_delay_ms": 5,
+     "max_gap_ms": 50,
+     "frames": 11
+    }
+   ],
+   "clicks": [
+    {
+     "x": 128,
+     "y": 176,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 128,
+     "y": 144,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 129.39999771118164,
+     "y": 176,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 802.3999862670898,
+     "y": 347.1000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 881.8312873840332,
+     "y": 483.3999938964844,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1210.400047302246,
+     "y": 347.1000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 881.8312873840332,
+     "y": 505.3999938964844,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 128,
+     "y": 112,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 129.39999771118164,
+     "y": 240,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 428,
+     "y": 491.6000061035156,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 128,
+     "y": 272,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 129.39999771118164,
+     "y": 176,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "tb0102",
+     "shape": "box",
+     "rects": [
+      [
+       9,
+       163,
+       240,
+       26
+      ]
+     ],
+     "start": 37038,
+     "end": 37945
+    },
+    {
+     "cue": "tb0102",
+     "shape": "box",
+     "rects": [
+      [
+       287,
+       167,
+       282,
+       18
+      ]
+     ],
+     "start": 41782,
+     "end": 49752
+    },
+    {
+     "cue": "tb0103",
+     "shape": "box",
+     "rects": [
+      [
+       695,
+       167,
+       394,
+       293.9
+      ]
+     ],
+     "start": 54583,
+     "end": 57948
+    },
+    {
+     "cue": "tb0103",
+     "shape": "box",
+     "rects": [
+      [
+       715.8,
+       336.1,
+       173.2,
+       22
+      ]
+     ],
+     "start": 57948,
+     "end": 59658
+    },
+    {
+     "cue": "tb0103",
+     "shape": "box",
+     "rects": [
+      [
+       591,
+       367.6,
+       343.3,
+       18
+      ]
+     ],
+     "start": 60835,
+     "end": 63129
+    },
+    {
+     "cue": "tb0104",
+     "shape": "box",
+     "rects": [
+      [
+       1123.8,
+       336.1,
+       173.2,
+       22
+      ]
+     ],
+     "start": 68730,
+     "end": 73223
+    },
+    {
+     "cue": "tb0104",
+     "shape": "boxes",
+     "rects": [
+      [
+       287,
+       167,
+       394,
+       293.9
+      ],
+      [
+       695,
+       167,
+       394,
+       293.9
+      ],
+      [
+       1103,
+       167,
+       394,
+       293.9
+      ]
+     ],
+     "start": 73223,
+     "end": 75958
+    },
+    {
+     "cue": "tb0105",
+     "shape": "box",
+     "rects": [
+      [
+       287,
+       469.6,
+       282,
+       44
+      ]
+     ],
+     "start": 90842,
+     "end": 91549
+    },
+    {
+     "cue": "tb0105",
+     "shape": "box",
+     "rects": [
+      [
+       619.8,
+       698.04,
+       98,
+       38
+      ]
+     ],
+     "start": 96517,
+     "end": 104956
+    },
+    {
+     "cue": "tb0105",
+     "shape": "box",
+     "rects": [
+      [
+       619.8,
+       698.04,
+       907.2,
+       38
+      ]
+     ],
+     "start": 104956,
+     "end": 108236
+    },
+    {
+     "cue": "tb0105",
+     "shape": "boxes",
+     "rects": [
+      [
+       723.8,
+       539.08,
+       82,
+       12.56
+      ],
+      [
+       715.8,
+       698.04,
+       98,
+       38
+      ]
+     ],
+     "start": 108236,
+     "end": 109575
+    },
+    {
+     "cue": "tb0105",
+     "shape": "boxes",
+     "rects": [
+      [
+       819.8,
+       539.08,
+       157.13,
+       12.56
+      ],
+      [
+       811.8,
+       698.04,
+       173.13,
+       38
+      ]
+     ],
+     "start": 109575,
+     "end": 118564
+    },
+    {
+     "cue": "tb0105",
+     "shape": "boxes",
+     "rects": [
+      [
+       715.8,
+       698.04,
+       98,
+       38
+      ],
+      [
+       811.8,
+       698.04,
+       173.13,
+       38
+      ]
+     ],
+     "start": 118564,
+     "end": 124711
+    },
+    {
+     "cue": "tb0106",
+     "shape": "box",
+     "rects": [
+      [
+       695,
+       167,
+       394,
+       293.9
+      ]
+     ],
+     "start": 128187,
+     "end": 129161
+    },
+    {
+     "cue": "tb0106",
+     "shape": "box",
+     "rects": [
+      [
+       847.95,
+       223.1,
+       85.05,
+       16
+      ]
+     ],
+     "start": 129161,
+     "end": 138784
+    },
+    {
+     "cue": "tb0106",
+     "shape": "band",
+     "rects": [
+      [
+       714.8,
+       244.7,
+       90.06,
+       20.8
+      ]
+     ],
+     "start": 138784,
+     "end": 141087
+    },
+    {
+     "cue": "tb0106",
+     "shape": "band",
+     "rects": [
+      [
+       811.17,
+       244.7,
+       118.96,
+       20.8
+      ]
+     ],
+     "start": 141087,
+     "end": 143209
+    },
+    {
+     "cue": "tb0106",
+     "shape": "band",
+     "rects": [
+      [
+       936.45,
+       244.7,
+       96,
+       20.8
+      ]
+     ],
+     "start": 143209,
+     "end": 145580
+    },
+    {
+     "cue": "tb0106",
+     "shape": "box",
+     "rects": [
+      [
+       847.95,
+       223.1,
+       85.05,
+       16
+      ]
+     ],
+     "start": 145580,
+     "end": 148795
+    }
+   ]
+  },
+  {
+   "키": "4e747aea3ecc524fd9f40586",
+   "도구": "bpmn",
+   "take": "v1005-R1f-2",
+   "from_ms": 0.0,
+   "to_ms": 467918.0,
+   "frames": 14038,
+   "mode": "overlay",
+   "part": 2,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 467918,
+   "end_url": "http://127.0.0.1:18088/#/flows",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    119
+   ],
+   "cues": [
+    {
+     "id": "tb0201",
+     "text": "왼쪽 메뉴에서 ‘흐름’을 누르세요. 목록에 ‘정기 정비’가 벌써 하나 있죠. 포털에 처음부터 들어 있던 흐름이에요. 지금 2호기에서 알림을 보내면 이 흐름이 받습니다. 이걸 우리가 그린 흐름으로 바꿔 볼게요. 오른쪽 위에 있는 ‘흐름 가져오기’를 누르고, 앞에서 받아 둔 정기정비 파일을 고른 다음 ‘가져오기’를 누르세요.",
+     "time": 1890,
+     "duration": 24530,
+     "actionStart": 1892,
+     "actionEnd": 26536,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0202",
+     "text": "단계 여섯 개와 갈림 한 개를 읽었다고 나오네요. 그림 위에 있는 이름도 ‘내 정기 정비’로 잘 들어왔죠. 이제 그림 밑에 있는 ‘정할 것’을 위에서부터 하나씩 정해 볼게요. 9회차에 해 봤던 데는 어떤 걸 고르는지만 짚고, 이번에 처음 해 보는 데서 조금 더 자세히 보겠습니다.",
+     "time": 27836,
+     "duration": 21360,
+     "actionStart": 27837,
+     "actionEnd": 41537,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0203",
+     "text": "오른쪽 위에 있는 다음 단추를 누르세요. 언제 시작할지부터 물어보네요. 시작 이벤트에 봉투를 넣어 뒀더니 이번에도 경보가 나면 시작하는 걸로 골라져 있죠. 포털에서는 정비할 때가 됐다는 알림도 경보 가운데 하나예요. ‘정기 정비 도래’에 표시하고 ‘다음’을 누릅니다.",
+     "time": 51196,
+     "duration": 22240,
+     "actionStart": 51197,
+     "actionEnd": 72544,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0204",
+     "text": "첫 번째 네모인 ‘정비 계획 제안’으로 왔어요. 누가 하는지는 AI를 고르고, 하는 일에서는 ‘판단 · 제안’을 고르세요. 이제 이 일을 맡을 에이전트를 고를게요. ‘정기 정비 계획 에이전트’입니다. 어느 날 설비를 세울 수 있는지 찾아보고, 그 가운데 언제 하면 좋을지 추천해 줄 에이전트예요.",
+     "time": 74737,
+     "duration": 23840,
+     "actionStart": 74737,
+     "actionEnd": 90748,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0205",
+     "text": "‘다음’을 누르면 ‘설비보전팀장 승인’이 나옵니다. 사람이 하는 일 가운데 ‘조치 후보 승인 · 반려’를 고르세요. 그 아래에서 이 일을 맡을 역할은 ‘설비보전팀장’으로 정합니다.",
+     "time": 99877,
+     "duration": 14160,
+     "actionStart": 99878,
+     "actionEnd": 113834,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0206",
+     "text": "이제 팀장 승인에 붙인 시계예요. 그림에는 ‘반나절’이라고 적어 뒀죠. 포털에서는 6이라고 먼저 적고 단위를 시간으로 바꿔서, 6시간으로 정할게요. 낮의 절반쯤 되는 시간이에요. 오늘 밤에 세우자는 계획이 나오면, 그 전에는 생산관리자가 알아야 하니까요. 아래에 나온 안내도 한번 읽어 보세요. 6시간이 지나면 생산관리자에게 지연 알림을 보내러 가고, 설비보전팀장 승인은 계속 기다린다고 돼 있죠. 답이 늦어지는 건 앞에서 토큰으로 움직여 봤으니까, 이번에는 기다려 보지 않겠습니다.",
+     "time": 115351,
+     "duration": 37600,
+     "actionStart": 115352,
+     "actionEnd": 146815,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0207",
+     "text": "다음은 ‘승인?’이라고 적어 둔 마름모예요. 무엇에 따라 길이 갈리느냐는 물음에 ‘승인 결과’를 고르세요. ‘정비 요청 등록 · 생산팀 알림’으로 가는 길에는 ‘승인’을 고릅니다. 생산관리자에게 알림으로 가는 길은 빗금을 그어 뒀으니까 벌써 ‘그 밖의 경우’로 돼 있죠.",
+     "time": 154954,
+     "duration": 21680,
+     "actionStart": 154955,
+     "actionEnd": 170044,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0208",
+     "text": "‘다음’을 누르면 ‘생산관리자에게 알림’이 나와요. 마름모에서 반려한 길로 내려가면 처음 만나는 네모죠. 혼자 그리실 때 승인한 길부터 그으신 분은 다른 네모가 나왔을 거예요. 9회차처럼 창을 닫고, ‘정할 것’에서 ‘생산관리자에게 알림’ 줄을 누르세요. 하는 일은 ‘결과 보고’를 고르고, 처리 결과는 ‘알림’으로 정합니다.",
+     "time": 177934,
+     "duration": 25120,
+     "actionStart": 177935,
+     "actionEnd": 202447,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0209",
+     "text": "그럼 생산관리자에게 뭐라고 알려 줄까요? 보고 제목에는 ‘2호기 정기 정비’라고 적겠습니다. 내용에는 ‘이번에는 세우지 않습니다.’라고 적고, 이어서 ‘까닭’하고 콜론을 하나 찍어 주세요. 그런데 팀장이 왜 반려했는지는 지금 우리가 적을 수가 없죠. 아직 반려하지도 않았으니까요.",
+     "time": 204366,
+     "duration": 24661,
+     "actionStart": 204369,
+     "actionEnd": 221760,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0210",
+     "text": "이럴 때는 나중에 정해질 말이 들어갈 자리를 만들어 두면 돼요. 바로 밑에 ‘넣을 값’이라고 적힌 데서 ‘승인 · 반려 사유’를 누르세요. 중괄호로 묶인 영어가 하나 들어갔죠. 포털이 그 값을 찾을 때 쓰는 이름이에요. 보고를 보낼 때 시스템이 이 자리에 설비보전팀장이 적은 사유를 넣어 줍니다. 조금 뒤에 우리가 직접 반려해 보고 무슨 말이 들어갔는지 확인해 볼게요.",
+     "time": 230334,
+     "duration": 30408,
+     "actionStart": 230335,
+     "actionEnd": 254921,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0211",
+     "text": "아래로 조금 내려가면 ‘더 알릴 사람’이 있어요. ‘역할 더하기’를 누르고 ‘생산관리자’를 고르세요. 이걸 골라 둬야 방금 적은 말이 생산관리자한테 갑니다.",
+     "time": 262744,
+     "duration": 12560,
+     "actionStart": 262745,
+     "actionEnd": 272711,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0212",
+     "text": "그다음 네모는 ‘반려 보고’예요. 하는 일은 ‘결과 보고’, 처리 결과는 ‘반려’를 고릅니다. 반려한 길은 이걸로 다 정했네요.",
+     "time": 276605,
+     "duration": 10398,
+     "actionStart": 276606,
+     "actionEnd": 283836,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0213",
+     "text": "이제 승인한 길로 가 볼게요. 네모에는 ‘정비 요청 등록 · 생산팀 알림’이라고 두 가지를 적어 뒀죠. 먼저 하는 일에서 ‘정비 요청 등록’을 고르세요. 여기까지만 하고 넘어가면 정비팀에는 할 일이 올라가는데, 생산팀에는 연락이 안 갑니다.",
+     "time": 288309,
+     "duration": 20800,
+     "actionStart": 288310,
+     "actionEnd": 306587,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0214",
+     "text": "바로 밑에 나온 ‘정비 시각이 담긴 값’은 비워 두시고, 그 아래 ‘메일로도 알리기’를 눌러서 펴 주세요. 여기에 생산팀에 보낼 메일을 적어 줄게요. 받는 사람에는 영어로 production을 쓰고, 골뱅이 하나, 그 뒤에 hyd, 점 하나, local을 이어서 적어 주세요. 생산팀 주소예요. 실습에서 보내는 메일은 이 PC 안에 있는 시험용 메일함으로 갑니다.",
+     "time": 310409,
+     "duration": 29440,
+     "actionStart": 310409,
+     "actionEnd": 336741,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0215",
+     "text": "제목에는 ‘2호기 정기 정비 안내’라고 적겠습니다.",
+     "time": 341159,
+     "duration": 4640,
+     "actionStart": 341161,
+     "actionEnd": 345427,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0216",
+     "text": "그럼 내용에는 뭘 적어야 하죠? 팀장이 우리 그림을 보면서 언제 세우는지하고 몇 시간 세우는지를 같이 알려 달라고 했어요. 몇 시간 걸리는지는 팀장이 말씀해 주셨는데, 2호기를 언제 세울지는 우리가 지금 적을 수 있을까요? 아직 에이전트가 계획을 내지도 않았죠. 나중에 팀장이 어느 날로 승인하느냐에 따라 달라질 거예요.",
+     "time": 347101,
+     "duration": 25840,
+     "actionStart": 347102,
+     "actionEnd": 364993,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0217",
+     "text": "그러니까 여기에도 자리를 만들어 둘게요. 내용 밑에 있는 ‘넣을 값’에서 ‘언제 세우고 정비하는지’를 누르세요. 메일을 보낼 때 이 자리에 2호기를 며칠 몇 시부터 세우는지가 들어갑니다.",
+     "time": 374241,
+     "duration": 15840,
+     "actionStart": 374243,
+     "actionEnd": 385337,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0218",
+     "text": "그 뒤에 마침표를 하나 찍고, 이어서 ‘네 시간 세웁니다’라고 적을게요. 이번 정비는 네 시간 걸린다고 팀장이 알려 주셨죠. 이건 우리가 미리 알고 있으니까 이렇게 적어 두면 됩니다.",
+     "time": 391386,
+     "duration": 14400,
+     "actionStart": 391387,
+     "actionEnd": 397582,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0219",
+     "text": "마지막으로 ‘생산관리자에게 지연 알림’이 남았네요. 이건 시계가 울렸을 때 보내는 거죠. 하는 일은 ‘결과 보고’를 고르고, 처리 결과는 ‘승인 지연’으로 정하세요. 여기에도 ‘역할 더하기’를 눌러서 ‘생산관리자’를 넣어 줍니다. 이제 창을 닫고 그림 밑을 보세요. 정할 것 아홉 가지가 다 ‘정함’으로 바뀌었죠.",
+     "time": 407088,
+     "duration": 25993,
+     "actionStart": 407089,
+     "actionEnd": 431175,
+     "commit": null,
+     "segment": 2
+    },
+    {
+     "id": "tb0220",
+     "text": "오른쪽 위에 있는 ‘판본 1 등록’을 누르세요. 등록이 끝나면 그 자리에 나오는 ‘판본 1 배포’를 누릅니다. 지금 ‘정기 정비’가 받는 경보를 앞으로는 우리가 그린 흐름이 받는다고 하네요. 그럼 왜 바꾸는지도 적어 둘게요. 원래 쓰던 흐름에는 이번에 설비를 안 세운다고 생산관리자에게 알려 주는 일이 없었어요. 그래서 저는 ‘안 세울 때도 생산관리자에게 알리려고’라고 적고 ‘배포’를 누르겠습니다.",
+     "time": 435086,
+     "duration": 31680,
+     "actionStart": 435087,
+     "actionEnd": 467049,
+     "commit": null,
+     "segment": 2
+    }
+   ],
+   "motions": [
+    {
+     "start": 1918,
+     "end": 2436,
+     "glide": 1918,
+     "planned_ms": 518,
+     "start_delay_ms": 15,
+     "max_gap_ms": 33,
+     "frames": 27
+    },
+    {
+     "start": 4817,
+     "end": 5197,
+     "glide": 4817,
+     "planned_ms": 380,
+     "start_delay_ms": 16,
+     "max_gap_ms": 131,
+     "frames": 11
+    },
+    {
+     "start": 13407,
+     "end": 13667,
+     "glide": 13407,
+     "planned_ms": 260,
+     "start_delay_ms": 9,
+     "max_gap_ms": 51,
+     "frames": 7
+    },
+    {
+     "start": 19856,
+     "end": 20426,
+     "glide": 19856,
+     "planned_ms": 570,
+     "start_delay_ms": 43,
+     "max_gap_ms": 33,
+     "frames": 23
+    },
+    {
+     "start": 20790,
+     "end": 21050,
+     "glide": 20790,
+     "planned_ms": 260,
+     "start_delay_ms": 25,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 21787,
+     "end": 22287,
+     "glide": 21787,
+     "planned_ms": 500,
+     "start_delay_ms": 12,
+     "max_gap_ms": 172,
+     "frames": 16
+    },
+    {
+     "start": 24641,
+     "end": 25050,
+     "glide": 24641,
+     "planned_ms": 409,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 23
+    },
+    {
+     "start": 27880,
+     "end": 28254,
+     "glide": 27880,
+     "planned_ms": 374,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 31516,
+     "end": 31789,
+     "glide": 31516,
+     "planned_ms": 273,
+     "start_delay_ms": 16,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 37293,
+     "end": 37819,
+     "glide": 37293,
+     "planned_ms": 526,
+     "start_delay_ms": 5,
+     "max_gap_ms": 50,
+     "frames": 21
+    },
+    {
+     "start": 51285,
+     "end": 51545,
+     "glide": 51285,
+     "planned_ms": 260,
+     "start_delay_ms": 12,
+     "max_gap_ms": 31,
+     "frames": 14
+    },
+    {
+     "start": 51886,
+     "end": 52146,
+     "glide": 51886,
+     "planned_ms": 260,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 59920,
+     "end": 60180,
+     "glide": 59920,
+     "planned_ms": 260,
+     "start_delay_ms": 10,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 65033,
+     "end": 65386,
+     "glide": 65033,
+     "planned_ms": 353,
+     "start_delay_ms": 31,
+     "max_gap_ms": 133,
+     "frames": 5
+    },
+    {
+     "start": 69062,
+     "end": 69322,
+     "glide": 69062,
+     "planned_ms": 260,
+     "start_delay_ms": 18,
+     "max_gap_ms": 50,
+     "frames": 7
+    },
+    {
+     "start": 69989,
+     "end": 70281,
+     "glide": 69989,
+     "planned_ms": 292,
+     "start_delay_ms": 8,
+     "max_gap_ms": 34,
+     "frames": 9
+    },
+    {
+     "start": 71335,
+     "end": 71626,
+     "glide": 71335,
+     "planned_ms": 291,
+     "start_delay_ms": 12,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 75760,
+     "end": 76302,
+     "glide": 75760,
+     "planned_ms": 542,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 17
+    },
+    {
+     "start": 78404,
+     "end": 78664,
+     "glide": 78404,
+     "planned_ms": 260,
+     "start_delay_ms": 9,
+     "max_gap_ms": 50,
+     "frames": 8
+    },
+    {
+     "start": 82193,
+     "end": 82471,
+     "glide": 82193,
+     "planned_ms": 278,
+     "start_delay_ms": 20,
+     "max_gap_ms": 50,
+     "frames": 8
+    },
+    {
+     "start": 86163,
+     "end": 86456,
+     "glide": 86163,
+     "planned_ms": 293,
+     "start_delay_ms": 16,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 88334,
+     "end": 88594,
+     "glide": 88334,
+     "planned_ms": 260,
+     "start_delay_ms": 29,
+     "max_gap_ms": 33,
+     "frames": 9
+    },
+    {
+     "start": 90451,
+     "end": 90711,
+     "glide": 90451,
+     "planned_ms": 260,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 99925,
+     "end": 100340,
+     "glide": 99925,
+     "planned_ms": 415,
+     "start_delay_ms": 21,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 105354,
+     "end": 105830,
+     "glide": 105354,
+     "planned_ms": 476,
+     "start_delay_ms": 25,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 109672,
+     "end": 109979,
+     "glide": 109672,
+     "planned_ms": 307,
+     "start_delay_ms": 6,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 111146,
+     "end": 111406,
+     "glide": 111146,
+     "planned_ms": 260,
+     "start_delay_ms": 99,
+     "max_gap_ms": 44,
+     "frames": 6
+    },
+    {
+     "start": 113529,
+     "end": 113789,
+     "glide": 113529,
+     "planned_ms": 260,
+     "start_delay_ms": 33,
+     "max_gap_ms": 33,
+     "frames": 7
+    },
+    {
+     "start": 115796,
+     "end": 116211,
+     "glide": 115796,
+     "planned_ms": 415,
+     "start_delay_ms": 16,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 118956,
+     "end": 119471,
+     "glide": 118956,
+     "planned_ms": 515,
+     "start_delay_ms": 22,
+     "max_gap_ms": 50,
+     "frames": 18
+    },
+    {
+     "start": 121570,
+     "end": 121846,
+     "glide": 121570,
+     "planned_ms": 276,
+     "start_delay_ms": 8,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 124267,
+     "end": 124527,
+     "glide": 124267,
+     "planned_ms": 260,
+     "start_delay_ms": 28,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 126523,
+     "end": 126783,
+     "glide": 126523,
+     "planned_ms": 260,
+     "start_delay_ms": 171,
+     "max_gap_ms": 33,
+     "frames": 5
+    },
+    {
+     "start": 135921,
+     "end": 136217,
+     "glide": 135921,
+     "planned_ms": 296,
+     "start_delay_ms": 6,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 138763,
+     "end": 139029,
+     "glide": 138763,
+     "planned_ms": 266,
+     "start_delay_ms": 14,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 143274,
+     "end": 143534,
+     "glide": 143274,
+     "planned_ms": 260,
+     "start_delay_ms": 20,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 155579,
+     "end": 156016,
+     "glide": 155579,
+     "planned_ms": 437,
+     "start_delay_ms": 14,
+     "max_gap_ms": 33,
+     "frames": 21
+    },
+    {
+     "start": 158928,
+     "end": 159411,
+     "glide": 158928,
+     "planned_ms": 483,
+     "start_delay_ms": 32,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 161336,
+     "end": 161596,
+     "glide": 161336,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 164057,
+     "end": 164317,
+     "glide": 164057,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 166756,
+     "end": 167088,
+     "glide": 166756,
+     "planned_ms": 332,
+     "start_delay_ms": 4,
+     "max_gap_ms": 17,
+     "frames": 20
+    },
+    {
+     "start": 168963,
+     "end": 169271,
+     "glide": 168963,
+     "planned_ms": 308,
+     "start_delay_ms": 13,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 169728,
+     "end": 169988,
+     "glide": 169728,
+     "planned_ms": 260,
+     "start_delay_ms": 15,
+     "max_gap_ms": 17,
+     "frames": 15
+    },
+    {
+     "start": 177961,
+     "end": 178387,
+     "glide": 177961,
+     "planned_ms": 426,
+     "start_delay_ms": 15,
+     "max_gap_ms": 33,
+     "frames": 24
+    },
+    {
+     "start": 179297,
+     "end": 179832,
+     "glide": 179297,
+     "planned_ms": 535,
+     "start_delay_ms": 12,
+     "max_gap_ms": 50,
+     "frames": 25
+    },
+    {
+     "start": 191003,
+     "end": 191343,
+     "glide": 191003,
+     "planned_ms": 340,
+     "start_delay_ms": 22,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 195646,
+     "end": 196167,
+     "glide": 195646,
+     "planned_ms": 521,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 25
+    },
+    {
+     "start": 197345,
+     "end": 197693,
+     "glide": 197345,
+     "planned_ms": 348,
+     "start_delay_ms": 30,
+     "max_gap_ms": 17,
+     "frames": 20
+    },
+    {
+     "start": 200033,
+     "end": 200372,
+     "glide": 200033,
+     "planned_ms": 339,
+     "start_delay_ms": 9,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 202173,
+     "end": 202433,
+     "glide": 202173,
+     "planned_ms": 260,
+     "start_delay_ms": 18,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 208094,
+     "end": 208354,
+     "glide": 208094,
+     "planned_ms": 260,
+     "start_delay_ms": 31,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 209298,
+     "end": 209620,
+     "glide": 209298,
+     "planned_ms": 322,
+     "start_delay_ms": 10,
+     "max_gap_ms": 33,
+     "frames": 18
+    },
+    {
+     "start": 213935,
+     "end": 214195,
+     "glide": 213935,
+     "planned_ms": 260,
+     "start_delay_ms": 6,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 221322,
+     "end": 221644,
+     "glide": 221322,
+     "planned_ms": 322,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 236295,
+     "end": 236555,
+     "glide": 236295,
+     "planned_ms": 260,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 238649,
+     "end": 239004,
+     "glide": 238649,
+     "planned_ms": 355,
+     "start_delay_ms": 8,
+     "max_gap_ms": 67,
+     "frames": 14
+    },
+    {
+     "start": 239470,
+     "end": 239730,
+     "glide": 239470,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 17,
+     "frames": 16
+    },
+    {
+     "start": 242041,
+     "end": 242413,
+     "glide": 242041,
+     "planned_ms": 372,
+     "start_delay_ms": 16,
+     "max_gap_ms": 33,
+     "frames": 17
+    },
+    {
+     "start": 264272,
+     "end": 264650,
+     "glide": 264272,
+     "planned_ms": 378,
+     "start_delay_ms": 17,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 266534,
+     "end": 266794,
+     "glide": 266534,
+     "planned_ms": 260,
+     "start_delay_ms": 5,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 268240,
+     "end": 268532,
+     "glide": 268240,
+     "planned_ms": 292,
+     "start_delay_ms": 65,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 270320,
+     "end": 270580,
+     "glide": 270320,
+     "planned_ms": 260,
+     "start_delay_ms": 19,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 271989,
+     "end": 272287,
+     "glide": 271989,
+     "planned_ms": 298,
+     "start_delay_ms": 33,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 272384,
+     "end": 272682,
+     "glide": 272384,
+     "planned_ms": 298,
+     "start_delay_ms": 5,
+     "max_gap_ms": 67,
+     "frames": 11
+    },
+    {
+     "start": 276647,
+     "end": 276915,
+     "glide": 276647,
+     "planned_ms": 268,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 277838,
+     "end": 278387,
+     "glide": 277838,
+     "planned_ms": 549,
+     "start_delay_ms": 0,
+     "max_gap_ms": 283,
+     "frames": 14
+    },
+    {
+     "start": 279332,
+     "end": 279756,
+     "glide": 279332,
+     "planned_ms": 424,
+     "start_delay_ms": 40,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 281380,
+     "end": 281719,
+     "glide": 281380,
+     "planned_ms": 339,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 283499,
+     "end": 283759,
+     "glide": 283499,
+     "planned_ms": 260,
+     "start_delay_ms": 39,
+     "max_gap_ms": 33,
+     "frames": 10
+    },
+    {
+     "start": 288731,
+     "end": 289149,
+     "glide": 288731,
+     "planned_ms": 418,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 15
+    },
+    {
+     "start": 290104,
+     "end": 290632,
+     "glide": 290104,
+     "planned_ms": 528,
+     "start_delay_ms": 1,
+     "max_gap_ms": 200,
+     "frames": 19
+    },
+    {
+     "start": 298062,
+     "end": 298347,
+     "glide": 298062,
+     "planned_ms": 285,
+     "start_delay_ms": 9,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 303833,
+     "end": 304093,
+     "glide": 303833,
+     "planned_ms": 260,
+     "start_delay_ms": 4,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 306258,
+     "end": 306549,
+     "glide": 306258,
+     "planned_ms": 291,
+     "start_delay_ms": 13,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 311418,
+     "end": 311779,
+     "glide": 311418,
+     "planned_ms": 361,
+     "start_delay_ms": 19,
+     "max_gap_ms": 50,
+     "frames": 15
+    },
+    {
+     "start": 315080,
+     "end": 315356,
+     "glide": 315080,
+     "planned_ms": 276,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 322168,
+     "end": 322472,
+     "glide": 322168,
+     "planned_ms": 304,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 323302,
+     "end": 323624,
+     "glide": 323302,
+     "planned_ms": 322,
+     "start_delay_ms": 18,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 332784,
+     "end": 333113,
+     "glide": 332784,
+     "planned_ms": 329,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 336250,
+     "end": 336628,
+     "glide": 336250,
+     "planned_ms": 378,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 341841,
+     "end": 342140,
+     "glide": 341841,
+     "planned_ms": 299,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 345053,
+     "end": 345382,
+     "glide": 345053,
+     "planned_ms": 329,
+     "start_delay_ms": 16,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 347514,
+     "end": 347774,
+     "glide": 347514,
+     "planned_ms": 260,
+     "start_delay_ms": 5,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 378180,
+     "end": 378440,
+     "glide": 378180,
+     "planned_ms": 260,
+     "start_delay_ms": 4,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 380106,
+     "end": 380432,
+     "glide": 380106,
+     "planned_ms": 326,
+     "start_delay_ms": 28,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 380788,
+     "end": 381048,
+     "glide": 380788,
+     "planned_ms": 260,
+     "start_delay_ms": 13,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 384914,
+     "end": 385255,
+     "glide": 384914,
+     "planned_ms": 341,
+     "start_delay_ms": 20,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 408002,
+     "end": 408305,
+     "glide": 408002,
+     "planned_ms": 303,
+     "start_delay_ms": 15,
+     "max_gap_ms": 83,
+     "frames": 8
+    },
+    {
+     "start": 409268,
+     "end": 409798,
+     "glide": 409268,
+     "planned_ms": 530,
+     "start_delay_ms": 15,
+     "max_gap_ms": 50,
+     "frames": 16
+    },
+    {
+     "start": 414775,
+     "end": 415190,
+     "glide": 414775,
+     "planned_ms": 415,
+     "start_delay_ms": 25,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 417468,
+     "end": 417807,
+     "glide": 417468,
+     "planned_ms": 339,
+     "start_delay_ms": 15,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 421734,
+     "end": 422163,
+     "glide": 421734,
+     "planned_ms": 429,
+     "start_delay_ms": 15,
+     "max_gap_ms": 114,
+     "frames": 10
+    },
+    {
+     "start": 424205,
+     "end": 424498,
+     "glide": 424205,
+     "planned_ms": 293,
+     "start_delay_ms": 28,
+     "max_gap_ms": 83,
+     "frames": 6
+    },
+    {
+     "start": 426550,
+     "end": 426810,
+     "glide": 426550,
+     "planned_ms": 260,
+     "start_delay_ms": 32,
+     "max_gap_ms": 83,
+     "frames": 5
+    },
+    {
+     "start": 426887,
+     "end": 427162,
+     "glide": 426887,
+     "planned_ms": 275,
+     "start_delay_ms": 12,
+     "max_gap_ms": 46,
+     "frames": 9
+    },
+    {
+     "start": 429127,
+     "end": 429580,
+     "glide": 429127,
+     "planned_ms": 453,
+     "start_delay_ms": 22,
+     "max_gap_ms": 67,
+     "frames": 10
+    },
+    {
+     "start": 430712,
+     "end": 431073,
+     "glide": 430712,
+     "planned_ms": 361,
+     "start_delay_ms": 4,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 436323,
+     "end": 436728,
+     "glide": 436323,
+     "planned_ms": 405,
+     "start_delay_ms": 9,
+     "max_gap_ms": 50,
+     "frames": 15
+    },
+    {
+     "start": 437091,
+     "end": 437351,
+     "glide": 437091,
+     "planned_ms": 260,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 441133,
+     "end": 441393,
+     "glide": 441133,
+     "planned_ms": 260,
+     "start_delay_ms": 32,
+     "max_gap_ms": 33,
+     "frames": 9
+    },
+    {
+     "start": 441771,
+     "end": 442031,
+     "glide": 441771,
+     "planned_ms": 260,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 443860,
+     "end": 444291,
+     "glide": 443860,
+     "planned_ms": 431,
+     "start_delay_ms": 88,
+     "max_gap_ms": 217,
+     "frames": 3
+    },
+    {
+     "start": 450468,
+     "end": 450736,
+     "glide": 450468,
+     "planned_ms": 268,
+     "start_delay_ms": 80,
+     "max_gap_ms": 188,
+     "frames": 1
+    },
+    {
+     "start": 460604,
+     "end": 460939,
+     "glide": 460604,
+     "planned_ms": 335,
+     "start_delay_ms": 77,
+     "max_gap_ms": 117,
+     "frames": 3
+    },
+    {
+     "start": 464726,
+     "end": 465056,
+     "glide": 464726,
+     "planned_ms": 330,
+     "start_delay_ms": 5,
+     "max_gap_ms": 150,
+     "frames": 3
+    },
+    {
+     "start": 466611,
+     "end": 467015,
+     "glide": 466611,
+     "planned_ms": 404,
+     "start_delay_ms": 37,
+     "max_gap_ms": 133,
+     "frames": 7
+    }
+   ],
+   "clicks": [
+    {
+     "x": 128,
+     "y": 368,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1396.5063247680664,
+     "y": 96,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 702.4312362670898,
+     "y": 378.3999938964844,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1214.975025177002,
+     "y": 480.3999938964844,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1372.3562774658203,
+     "y": 84,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1276,
+     "y": 615,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1446.368797302246,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1111.6500244140625,
+     "y": 144.40000915527344,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1276,
+     "y": 251.20000839233398,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1492,
+     "y": 302,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1436.025047302246,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1276,
+     "y": 163.20000839233398,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1492,
+     "y": 302,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1422.3500747680664,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1088,
+     "y": 168.8000030517578,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1216,
+     "y": 168.8000030517578,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1470.268726348877,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1492,
+     "y": 144.40000915527344,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1236,
+     "y": 335.3999938964844,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1430.0187301635742,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1276,
+     "y": 571.200023651123,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1492,
+     "y": 298,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1200,
+     "y": 400,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1200,
+     "y": 512,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1092.6062507629395,
+     "y": 632,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1089.75,
+     "y": 704,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1320,
+     "y": 706,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1460.043773651123,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1276,
+     "y": 571.200023651123,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1492,
+     "y": 298,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1409.556297302246,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1276,
+     "y": 240.79999923706055,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1276,
+     "y": 376.8000183105469,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1200,
+     "y": 497.6000061035156,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1200,
+     "y": 741.2000122070312,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1157.1625289916992,
+     "y": 642.7999877929688,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1416.34375,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1276,
+     "y": 571.200023651123,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1492,
+     "y": 298,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1089.75,
+     "y": 706,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1320,
+     "y": 672,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1489.1875,
+     "y": 834,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1403.168773651123,
+     "y": 84,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1403.168773651123,
+     "y": 84,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 676.4000244140625,
+     "y": 446.6000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 981.5875244140625,
+     "y": 559.4000244140625,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "tb0201",
+     "shape": "box",
+     "rects": [
+      [
+       287,
+       335,
+       282,
+       52
+      ]
+     ],
+     "start": 5222,
+     "end": 13737
+    },
+    {
+     "cue": "tb0201",
+     "shape": "box",
+     "rects": [
+      [
+       502.48,
+       343,
+       54.53,
+       16
+      ]
+     ],
+     "start": 13737,
+     "end": 20478
+    },
+    {
+     "cue": "tb0201",
+     "shape": "box",
+     "rects": [
+      [
+       1336.01,
+       83,
+       120.99,
+       26
+      ]
+     ],
+     "start": 20478,
+     "end": 21269.0
+    },
+    {
+     "cue": "tb0202",
+     "shape": "band",
+     "rects": [
+      [
+       665.6,
+       306.8,
+       192.54,
+       20.8
+      ]
+     ],
+     "start": 28294,
+     "end": 31856
+    },
+    {
+     "cue": "tb0202",
+     "shape": "box",
+     "rects": [
+      [
+       619.8,
+       168.6,
+       96.54,
+       18
+      ]
+     ],
+     "start": 31856,
+     "end": 36395
+    },
+    {
+     "cue": "tb0202",
+     "shape": "box",
+     "rects": [
+      [
+       619.8,
+       193.4,
+       877.2,
+       16
+      ]
+     ],
+     "start": 37859,
+     "end": 41537
+    },
+    {
+     "cue": "tb0203",
+     "shape": "box",
+     "rects": [
+      [
+       1287.71,
+       71,
+       169.29,
+       26
+      ]
+     ],
+     "start": 51558,
+     "end": 52410.0
+    },
+    {
+     "cue": "tb0203",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       131.4,
+       474,
+       63.6
+      ]
+     ],
+     "start": 60229,
+     "end": 65417
+    },
+    {
+     "cue": "tb0203",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       302.6,
+       474,
+       328.4
+      ]
+     ],
+     "start": 65417,
+     "end": 69382
+    },
+    {
+     "cue": "tb0203",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       599,
+       474,
+       32
+      ]
+     ],
+     "start": 70356,
+     "end": 71335
+    },
+    {
+     "cue": "tb0204",
+     "shape": "band",
+     "rects": [
+      [
+       1038,
+       19.6,
+       115.63,
+       28
+      ]
+     ],
+     "start": 76320,
+     "end": 78404
+    },
+    {
+     "cue": "tb0204",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       257,
+       474,
+       58
+      ]
+     ],
+     "start": 86485,
+     "end": 88628
+    },
+    {
+     "cue": "tb0204",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       289,
+       474,
+       26
+      ]
+     ],
+     "start": 90748,
+     "end": 99925
+    },
+    {
+     "cue": "tb0205",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       289,
+       474,
+       26
+      ]
+     ],
+     "start": 110013,
+     "end": 111449
+    },
+    {
+     "cue": "tb0205",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       289,
+       474,
+       26
+      ]
+     ],
+     "start": 113834,
+     "end": 115796
+    },
+    {
+     "cue": "tb0206",
+     "shape": "band",
+     "rects": [
+      [
+       1217.18,
+       50.4,
+       49.4,
+       20.8
+      ]
+     ],
+     "start": 119500,
+     "end": 121570
+    },
+    {
+     "cue": "tb0206",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       155.8,
+       198,
+       26
+      ]
+     ],
+     "start": 126800,
+     "end": 130582
+    },
+    {
+     "cue": "tb0206",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       211.8,
+       474,
+       112.4
+      ]
+     ],
+     "start": 136263,
+     "end": 139066
+    },
+    {
+     "cue": "tb0206",
+     "shape": "band",
+     "rects": [
+      [
+       1060,
+       241.2,
+       231.06,
+       22.4
+      ]
+     ],
+     "start": 139066,
+     "end": 143572
+    },
+    {
+     "cue": "tb0206",
+     "shape": "band",
+     "rects": [
+      [
+       1060,
+       273.2,
+       231.06,
+       22.4
+      ]
+     ],
+     "start": 143572,
+     "end": 146815
+    },
+    {
+     "cue": "tb0207",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       99.4,
+       474,
+       58
+      ]
+     ],
+     "start": 159470,
+     "end": 161625
+    },
+    {
+     "cue": "tb0207",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       131.4,
+       474,
+       26
+      ]
+     ],
+     "start": 164354,
+     "end": 166756
+    },
+    {
+     "cue": "tb0207",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       307.4,
+       474,
+       56.8
+      ]
+     ],
+     "start": 169291,
+     "end": 170044
+    },
+    {
+     "cue": "tb0207",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       244.6,
+       474,
+       56.8
+      ]
+     ],
+     "start": 170044,
+     "end": 177961
+    },
+    {
+     "cue": "tb0208",
+     "shape": "band",
+     "rects": [
+      [
+       1038,
+       19.6,
+       162.33,
+       28
+      ]
+     ],
+     "start": 179864,
+     "end": 191377
+    },
+    {
+     "cue": "tb0208",
+     "shape": "box",
+     "rects": [
+      [
+       1487,
+       23,
+       34,
+       26
+      ]
+     ],
+     "start": 191377,
+     "end": 196199
+    },
+    {
+     "cue": "tb0208",
+     "shape": "box",
+     "rects": [
+      [
+       615.8,
+       516.6,
+       393.2,
+       70
+      ]
+     ],
+     "start": 196199,
+     "end": 197345
+    },
+    {
+     "cue": "tb0208",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       285,
+       474,
+       26
+      ]
+     ],
+     "start": 202447,
+     "end": 208408
+    },
+    {
+     "cue": "tb0209",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       387,
+       474,
+       26
+      ]
+     ],
+     "start": 208408,
+     "end": 209661
+    },
+    {
+     "cue": "tb0209",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       489,
+       474,
+       58
+      ]
+     ],
+     "start": 221760,
+     "end": 236572
+    },
+    {
+     "cue": "tb0210",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       587,
+       474,
+       56
+      ]
+     ],
+     "start": 236572,
+     "end": 239028
+    },
+    {
+     "cue": "tb0210",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       621,
+       107.21,
+       22
+      ]
+     ],
+     "start": 239028,
+     "end": 239767
+    },
+    {
+     "cue": "tb0210",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       489,
+       474,
+       58
+      ]
+     ],
+     "start": 242462,
+     "end": 254915
+    },
+    {
+     "cue": "tb0211",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       665,
+       68.71,
+       14
+      ]
+     ],
+     "start": 264690,
+     "end": 266534
+    },
+    {
+     "cue": "tb0211",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       693,
+       302,
+       26
+      ]
+     ],
+     "start": 270619,
+     "end": 272300
+    },
+    {
+     "cue": "tb0211",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       489,
+       474,
+       58
+      ]
+     ],
+     "start": 272300,
+     "end": 276647
+    },
+    {
+     "cue": "tb0211",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       693,
+       302,
+       26
+      ]
+     ],
+     "start": 272711,
+     "end": 276647
+    },
+    {
+     "cue": "tb0212",
+     "shape": "band",
+     "rects": [
+      [
+       1038,
+       19.6,
+       76.9,
+       28
+      ]
+     ],
+     "start": 278423,
+     "end": 279332
+    },
+    {
+     "cue": "tb0212",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       285,
+       474,
+       26
+      ]
+     ],
+     "start": 283824,
+     "end": 288731
+    },
+    {
+     "cue": "tb0213",
+     "shape": "band",
+     "rects": [
+      [
+       1038,
+       19.6,
+       219.97,
+       28
+      ]
+     ],
+     "start": 290675,
+     "end": 298062
+    },
+    {
+     "cue": "tb0213",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       131.4,
+       474,
+       63.6
+      ]
+     ],
+     "start": 304132,
+     "end": 306587
+    },
+    {
+     "cue": "tb0213",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       359.8,
+       474,
+       34
+      ]
+     ],
+     "start": 306587,
+     "end": 311814
+    },
+    {
+     "cue": "tb0214",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       257,
+       108.06,
+       14
+      ]
+     ],
+     "start": 311814,
+     "end": 315079
+    },
+    {
+     "cue": "tb0214",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       484.6,
+       474,
+       26
+      ]
+     ],
+     "start": 322501,
+     "end": 323657
+    },
+    {
+     "cue": "tb0214",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       584.2,
+       474,
+       26
+      ]
+     ],
+     "start": 333182,
+     "end": 336741
+    },
+    {
+     "cue": "tb0214",
+     "shape": "band",
+     "rects": [
+      [
+       1348.47,
+       496.8,
+       152.36,
+       20.8
+      ],
+      [
+       1038,
+       519.2,
+       43.5,
+       20.8
+      ]
+     ],
+     "start": 336741,
+     "end": 341841
+    },
+    {
+     "cue": "tb0215",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       628.6,
+       474,
+       26
+      ]
+     ],
+     "start": 345427,
+     "end": 347815
+    },
+    {
+     "cue": "tb0216",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       700.6,
+       474,
+       58
+      ]
+     ],
+     "start": 347815,
+     "end": 377486
+    },
+    {
+     "cue": "tb0217",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       631.8,
+       474,
+       56
+      ]
+     ],
+     "start": 378474,
+     "end": 380468
+    },
+    {
+     "cue": "tb0217",
+     "shape": "box",
+     "rects": [
+      [
+       1084.46,
+       631.8,
+       145.4,
+       22
+      ]
+     ],
+     "start": 380468,
+     "end": 381264.0
+    },
+    {
+     "cue": "tb0217",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       563.8,
+       474,
+       58
+      ]
+     ],
+     "start": 385336,
+     "end": 391895
+    },
+    {
+     "cue": "tb0218",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       563.8,
+       474,
+       58
+      ]
+     ],
+     "start": 397578,
+     "end": 408002
+    },
+    {
+     "cue": "tb0219",
+     "shape": "band",
+     "rects": [
+      [
+       1038,
+       19.6,
+       201.05,
+       28
+      ]
+     ],
+     "start": 409852,
+     "end": 414775
+    },
+    {
+     "cue": "tb0219",
+     "shape": "box",
+     "rects": [
+      [
+       1039,
+       695,
+       302,
+       26
+      ]
+     ],
+     "start": 426857,
+     "end": 427500.0
+    },
+    {
+     "cue": "tb0219",
+     "shape": "box",
+     "rects": [
+      [
+       619.8,
+       193.8,
+       877.2,
+       16
+      ]
+     ],
+     "start": 429662,
+     "end": 431175
+    },
+    {
+     "cue": "tb0219",
+     "shape": "box",
+     "rects": [
+      [
+       1445.7,
+       240.2,
+       38.3,
+       502
+      ]
+     ],
+     "start": 431175,
+     "end": 436780
+    },
+    {
+     "cue": "tb0220",
+     "shape": "box",
+     "rects": [
+      [
+       1349.34,
+       71,
+       107.66,
+       26
+      ]
+     ],
+     "start": 436780,
+     "end": 437550.0
+    },
+    {
+     "cue": "tb0220",
+     "shape": "box",
+     "rects": [
+      [
+       1349.34,
+       71,
+       107.66,
+       26
+      ]
+     ],
+     "start": 441453,
+     "end": 442277.0
+    },
+    {
+     "cue": "tb0220",
+     "shape": "band",
+     "rects": [
+      [
+       514.4,
+       330.2,
+       363.33,
+       20.8
+      ]
+     ],
+     "start": 444374,
+     "end": 450860
+    },
+    {
+     "cue": "tb0220",
+     "shape": "box",
+     "rects": [
+      [
+       515.4,
+       423.6,
+       490,
+       58
+      ]
+     ],
+     "start": 450860,
+     "end": 460992
+    },
+    {
+     "cue": "tb0220",
+     "shape": "box",
+     "rects": [
+      [
+       761.34,
+       74,
+       48.09,
+       16
+      ]
+     ],
+     "start": 467048,
+     "end": 467914
+    }
+   ]
+  },
+  {
+   "키": "2ef786811a742ff128c50f61",
+   "도구": "bpmn",
+   "take": "v1005-R1k-3",
+   "from_ms": 0.0,
+   "to_ms": 91986.0,
+   "frames": 2760,
+   "mode": "overlay",
+   "part": 3,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 91986.0,
+   "end_url": "http://127.0.0.1:18088/#/instances/Process_1qkgcxp.a7d698c8-02d0-43cf-a474-b2a24a92b6c5",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    129
+   ],
+   "cues": [
+    {
+     "id": "tb0301",
+     "text": "그럼 왼쪽에 있는 ‘유압 설비’에서 ‘결함 시뮬레이션’을 다시 여세요. 가운데 있는 2호기가 1,950시간을 돌렸죠. 이제 정비할 때가 됐다는 알림이 포털에 들어오게 해 볼게요. 2호기 카드에 있는 ‘정기 정비 시작’을 누르세요.",
+     "time": 1159,
+     "duration": 18470,
+     "actionStart": 1160,
+     "actionEnd": 22199.0,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "tb0302",
+     "text": "아래에 ‘처리 건이 열렸습니다’라고 나왔네요. 9회차에는 1호기 쿨러에 고장을 내고 기름이 뜨거워질 때까지 기다렸죠. 이번에는 2호기에 고장을 낸 적이 없어요. 위에 보시면 지금도 ‘운전 중’입니다. 이렇게 잘 돌아가고 있어도 정비할 때가 됐다는 알림이 오면 한 건이 열리는 거예요.",
+     "time": 23499.0,
+     "duration": 22048,
+     "actionStart": 23500.0,
+     "actionEnd": 43311.0,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "tb0303",
+     "text": "‘처리 건에서 보기’를 눌러 주세요. 오른쪽 맨 위에 ‘내 정기 정비’ 옆으로 2호기라는 뜻의 HYD-02가 붙어 있죠. 우리가 배포한 흐름으로 들어왔네요. 아래로 조금 내려서 진행 상황에 있는 ‘흐름 그림’을 누르세요. 맨 윗줄에 ‘정비 계획 제안’이 있어요. 에이전트가 지금 생산 계획표하고 정비할 사람, 부품을 알아보고 있으면 이 네모에 ‘지금’이라고 나옵니다.",
+     "time": 47557.0,
+     "duration": 30000,
+     "actionStart": 47558.0,
+     "actionEnd": 74400.0,
+     "commit": null,
+     "segment": 3
+    },
+    {
+     "id": "tb0304",
+     "text": "제 화면에서는 벌써 계획이 나왔네요. 정비 계획 제안을 마치고 ‘지금’이라는 표시가 설비보전팀장 승인으로 내려왔습니다. 이제 우리가 답을 해 줘야 넘어가겠죠.",
+     "time": 78857.0,
+     "duration": 12720,
+     "actionStart": 78858.0,
+     "actionEnd": 85874.0,
+     "commit": null,
+     "segment": 3
+    }
+   ],
+   "motions": [
+    {
+     "start": 3783,
+     "end": 4249,
+     "glide": 3783,
+     "planned_ms": 466,
+     "start_delay_ms": 8,
+     "max_gap_ms": 50,
+     "frames": 20
+    },
+    {
+     "start": 5190,
+     "end": 5450,
+     "glide": 5190,
+     "planned_ms": 260,
+     "start_delay_ms": 1,
+     "max_gap_ms": 42,
+     "frames": 11
+    },
+    {
+     "start": 7534,
+     "end": 7997,
+     "glide": 7534,
+     "planned_ms": 463,
+     "start_delay_ms": 124,
+     "max_gap_ms": 33,
+     "frames": 19
+    },
+    {
+     "start": 11180,
+     "end": 11440,
+     "glide": 11180,
+     "planned_ms": 260,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 15418,
+     "end": 15678,
+     "glide": 15418,
+     "planned_ms": 260,
+     "start_delay_ms": 23,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 18348,
+     "end": 18608,
+     "glide": 18348,
+     "planned_ms": 260,
+     "start_delay_ms": 9,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 23984.0,
+     "end": 24399.0,
+     "glide": 23984.0,
+     "planned_ms": 415,
+     "start_delay_ms": 23,
+     "max_gap_ms": 50,
+     "frames": 16
+    },
+    {
+     "start": 36271.0,
+     "end": 36718.0,
+     "glide": 36271.0,
+     "planned_ms": 447,
+     "start_delay_ms": 19,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 42842.0,
+     "end": 43289.0,
+     "glide": 42842.0,
+     "planned_ms": 447,
+     "start_delay_ms": 14,
+     "max_gap_ms": 33,
+     "frames": 19
+    },
+    {
+     "start": 47627.0,
+     "end": 48132.0,
+     "glide": 47627.0,
+     "planned_ms": 505,
+     "start_delay_ms": 12,
+     "max_gap_ms": 67,
+     "frames": 16
+    },
+    {
+     "start": 51654.0,
+     "end": 52091.0,
+     "glide": 51654.0,
+     "planned_ms": 437,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 17
+    },
+    {
+     "start": 55108.0,
+     "end": 55368.0,
+     "glide": 55108.0,
+     "planned_ms": 260,
+     "start_delay_ms": 31,
+     "max_gap_ms": 46,
+     "frames": 8
+    },
+    {
+     "start": 63347.0,
+     "end": 63843.0,
+     "glide": 63347.0,
+     "planned_ms": 496,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 23
+    },
+    {
+     "start": 64729.0,
+     "end": 64989.0,
+     "glide": 64729.0,
+     "planned_ms": 260,
+     "start_delay_ms": 26,
+     "max_gap_ms": 34,
+     "frames": 9
+    },
+    {
+     "start": 66709.0,
+     "end": 67143.0,
+     "glide": 66709.0,
+     "planned_ms": 434,
+     "start_delay_ms": 13,
+     "max_gap_ms": 188,
+     "frames": 7
+    },
+    {
+     "start": 81952.0,
+     "end": 82212.0,
+     "glide": 81952.0,
+     "planned_ms": 260,
+     "start_delay_ms": 2,
+     "max_gap_ms": 50,
+     "frames": 8
+    },
+    {
+     "start": 85565.0,
+     "end": 85825.0,
+     "glide": 85565.0,
+     "planned_ms": 260,
+     "start_delay_ms": 6,
+     "max_gap_ms": 50,
+     "frames": 7
+    }
+   ],
+   "clicks": [
+    {
+     "x": 128,
+     "y": 144,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 129.39999771118164,
+     "y": 176,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 802.3999862670898,
+     "y": 311.1000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 407.4125061035156,
+     "y": 704.2999877929688,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1420.3125,
+     "y": 500,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "tb0301",
+     "shape": "band",
+     "rects": [
+      [
+       714.8,
+       244.7,
+       90.06,
+       20.8
+      ]
+     ],
+     "start": 8019,
+     "end": 11476
+    },
+    {
+     "cue": "tb0301",
+     "shape": "box",
+     "rects": [
+      [
+       847.95,
+       223.1,
+       85.05,
+       16
+      ]
+     ],
+     "start": 11476,
+     "end": 15701
+    },
+    {
+     "cue": "tb0301",
+     "shape": "box",
+     "rects": [
+      [
+       715.8,
+       300.1,
+       173.2,
+       22
+      ]
+     ],
+     "start": 15701,
+     "end": 18650
+    },
+    {
+     "cue": "tb0302",
+     "shape": "box",
+     "rects": [
+      [
+       314.6,
+       647.3,
+       1154.8,
+       70
+      ]
+     ],
+     "start": 24438.0,
+     "end": 27288.0
+    },
+    {
+     "cue": "tb0302",
+     "shape": "box",
+     "rects": [
+      [
+       779.46,
+       187.8,
+       54.52,
+       16.3
+      ]
+     ],
+     "start": 36770.0,
+     "end": 43311.0
+    },
+    {
+     "cue": "tb0302",
+     "shape": "box",
+     "rects": [
+      [
+       314.6,
+       647.3,
+       1154.8,
+       70
+      ]
+     ],
+     "start": 43311.0,
+     "end": 48235.0
+    },
+    {
+     "cue": "tb0303",
+     "shape": "box",
+     "rects": [
+      [
+       622.8,
+       168.6,
+       90.54,
+       18
+      ]
+     ],
+     "start": 52136.0,
+     "end": 55449.0
+    },
+    {
+     "cue": "tb0303",
+     "shape": "box",
+     "rects": [
+      [
+       721.89,
+       168.6,
+       70.22,
+       18
+      ]
+     ],
+     "start": 55449.0,
+     "end": 62735.0
+    },
+    {
+     "cue": "tb0303",
+     "shape": "box",
+     "rects": [
+      [
+       1381.63,
+       489,
+       77.38,
+       22
+      ]
+     ],
+     "start": 63865.0,
+     "end": 65033.0
+    },
+    {
+     "cue": "tb0303",
+     "shape": "box",
+     "rects": [
+      [
+       795.4,
+       232.76,
+       102,
+       83.6
+      ]
+     ],
+     "start": 67183.0,
+     "end": 78894.0
+    },
+    {
+     "cue": "tb0304",
+     "shape": "box",
+     "rects": [
+      [
+       795.4,
+       217.56,
+       102,
+       83.6
+      ]
+     ],
+     "start": 82235.0,
+     "end": 85874.0
+    },
+    {
+     "cue": "tb0304",
+     "shape": "box",
+     "rects": [
+      [
+       918.52,
+       331.82,
+       113.35,
+       32.08
+      ]
+     ],
+     "start": 85874.0,
+     "end": 91577.0
+    }
+   ]
+  },
+  {
+   "키": "cd1c37ec74a5cc0f5bc40026",
+   "도구": "bpmn",
+   "take": "v1005-R1k-4",
+   "from_ms": 0.0,
+   "to_ms": 158282.0,
+   "frames": 4748,
+   "mode": "overlay",
+   "part": 4,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 158282.0,
+   "end_url": "http://127.0.0.1:18088/#/scenario",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    71
+   ],
+   "cues": [
+    {
+     "id": "tb0401",
+     "text": "위로 올라가 보세요. 에이전트가 어느 시간에 정비하면 좋겠다고 추천해 놨죠. 여러분 화면에는 낮 시간으로 나올 수도 있어요. 포털은 우리가 정기 정비 시작을 누른 때부터 아홉 시간 뒤를 정비할 시간으로 잡거든요. 여기 나온 시간을 이론에서 얘기했던 오늘 밤이라고 생각하시면 됩니다. 다른 시간하고 어떻게 비교했는지는 다음 건에서 볼게요. 먼저 설비보전팀장이 이 계획대로는 설비를 세울 수 없다고 했을 때, 생산관리자한테 무슨 말이 가는지 보겠습니다.",
+     "time": 1918,
+     "duration": 35606,
+     "actionStart": 1920,
+     "actionEnd": 31309,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "tb0402",
+     "text": "‘반려’를 누르세요. 사유에는 ‘오늘 밤에는 정비팀 교육이 있어서 다음에 잡겠습니다’라고 적을게요. 다 적으셨으면 ‘반려 확정’을 누릅니다.",
+     "time": 38825,
+     "duration": 12080,
+     "actionStart": 38826,
+     "actionEnd": 50396,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "tb0403",
+     "text": "벌써 처리 결과가 ‘반려’로 나왔네요. 진행 상황에 열어 둔 흐름 그림을 다시 보세요. 그림이 길어서 한쪽만 보이면, 그림 위에 있는 ‘전체 흐름’을 눌러서 크게 펴 보세요. 마름모에서 빗금이 그어진 길로 내려가서 생산관리자에게 알림을 지나고, 반려 보고를 거쳐서 반려 종결까지 갔죠. 위에 있는 정비 요청 등록 쪽은 지나가지 않았어요. 다 보셨으면 ‘닫기’를 누르세요.",
+     "time": 51506,
+     "duration": 29228,
+     "actionStart": 51507,
+     "actionEnd": 80672.0,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "tb0404",
+     "text": "그럼 생산관리자에게 뭐라고 알려 줬는지 볼까요? 진행 상황을 ‘목록’으로 바꾸고, ‘생산관리자에게 알림’ 밑에 있는 글을 읽어 보세요. ‘이번에는 세우지 않습니다.’ 그 뒤에 까닭이 뭐라고 적혀 있죠? ‘오늘 밤에는 정비팀 교육이 있어서 다음에 잡겠습니다’라고 나왔네요. 흐름을 등록하기 전에 ‘넣을 값’으로 만들어 둔 자리에 방금 반려하면서 적은 말이 들어간 겁니다.",
+     "time": 82735.0,
+     "duration": 29911,
+     "actionStart": 82737.0,
+     "actionEnd": 100009.0,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "tb0405",
+     "text": "방금 읽은 게, 팀장에게 그림을 보여 드리고 나서 더 그려 넣은 일이죠. 이게 없었으면 생산관리자는 언제 세우나 하고 계속 기다렸을 거예요. 이제는 오늘 밤에 2호기를 안 세운다는 걸 알고 생산 계획을 잡을 수 있겠네요.",
+     "time": 114646.0,
+     "duration": 17190,
+     "actionStart": 114648.0,
+     "actionEnd": 126094.0,
+     "commit": null,
+     "segment": 4
+    },
+    {
+     "id": "tb0406",
+     "text": "그럼 반려한 다음에 정비할 때가 됐다는 알림은 어떻게 됐을까요? ‘결함 시뮬레이션’으로 돌아가서 2호기 카드를 보세요. ‘정기 점검 도래’가 그대로 있죠. 이번에 낸 계획으로는 날을 안 잡기로 했지만, 2호기는 여전히 정비를 해야 하잖아요. 알림이 켜진 채로 남아 있으니까 나중에 다시 잡으면 된다고, 팀장이 말해 준 그대로예요.",
+     "time": 133136.0,
+     "duration": 24720,
+     "actionStart": 133137.0,
+     "actionEnd": 151556.0,
+     "commit": null,
+     "segment": 4
+    }
+   ],
+   "motions": [
+    {
+     "start": 2920,
+     "end": 3255,
+     "glide": 2920,
+     "planned_ms": 335,
+     "start_delay_ms": 9,
+     "max_gap_ms": 76,
+     "frames": 15
+    },
+    {
+     "start": 4345,
+     "end": 4630,
+     "glide": 4345,
+     "planned_ms": 285,
+     "start_delay_ms": 1,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 9619,
+     "end": 9879,
+     "glide": 9619,
+     "planned_ms": 260,
+     "start_delay_ms": 176,
+     "max_gap_ms": 50,
+     "frames": 3
+    },
+    {
+     "start": 30948,
+     "end": 31212,
+     "glide": 30948,
+     "planned_ms": 264,
+     "start_delay_ms": 13,
+     "max_gap_ms": 33,
+     "frames": 9
+    },
+    {
+     "start": 38932,
+     "end": 39359,
+     "glide": 38932,
+     "planned_ms": 427,
+     "start_delay_ms": 12,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 39685,
+     "end": 39945,
+     "glide": 39685,
+     "planned_ms": 260,
+     "start_delay_ms": 9,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 40955,
+     "end": 41408,
+     "glide": 40955,
+     "planned_ms": 453,
+     "start_delay_ms": 22,
+     "max_gap_ms": 231,
+     "frames": 9
+    },
+    {
+     "start": 41469,
+     "end": 41897,
+     "glide": 41469,
+     "planned_ms": 428,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 25
+    },
+    {
+     "start": 48268,
+     "end": 48533,
+     "glide": 48268,
+     "planned_ms": 265,
+     "start_delay_ms": 26,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 48902,
+     "end": 49162,
+     "glide": 48902,
+     "planned_ms": 260,
+     "start_delay_ms": 9,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 51872,
+     "end": 52270,
+     "glide": 51872,
+     "planned_ms": 398,
+     "start_delay_ms": 22,
+     "max_gap_ms": 50,
+     "frames": 11
+    },
+    {
+     "start": 56237,
+     "end": 56698,
+     "glide": 56237,
+     "planned_ms": 461,
+     "start_delay_ms": 23,
+     "max_gap_ms": 83,
+     "frames": 12
+    },
+    {
+     "start": 61663.0,
+     "end": 61923.0,
+     "glide": 61663.0,
+     "planned_ms": 260,
+     "start_delay_ms": 20,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 62373.0,
+     "end": 62633.0,
+     "glide": 62373.0,
+     "planned_ms": 260,
+     "start_delay_ms": 27,
+     "max_gap_ms": 33,
+     "frames": 10
+    },
+    {
+     "start": 64871.0,
+     "end": 65369.0,
+     "glide": 64871.0,
+     "planned_ms": 498,
+     "start_delay_ms": 29,
+     "max_gap_ms": 133,
+     "frames": 5
+    },
+    {
+     "start": 67927.0,
+     "end": 68187.0,
+     "glide": 67927.0,
+     "planned_ms": 260,
+     "start_delay_ms": 123,
+     "max_gap_ms": 133,
+     "frames": 2
+    },
+    {
+     "start": 70378.0,
+     "end": 70638.0,
+     "glide": 70378.0,
+     "planned_ms": 260,
+     "start_delay_ms": 38,
+     "max_gap_ms": 117,
+     "frames": 3
+    },
+    {
+     "start": 71828.0,
+     "end": 72171.0,
+     "glide": 71828.0,
+     "planned_ms": 343,
+     "start_delay_ms": 72,
+     "max_gap_ms": 83,
+     "frames": 4
+    },
+    {
+     "start": 73896.0,
+     "end": 74248.0,
+     "glide": 73896.0,
+     "planned_ms": 352,
+     "start_delay_ms": 4,
+     "max_gap_ms": 183,
+     "frames": 4
+    },
+    {
+     "start": 78834.0,
+     "end": 79285.0,
+     "glide": 78834.0,
+     "planned_ms": 451,
+     "start_delay_ms": 49,
+     "max_gap_ms": 183,
+     "frames": 3
+    },
+    {
+     "start": 79714.0,
+     "end": 79974.0,
+     "glide": 79714.0,
+     "planned_ms": 260,
+     "start_delay_ms": 19,
+     "max_gap_ms": 100,
+     "frames": 3
+    },
+    {
+     "start": 87673.0,
+     "end": 87936.0,
+     "glide": 87673.0,
+     "planned_ms": 263,
+     "start_delay_ms": 9,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 89308.0,
+     "end": 89689.0,
+     "glide": 89308.0,
+     "planned_ms": 381,
+     "start_delay_ms": 24,
+     "max_gap_ms": 33,
+     "frames": 20
+    },
+    {
+     "start": 93641.0,
+     "end": 93923.0,
+     "glide": 93641.0,
+     "planned_ms": 282,
+     "start_delay_ms": 24,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 97062.0,
+     "end": 97322.0,
+     "glide": 97062.0,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 99604.0,
+     "end": 99944.0,
+     "glide": 99604.0,
+     "planned_ms": 340,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 118062.0,
+     "end": 118460.0,
+     "glide": 118062.0,
+     "planned_ms": 398,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 125778.0,
+     "end": 126060.0,
+     "glide": 125778.0,
+     "planned_ms": 282,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 138287.0,
+     "end": 138905.0,
+     "glide": 138287.0,
+     "planned_ms": 618,
+     "start_delay_ms": 10,
+     "max_gap_ms": 33,
+     "frames": 22
+    },
+    {
+     "start": 139810.0,
+     "end": 140070.0,
+     "glide": 139810.0,
+     "planned_ms": 260,
+     "start_delay_ms": 187,
+     "max_gap_ms": 33,
+     "frames": 4
+    },
+    {
+     "start": 141405.0,
+     "end": 141960.0,
+     "glide": 141405.0,
+     "planned_ms": 555,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 18
+    },
+    {
+     "start": 142321.0,
+     "end": 142594.0,
+     "glide": 142321.0,
+     "planned_ms": 273,
+     "start_delay_ms": 26,
+     "max_gap_ms": 50,
+     "frames": 10
+    }
+   ],
+   "clicks": [
+    {
+     "x": 740.0375366210938,
+     "y": 627.2000122070312,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 801.6000366210938,
+     "y": 668.4000244140625,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 678.0875358581543,
+     "y": 785.2000122070312,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1435.5125732421875,
+     "y": 234.0500030517578,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1414.3187255859375,
+     "y": 291.6499938964844,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1413.0499992370605,
+     "y": 80.80000305175781,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1371.8125495910645,
+     "y": 234.0500030517578,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 128,
+     "y": 144,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 129.39999771118164,
+     "y": 176,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "tb0401",
+     "shape": "box",
+     "rects": [
+      [
+       619.8,
+       269,
+       862,
+       388
+      ]
+     ],
+     "start": 3286,
+     "end": 4676
+    },
+    {
+     "cue": "tb0401",
+     "shape": "band",
+     "rects": [
+      [
+       970.41,
+       394.4,
+       212.66,
+       22.4
+      ]
+     ],
+     "start": 4676,
+     "end": 9919
+    },
+    {
+     "cue": "tb0401",
+     "shape": "band",
+     "rects": [
+      [
+       918.03,
+       345.6,
+       201.29,
+       22.4
+      ]
+     ],
+     "start": 9919,
+     "end": 24431
+    },
+    {
+     "cue": "tb0401",
+     "shape": "box",
+     "rects": [
+      [
+       640.6,
+       316.2,
+       573.87,
+       22
+      ]
+     ],
+     "start": 31309,
+     "end": 39402
+    },
+    {
+     "cue": "tb0402",
+     "shape": "box",
+     "rects": [
+      [
+       716.23,
+       614.2,
+       47.63,
+       26
+      ]
+     ],
+     "start": 39402,
+     "end": 40257.0
+    },
+    {
+     "cue": "tb0402",
+     "shape": "box",
+     "rects": [
+      [
+       640.6,
+       645.4,
+       722,
+       58
+      ]
+     ],
+     "start": 41434,
+     "end": 42079.0
+    },
+    {
+     "cue": "tb0402",
+     "shape": "box",
+     "rects": [
+      [
+       640.6,
+       772.2,
+       74.97,
+       26
+      ]
+     ],
+     "start": 48566,
+     "end": 49397.0
+    },
+    {
+     "cue": "tb0403",
+     "shape": "box",
+     "rects": [
+      [
+       765.35,
+       289.8,
+       34.3,
+       16
+      ]
+     ],
+     "start": 52319,
+     "end": 55616
+    },
+    {
+     "cue": "tb0403",
+     "shape": "box",
+     "rects": [
+      [
+       1368.04,
+       278.65,
+       92.56,
+       26
+      ]
+     ],
+     "start": 61945.0,
+     "end": 62665.0
+    },
+    {
+     "cue": "tb0403",
+     "shape": "band",
+     "rects": [
+      [
+       671.59,
+       422.45,
+       13,
+       236.83
+      ],
+      [
+       669.33,
+       653.94,
+       134.38,
+       13
+      ]
+     ],
+     "start": 65451.0,
+     "end": 68470.0
+    },
+    {
+     "cue": "tb0403",
+     "shape": "box",
+     "rects": [
+      [
+       797.37,
+       620.38,
+       99.3,
+       81.44
+      ]
+     ],
+     "start": 68470.0,
+     "end": 70694.0
+    },
+    {
+     "cue": "tb0403",
+     "shape": "box",
+     "rects": [
+      [
+       931.32,
+       620.38,
+       99.3,
+       81.44
+      ]
+     ],
+     "start": 70694.0,
+     "end": 72222.0
+    },
+    {
+     "cue": "tb0403",
+     "shape": "box",
+     "rects": [
+      [
+       1331.16,
+       640.02,
+       49.33,
+       60.44
+      ]
+     ],
+     "start": 72222.0,
+     "end": 74344.0
+    },
+    {
+     "cue": "tb0403",
+     "shape": "box",
+     "rects": [
+      [
+       931.32,
+       486.43,
+       99.3,
+       81.44
+      ]
+     ],
+     "start": 74344.0,
+     "end": 79397.0
+    },
+    {
+     "cue": "tb0403",
+     "shape": "box",
+     "rects": [
+      [
+       1379.5,
+       67.8,
+       67.1,
+       26
+      ]
+     ],
+     "start": 79397.0,
+     "end": 80291.0
+    },
+    {
+     "cue": "tb0404",
+     "shape": "box",
+     "rects": [
+      [
+       640.6,
+       611.45,
+       820.4,
+       73
+      ]
+     ],
+     "start": 89720.0,
+     "end": 93974.0
+    },
+    {
+     "cue": "tb0404",
+     "shape": "band",
+     "rects": [
+      [
+       935.03,
+       632.05,
+       146.41,
+       20.8
+      ]
+     ],
+     "start": 93974.0,
+     "end": 97356.0
+    },
+    {
+     "cue": "tb0404",
+     "shape": "band",
+     "rects": [
+      [
+       1080.84,
+       632.05,
+       31.5,
+       20.8
+      ]
+     ],
+     "start": 97356.0,
+     "end": 100009.0
+    },
+    {
+     "cue": "tb0404",
+     "shape": "band",
+     "rects": [
+      [
+       1111.75,
+       632.05,
+       185.84,
+       20.8
+      ],
+      [
+       675.6,
+       652.05,
+       103.51,
+       20.8
+      ]
+     ],
+     "start": 100009.0,
+     "end": 114540.0
+    },
+    {
+     "cue": "tb0405",
+     "shape": "box",
+     "rects": [
+      [
+       640.6,
+       611.45,
+       820.4,
+       73.0
+      ]
+     ],
+     "start": 114840.0,
+     "end": 125440.0
+    },
+    {
+     "cue": "tb0405",
+     "shape": "band",
+     "rects": [
+      [
+       935.03,
+       632.05,
+       146.41,
+       20.8
+      ]
+     ],
+     "start": 126094.0,
+     "end": 133138.0
+    },
+    {
+     "cue": "tb0406",
+     "shape": "box",
+     "rects": [
+      [
+       695,
+       167,
+       394,
+       293.9
+      ]
+     ],
+     "start": 141991.0,
+     "end": 142634.0
+    },
+    {
+     "cue": "tb0406",
+     "shape": "box",
+     "rects": [
+      [
+       847.95,
+       223.1,
+       85.05,
+       16
+      ]
+     ],
+     "start": 142634.0,
+     "end": 146627.0
+    },
+    {
+     "cue": "tb0406",
+     "shape": "box",
+     "rects": [
+      [
+       847.95,
+       223.1,
+       85.05,
+       16
+      ]
+     ],
+     "start": 151556.0,
+     "end": 157862.0
+    }
+   ]
+  },
+  {
+   "키": "96dc0bff81010a0dfc74ee72",
+   "도구": "bpmn",
+   "take": "v1005-R1k-5",
+   "from_ms": 0.0,
+   "to_ms": 229663.0,
+   "frames": 6890,
+   "mode": "overlay",
+   "part": 5,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 229663,
+   "end_url": "http://127.0.0.1:18088/#/instances/Process_1qkgcxp.3039eca4-17ac-458b-97fb-5abfb1c74c68",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    179
+   ],
+   "cues": [
+    {
+     "id": "tb0501",
+     "text": "그런데 조금 있다가 정비팀에서 연락이 왔어요. 교육이 다음 주로 미뤄져서 오늘 밤에 할 수 있대요. 그럼 다시 잡아야겠죠. 2호기 카드에서 ‘정기 정비 시작’을 한 번 더 누르세요. 새 건이 열리면 ‘처리 건에서 보기’를 누르고, 에이전트가 계획을 낼 때까지 잠깐 기다리겠습니다.",
+     "time": 1874,
+     "duration": 22806,
+     "actionStart": 1877,
+     "actionEnd": 25083,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0502",
+     "text": "자, 이번에는 계획을 읽어 보고 정할게요. 맨 위에 승인해 달라고 온 내용을 보세요. ‘이번 예정된 정비 시간에 단독 시행’을 추천했네요. 단독으로 한다는 건 2호기 한 대만 정비하자는 얘기예요. 이론에서 오늘 밤에 2호기만 세우자고 했던 안이죠.",
+     "time": 26394,
+     "duration": 21200,
+     "actionStart": 26395,
+     "actionEnd": 38666,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0503",
+     "text": "그 바로 아래에 예정된 정비 시간이 나와 있어요. 이 시간에는 2호기로 만들 물건이 없어서 설비를 세워도 손해가 안 나요. 이론에서 밤에 세우자고 했던 까닭이 이거였죠.",
+     "time": 48896,
+     "duration": 13280,
+     "actionStart": 48897,
+     "actionEnd": 58280,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0504",
+     "text": "그럼 그때까지 2호기를 더 돌려도 될까요? 아래에 나란히 있는 숫자 가운데 왼쪽에 있는 두 개를 보세요. 지난번에 정비하고 나서 지금까지 1,950시간을 돌렸고, 아홉 시간을 더 돌리면 정비할 때는 1,959시간쯤 됩니다. 정비 주기인 2,000시간이 되기 전이네요.",
+     "time": 63478,
+     "duration": 22310,
+     "actionStart": 63480,
+     "actionEnd": 83020,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0505",
+     "text": "이 시간으로 정하기 전에 다른 안도 한번 볼게요. 승인 단추 오른쪽에 있는 ‘다른 안 고르기’를 누르세요. 아래로 내려 보시면, 추천받은 안까지 해서 이론에서 봤던 네 가지가 다 나와 있습니다. 그럼 나머지 세 가지는 왜 안 골랐는지 하나씩 읽어 볼까요?",
+     "time": 87096,
+     "duration": 19920,
+     "actionStart": 87097,
+     "actionEnd": 102534,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0506",
+     "text": "‘지금 바로 정지하고 시행’이 있죠. 지금 당장 2호기를 세우고 정비하자는 안이에요. 그런데 2호기로 내일까지 만들어서 보내야 하는 물건이 있습니다. 지금 세우면 그 물건을 제때 못 보내서 80만 원을 손해로 잡는다고 적혀 있네요.",
+     "time": 108319,
+     "duration": 18720,
+     "actionStart": 108320,
+     "actionEnd": 124033,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0507",
+     "text": "이번에는 ‘그다음 예정된 정비 시간으로 미루기’를 보세요. 이론에서 한 달에 한 번 설비를 세우는 날까지 미뤄 보자고 했던 안이에요. 이건 아예 제외됐네요. 그날이 되면 2호기를 2,230시간 돌리게 됩니다. 팀장이 얼마까지는 미뤄도 된다고 했죠? 2,200시간까지였어요. 그보다 30시간을 더 돌려야 하니까 이 안은 고를 수가 없네요.",
+     "time": 128349,
+     "duration": 28480,
+     "actionStart": 128350,
+     "actionEnd": 149510,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0508",
+     "text": "‘같은 기종 두 대 묶어 시행’도 제외됐어요. 2호기를 세울 때 3호기도 같이 정비하자는 안인데, 씰 키트가 모자란다고 하네요. 처음에 창고에서 같이 세어 봤죠. 두 대를 정비하려면 씰 키트가 두 개 있어야 하는데, 지금 새로 쓸 수 있는 건 한 개밖에 없었어요.",
+     "time": 158829,
+     "duration": 20160,
+     "actionStart": 158831,
+     "actionEnd": 168773,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0509",
+     "text": "설비보전팀장이 날을 잡을 때 뭐 하는 데 제일 오래 걸린다고 했는지 기억나세요? 이렇게 생산 계획표도 찾아보고, 부품이 몇 개 있는지도 알아보고, 그걸 다 맞춰 보는 데 오래 걸린다고 했죠. 지금은 에이전트가 거기까지 해 놓고, 나머지는 왜 안 되는지도 적어 줬어요. 그럼 설비를 언제 세울지는 누가 정하죠? 지금 이걸 읽고 있는 설비보전팀장이 정합니다.",
+     "time": 180994,
+     "duration": 29206,
+     "actionStart": 180995,
+     "actionEnd": 207629,
+     "commit": null,
+     "segment": 5
+    },
+    {
+     "id": "tb0510",
+     "text": "예정된 정비 시간에는 2호기로 만들 물건이 없고, 2호기 한 대에 쓸 씰 키트도 있죠. 저도 그때 2호기만 세우는 게 좋겠습니다. 추천받은 안이 골라져 있는지 확인하고 ‘승인’을 누를게요.",
+     "time": 211500,
+     "duration": 15040,
+     "actionStart": 211502,
+     "actionEnd": 228591,
+     "commit": null,
+     "segment": 5
+    }
+   ],
+   "motions": [
+    {
+     "start": 12134,
+     "end": 12394,
+     "glide": 12134,
+     "planned_ms": 260,
+     "start_delay_ms": 13,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 14876,
+     "end": 15136,
+     "glide": 14876,
+     "planned_ms": 260,
+     "start_delay_ms": 4,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 18010,
+     "end": 18427,
+     "glide": 18010,
+     "planned_ms": 417,
+     "start_delay_ms": 120,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 18739,
+     "end": 18999,
+     "glide": 18739,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 30996,
+     "end": 31555,
+     "glide": 30996,
+     "planned_ms": 559,
+     "start_delay_ms": 66,
+     "max_gap_ms": 50,
+     "frames": 22
+    },
+    {
+     "start": 33698,
+     "end": 34022,
+     "glide": 33698,
+     "planned_ms": 324,
+     "start_delay_ms": 31,
+     "max_gap_ms": 50,
+     "frames": 13
+    },
+    {
+     "start": 38377,
+     "end": 38637,
+     "glide": 38377,
+     "planned_ms": 260,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 49998,
+     "end": 50271,
+     "glide": 49998,
+     "planned_ms": 273,
+     "start_delay_ms": 30,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 69736,
+     "end": 70025,
+     "glide": 69736,
+     "planned_ms": 289,
+     "start_delay_ms": 8,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 72158,
+     "end": 72444,
+     "glide": 72158,
+     "planned_ms": 286,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 77142,
+     "end": 77428,
+     "glide": 77142,
+     "planned_ms": 286,
+     "start_delay_ms": 2,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 82649,
+     "end": 82958,
+     "glide": 82649,
+     "planned_ms": 309,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 90979,
+     "end": 91239,
+     "glide": 90979,
+     "planned_ms": 260,
+     "start_delay_ms": 14,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 92855,
+     "end": 93115,
+     "glide": 92855,
+     "planned_ms": 260,
+     "start_delay_ms": 5,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 93980,
+     "end": 94240,
+     "glide": 93980,
+     "planned_ms": 260,
+     "start_delay_ms": 13,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 96849,
+     "end": 97114,
+     "glide": 96849,
+     "planned_ms": 265,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 101077,
+     "end": 101351,
+     "glide": 101077,
+     "planned_ms": 274,
+     "start_delay_ms": 33,
+     "max_gap_ms": 67,
+     "frames": 8
+    },
+    {
+     "start": 108353,
+     "end": 108675,
+     "glide": 108353,
+     "planned_ms": 322,
+     "start_delay_ms": 40,
+     "max_gap_ms": 67,
+     "frames": 9
+    },
+    {
+     "start": 115656.0,
+     "end": 115916.0,
+     "glide": 115656.0,
+     "planned_ms": 260,
+     "start_delay_ms": 20,
+     "max_gap_ms": 50,
+     "frames": 8
+    },
+    {
+     "start": 120660.0,
+     "end": 120958.0,
+     "glide": 120660.0,
+     "planned_ms": 298,
+     "start_delay_ms": 15,
+     "max_gap_ms": 83,
+     "frames": 7
+    },
+    {
+     "start": 129081,
+     "end": 129410,
+     "glide": 129081,
+     "planned_ms": 329,
+     "start_delay_ms": 11,
+     "max_gap_ms": 50,
+     "frames": 12
+    },
+    {
+     "start": 138682,
+     "end": 139069,
+     "glide": 138682,
+     "planned_ms": 387,
+     "start_delay_ms": 10,
+     "max_gap_ms": 100,
+     "frames": 13
+    },
+    {
+     "start": 142958,
+     "end": 143389,
+     "glide": 142958,
+     "planned_ms": 431,
+     "start_delay_ms": 0,
+     "max_gap_ms": 50,
+     "frames": 18
+    },
+    {
+     "start": 149121,
+     "end": 149484,
+     "glide": 149121,
+     "planned_ms": 363,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 21
+    },
+    {
+     "start": 158968,
+     "end": 159310,
+     "glide": 158968,
+     "planned_ms": 342,
+     "start_delay_ms": 6,
+     "max_gap_ms": 67,
+     "frames": 13
+    },
+    {
+     "start": 160956,
+     "end": 161361,
+     "glide": 160956,
+     "planned_ms": 405,
+     "start_delay_ms": 1,
+     "max_gap_ms": 67,
+     "frames": 12
+    },
+    {
+     "start": 167072,
+     "end": 167482,
+     "glide": 167072,
+     "planned_ms": 410,
+     "start_delay_ms": 18,
+     "max_gap_ms": 50,
+     "frames": 14
+    },
+    {
+     "start": 168700.0,
+     "end": 168960.0,
+     "glide": 168700.0,
+     "planned_ms": 260,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 9
+    },
+    {
+     "start": 188704,
+     "end": 189110,
+     "glide": 188704,
+     "planned_ms": 406,
+     "start_delay_ms": 19,
+     "max_gap_ms": 87,
+     "frames": 9
+    },
+    {
+     "start": 199280.0,
+     "end": 199612.0,
+     "glide": 199280.0,
+     "planned_ms": 332,
+     "start_delay_ms": 26,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 207244,
+     "end": 207612,
+     "glide": 207244,
+     "planned_ms": 368,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 19
+    },
+    {
+     "start": 222973,
+     "end": 223406,
+     "glide": 222973,
+     "planned_ms": 433,
+     "start_delay_ms": 32,
+     "max_gap_ms": 50,
+     "frames": 16
+    },
+    {
+     "start": 225518,
+     "end": 225778,
+     "glide": 225518,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 10
+    },
+    {
+     "start": 226095,
+     "end": 226355,
+     "glide": 226095,
+     "planned_ms": 260,
+     "start_delay_ms": 10,
+     "max_gap_ms": 33,
+     "frames": 9
+    }
+   ],
+   "clicks": [
+    {
+     "x": 802.3999862670898,
+     "y": 311.1000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 407.4125061035156,
+     "y": 704.2999877929688,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 821.0125389099121,
+     "y": 627.2000122070312,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 980.5937805175781,
+     "y": 768,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 675.4125366210938,
+     "y": 414.7875061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "tb0501",
+     "shape": "box",
+     "rects": [
+      [
+       715.8,
+       300.1,
+       173.2,
+       22
+      ]
+     ],
+     "start": 12409,
+     "end": 15155
+    },
+    {
+     "cue": "tb0501",
+     "shape": "box",
+     "rects": [
+      [
+       352.6,
+       697.3,
+       109.63,
+       14
+      ]
+     ],
+     "start": 18457,
+     "end": 19203.0
+    },
+    {
+     "cue": "tb0502",
+     "shape": "box",
+     "rects": [
+      [
+       640.6,
+       316.2,
+       573.87,
+       22
+      ]
+     ],
+     "start": 31583,
+     "end": 34049
+    },
+    {
+     "cue": "tb0502",
+     "shape": "band",
+     "rects": [
+      [
+       639.6,
+       312.8,
+       265.97,
+       28
+      ]
+     ],
+     "start": 34049,
+     "end": 38665
+    },
+    {
+     "cue": "tb0502",
+     "shape": "band",
+     "rects": [
+      [
+       828.67,
+       312.8,
+       76.9,
+       28
+      ]
+     ],
+     "start": 38665,
+     "end": 50306
+    },
+    {
+     "cue": "tb0503",
+     "shape": "band",
+     "rects": [
+      [
+       918.03,
+       345.6,
+       201.13,
+       22.4
+      ]
+     ],
+     "start": 50306,
+     "end": 58280
+    },
+    {
+     "cue": "tb0504",
+     "shape": "boxes",
+     "rects": [
+      [
+       621.6,
+       496.8,
+       214.6,
+       96.8
+      ],
+      [
+       836.2,
+       496.8,
+       214.6,
+       96.8
+      ]
+     ],
+     "start": 70068,
+     "end": 72478
+    },
+    {
+     "cue": "tb0504",
+     "shape": "box",
+     "rects": [
+      [
+       621.6,
+       496.8,
+       214.6,
+       96.8
+      ]
+     ],
+     "start": 72478,
+     "end": 77443
+    },
+    {
+     "cue": "tb0504",
+     "shape": "box",
+     "rects": [
+      [
+       836.2,
+       496.8,
+       214.6,
+       96.8
+      ]
+     ],
+     "start": 77443,
+     "end": 83020
+    },
+    {
+     "cue": "tb0504",
+     "shape": "band",
+     "rects": [
+      [
+       639.6,
+       560,
+       112.35,
+       19.2
+      ]
+     ],
+     "start": 83020,
+     "end": 91278
+    },
+    {
+     "cue": "tb0505",
+     "shape": "box",
+     "rects": [
+      [
+       769.85,
+       614.2,
+       102.32,
+       26
+      ]
+     ],
+     "start": 91278,
+     "end": 93136
+    },
+    {
+     "cue": "tb0505",
+     "shape": "box",
+     "rects": [
+      [
+       696.6,
+       669.4,
+       199.63,
+       12.4
+      ]
+     ],
+     "start": 94275,
+     "end": 96849
+    },
+    {
+     "cue": "tb0505",
+     "shape": "boxes",
+     "rects": [
+      [
+       696.6,
+       371,
+       199.63,
+       12.4
+      ],
+      [
+       696.6,
+       513.8,
+       141.18,
+       12.4
+      ],
+      [
+       696.6,
+       698.6,
+       209.4,
+       12.4
+      ],
+      [
+       696.6,
+       819.4,
+       148.6,
+       12.4
+      ]
+     ],
+     "start": 101399,
+     "end": 102534
+    },
+    {
+     "cue": "tb0505",
+     "shape": "boxes",
+     "rects": [
+      [
+       696.6,
+       513.8,
+       141.18,
+       12.4
+      ],
+      [
+       696.6,
+       698.6,
+       209.4,
+       12.4
+      ],
+      [
+       696.6,
+       819.4,
+       148.6,
+       12.4
+      ]
+     ],
+     "start": 102534,
+     "end": 108739
+    },
+    {
+     "cue": "tb0506",
+     "shape": "box",
+     "rects": [
+      [
+       696.6,
+       513.8,
+       141.18,
+       12.4
+      ]
+     ],
+     "start": 108739,
+     "end": 116056.0
+    },
+    {
+     "cue": "tb0506",
+     "shape": "band",
+     "rects": [
+      [
+       723.04,
+       580,
+       248.71,
+       20.8
+      ]
+     ],
+     "start": 116056.0,
+     "end": 120983.0
+    },
+    {
+     "cue": "tb0506",
+     "shape": "band",
+     "rects": [
+      [
+       971.16,
+       580,
+       245.36,
+       20.8
+      ]
+     ],
+     "start": 120983.0,
+     "end": 129458
+    },
+    {
+     "cue": "tb0507",
+     "shape": "box",
+     "rects": [
+      [
+       696.6,
+       698.6,
+       209.4,
+       12.4
+      ]
+     ],
+     "start": 129458,
+     "end": 139147
+    },
+    {
+     "cue": "tb0507",
+     "shape": "band",
+     "rects": [
+      [
+       1300.25,
+       693.6,
+       29.75,
+       22.4
+      ]
+     ],
+     "start": 139147,
+     "end": 143434
+    },
+    {
+     "cue": "tb0507",
+     "shape": "band",
+     "rects": [
+      [
+       1201.89,
+       720.8,
+       28.04,
+       20.8
+      ],
+      [
+       695.6,
+       740.8,
+       64.6,
+       20.8
+      ]
+     ],
+     "start": 143435,
+     "end": 149510
+    },
+    {
+     "cue": "tb0507",
+     "shape": "band",
+     "rects": [
+      [
+       1015.94,
+       720.8,
+       181.86,
+       20.8
+      ]
+     ],
+     "start": 149510,
+     "end": 159352
+    },
+    {
+     "cue": "tb0508",
+     "shape": "box",
+     "rects": [
+      [
+       696.6,
+       819.4,
+       148.6,
+       12.4
+      ]
+     ],
+     "start": 159352,
+     "end": 161479
+    },
+    {
+     "cue": "tb0508",
+     "shape": "band",
+     "rects": [
+      [
+       1300.25,
+       814.4,
+       29.75,
+       22.4
+      ]
+     ],
+     "start": 161479,
+     "end": 166321
+    },
+    {
+     "cue": "tb0508",
+     "shape": "band",
+     "rects": [
+      [
+       739.78,
+       367.2,
+       366.6,
+       20.8
+      ]
+     ],
+     "start": 167520.0,
+     "end": 179500.0
+    },
+    {
+     "cue": "tb0509",
+     "shape": "boxes",
+     "rects": [
+      [
+       696.6,
+       371,
+       199.63,
+       12.4
+      ],
+      [
+       696.6,
+       513.8,
+       141.18,
+       12.4
+      ],
+      [
+       696.6,
+       698.6,
+       209.4,
+       12.4
+      ],
+      [
+       696.6,
+       819.4,
+       148.6,
+       12.4
+      ]
+     ],
+     "start": 189152,
+     "end": 197822.0
+    },
+    {
+     "cue": "tb0509",
+     "shape": "boxes",
+     "rects": [
+      [
+       696.6,
+       325.8,
+       567.99,
+       126
+      ],
+      [
+       696.6,
+       510.6,
+       567.99,
+       62
+      ],
+      [
+       696.6,
+       631.4,
+       567.99,
+       104
+      ]
+     ],
+     "start": 199706.0,
+     "end": 202700.0
+    },
+    {
+     "cue": "tb0509",
+     "shape": "box",
+     "rects": [
+      [
+       1284.01,
+       406.59,
+       176.99,
+       16.4
+      ]
+     ],
+     "start": 207629,
+     "end": 211300.0
+    },
+    {
+     "cue": "tb0510",
+     "shape": "box",
+     "rects": [
+      [
+       652.6,
+       368.6,
+       243.63,
+       14.8
+      ]
+     ],
+     "start": 223448,
+     "end": 224445
+    },
+    {
+     "cue": "tb0510",
+     "shape": "box",
+     "rects": [
+      [
+       640.6,
+       401.79,
+       69.63,
+       26
+      ]
+     ],
+     "start": 225812,
+     "end": 226641.0
+    }
+   ]
+  },
+  {
+   "키": "f1bf80e4e832df56cbd783fe",
+   "도구": "bpmn",
+   "take": "v1005-R1k-6",
+   "from_ms": 0.0,
+   "to_ms": 170159.0,
+   "frames": 5105,
+   "mode": "overlay",
+   "part": 6,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 170159.0,
+   "end_url": "http://127.0.0.1:18088/#/instances/Process_1qkgcxp.3039eca4-17ac-458b-97fb-5abfb1c74c68",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    74
+   ],
+   "cues": [
+    {
+     "id": "tb0601",
+     "text": "이번에는 위에 ‘정비팀에 넘김’이라고 나왔네요. 그 아래에는 정비 요청을 등록했다고 적혀 있고요. 진행 상황에서 ‘흐름 그림’을 열고, 이번에도 ‘전체 흐름’으로 펴 보세요. 설비보전팀장이 승인한 다음에 위쪽 길로 가서, 시스템이 정비 요청을 등록하고 생산팀에도 알렸습니다. 그러고 나서 ‘정비팀에 넘김’에서 끝났죠. 다 보셨으면 ‘닫기’를 누르세요.",
+     "time": 23,
+     "duration": 29441,
+     "actionStart": 47,
+     "actionEnd": 29539,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "tb0602",
+     "text": "생산팀에 보낸 메일도 열어 볼까요? 진행 상황을 ‘목록’으로 놓고 ‘정비 요청 등록 · 생산팀 알림’을 누르세요. 옆에 창이 하나 나오죠. 그 창을 맨 아래까지 내리면 ‘보낸 메일’이 있어요. 우리가 만들어 둔 자리에 조금 전에 승인한 정비 시간이 들어가 있네요. 그 뒤에는 우리가 직접 적어 둔 ‘네 시간 세웁니다’라는 말도 그대로 있습니다. 다 보셨으면 이 창도 닫아 주세요.",
+     "time": 31540,
+     "duration": 29760,
+     "actionStart": 31540,
+     "actionEnd": 60624,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "tb0603",
+     "text": "그럼 이 건이 끝났으니까 2호기에는 벌써 새 씰 키트가 들어가 있을까요? 정비팀에 넘겨준 요청이 지금 어떻게 돼 있는지 한번 볼게요. 위에 있는 결과 카드에서 ‘업무 시스템 기록에서 보기’를 누르세요. 업무 시스템 기록이 열리면 위쪽에 있는 ‘지금 기록’을 누릅니다.",
+     "time": 63299,
+     "duration": 21944,
+     "actionStart": 63300,
+     "actionEnd": 84922,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "tb0604",
+     "text": "가운데 ‘정비 관리’ 표에서 설비가 HYD-02인 줄을 찾아보세요. 정비 시점에 조금 전에 우리가 승인한 날짜하고 시간이 나와 있죠. 그 오른쪽 끝에 상태가 뭐라고 돼 있나요? ‘접수됨’이에요. 정비팀이 할 일로 받아만 놓은 거예요. 아직 부품을 갈고 작업을 마쳤다는 기록은 없어요. 할 일에 4,000시간이라고 적힌 건, 두 번에 한 번은 검사를 조금 더 하는 차례라서 그래요. 씰 키트를 가는 건 똑같습니다.",
+     "time": 86550,
+     "duration": 36050,
+     "actionStart": 86552,
+     "actionEnd": 119932,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "tb0605",
+     "text": "그런데 왼쪽 메뉴에서 ‘처리 건’을 열어 보면 방금 승인한 건이 어디에 있죠? ‘처리 완료’ 밑에 있어요. 처음에 반려한 건도 거기 같이 있고요. 9회차에 끝 이벤트에 적었던 이름하고 똑같지만, 여기서는 끝난 건을 다 모아 둔 목록의 이름이에요. 그러니까 여기서 처리 완료라는 말만 보고 2호기 정비를 다 했다고 읽으면 안 되겠네요. 두 건 다 우리가 그린 그림을 끝까지 따라갔다는 뜻이에요.",
+     "time": 124600,
+     "duration": 31290,
+     "actionStart": 124601,
+     "actionEnd": 152441.0,
+     "commit": null,
+     "segment": 6
+    },
+    {
+     "id": "tb0606",
+     "text": "그래서 승인한 쪽 끝에 ‘정비팀에 넘김’이라고 적어 둔 겁니다. 우리가 잡은 시간에 부품을 갈고, 다 했다고 기록을 남기는 일은 이제 정비팀이 이어서 하겠죠.",
+     "time": 157189.0,
+     "duration": 12560,
+     "actionStart": 157190.0,
+     "actionEnd": 166825.0,
+     "commit": null,
+     "segment": 6
+    }
+   ],
+   "motions": [
+    {
+     "start": 964,
+     "end": 1224,
+     "glide": 964,
+     "planned_ms": 260,
+     "start_delay_ms": 5,
+     "max_gap_ms": 222,
+     "frames": 2
+    },
+    {
+     "start": 5395,
+     "end": 5674,
+     "glide": 5395,
+     "planned_ms": 279,
+     "start_delay_ms": 7,
+     "max_gap_ms": 50,
+     "frames": 10
+    },
+    {
+     "start": 10321,
+     "end": 10716,
+     "glide": 10321,
+     "planned_ms": 395,
+     "start_delay_ms": 14,
+     "max_gap_ms": 67,
+     "frames": 12
+    },
+    {
+     "start": 11953,
+     "end": 12213,
+     "glide": 11953,
+     "planned_ms": 260,
+     "start_delay_ms": 215,
+     "max_gap_ms": 33,
+     "frames": 2
+    },
+    {
+     "start": 16658,
+     "end": 17033,
+     "glide": 16658,
+     "planned_ms": 375,
+     "start_delay_ms": 44,
+     "max_gap_ms": 117,
+     "frames": 4
+    },
+    {
+     "start": 18157,
+     "end": 18417,
+     "glide": 18157,
+     "planned_ms": 260,
+     "start_delay_ms": 128,
+     "max_gap_ms": 132,
+     "frames": 1
+    },
+    {
+     "start": 23519,
+     "end": 23866,
+     "glide": 23519,
+     "planned_ms": 347,
+     "start_delay_ms": 32,
+     "max_gap_ms": 167,
+     "frames": 3
+    },
+    {
+     "start": 27661,
+     "end": 28049,
+     "glide": 27661,
+     "planned_ms": 388,
+     "start_delay_ms": 57,
+     "max_gap_ms": 148,
+     "frames": 3
+    },
+    {
+     "start": 28517,
+     "end": 28777,
+     "glide": 28517,
+     "planned_ms": 260,
+     "start_delay_ms": 67,
+     "max_gap_ms": 100,
+     "frames": 2
+    },
+    {
+     "start": 35969,
+     "end": 36232,
+     "glide": 35969,
+     "planned_ms": 263,
+     "start_delay_ms": 32,
+     "max_gap_ms": 50,
+     "frames": 8
+    },
+    {
+     "start": 37151,
+     "end": 37554,
+     "glide": 37151,
+     "planned_ms": 403,
+     "start_delay_ms": 216,
+     "max_gap_ms": 33,
+     "frames": 8
+    },
+    {
+     "start": 45532,
+     "end": 45844,
+     "glide": 45532,
+     "planned_ms": 312,
+     "start_delay_ms": 2,
+     "max_gap_ms": 67,
+     "frames": 8
+    },
+    {
+     "start": 49101,
+     "end": 49491,
+     "glide": 49101,
+     "planned_ms": 390,
+     "start_delay_ms": 33,
+     "max_gap_ms": 33,
+     "frames": 17
+    },
+    {
+     "start": 53098,
+     "end": 53358,
+     "glide": 53098,
+     "planned_ms": 260,
+     "start_delay_ms": 35,
+     "max_gap_ms": 67,
+     "frames": 7
+    },
+    {
+     "start": 59356,
+     "end": 59759,
+     "glide": 59356,
+     "planned_ms": 403,
+     "start_delay_ms": 11,
+     "max_gap_ms": 33,
+     "frames": 16
+    },
+    {
+     "start": 76436,
+     "end": 76811,
+     "glide": 76436,
+     "planned_ms": 375,
+     "start_delay_ms": 30,
+     "max_gap_ms": 33,
+     "frames": 19
+    },
+    {
+     "start": 77158,
+     "end": 77418,
+     "glide": 77158,
+     "planned_ms": 260,
+     "start_delay_ms": 8,
+     "max_gap_ms": 52,
+     "frames": 11
+    },
+    {
+     "start": 82858,
+     "end": 83450,
+     "glide": 82858,
+     "planned_ms": 592,
+     "start_delay_ms": 8,
+     "max_gap_ms": 50,
+     "frames": 23
+    },
+    {
+     "start": 83757,
+     "end": 84017,
+     "glide": 83757,
+     "planned_ms": 260,
+     "start_delay_ms": 9,
+     "max_gap_ms": 17,
+     "frames": 16
+    },
+    {
+     "start": 87115,
+     "end": 87437,
+     "glide": 87115,
+     "planned_ms": 322,
+     "start_delay_ms": 17,
+     "max_gap_ms": 17,
+     "frames": 19
+    },
+    {
+     "start": 88840,
+     "end": 89460,
+     "glide": 88840,
+     "planned_ms": 620,
+     "start_delay_ms": 9,
+     "max_gap_ms": 267,
+     "frames": 20
+    },
+    {
+     "start": 94620,
+     "end": 94880,
+     "glide": 94620,
+     "planned_ms": 260,
+     "start_delay_ms": 28,
+     "max_gap_ms": 33,
+     "frames": 13
+    },
+    {
+     "start": 101412,
+     "end": 101672,
+     "glide": 101412,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 113199,
+     "end": 113559,
+     "glide": 113199,
+     "planned_ms": 360,
+     "start_delay_ms": 49,
+     "max_gap_ms": 67,
+     "frames": 14
+    },
+    {
+     "start": 125132,
+     "end": 125721,
+     "glide": 125132,
+     "planned_ms": 589,
+     "start_delay_ms": 15,
+     "max_gap_ms": 50,
+     "frames": 24
+    },
+    {
+     "start": 130781,
+     "end": 131134,
+     "glide": 130781,
+     "planned_ms": 353,
+     "start_delay_ms": 16,
+     "max_gap_ms": 133,
+     "frames": 10
+    },
+    {
+     "start": 133374,
+     "end": 133634,
+     "glide": 133374,
+     "planned_ms": 260,
+     "start_delay_ms": 23,
+     "max_gap_ms": 67,
+     "frames": 9
+    },
+    {
+     "start": 139950.0,
+     "end": 140210.0,
+     "glide": 139950.0,
+     "planned_ms": 260,
+     "start_delay_ms": null,
+     "max_gap_ms": 260,
+     "frames": 0
+    },
+    {
+     "start": 145957.0,
+     "end": 146217.0,
+     "glide": 145957.0,
+     "planned_ms": 260,
+     "start_delay_ms": 20,
+     "max_gap_ms": 50,
+     "frames": 7
+    },
+    {
+     "start": 152146.0,
+     "end": 152406.0,
+     "glide": 152146.0,
+     "planned_ms": 260,
+     "start_delay_ms": 14,
+     "max_gap_ms": 33,
+     "frames": 14
+    },
+    {
+     "start": 159578.0,
+     "end": 159991.0,
+     "glide": 159578.0,
+     "planned_ms": 413,
+     "start_delay_ms": 15,
+     "max_gap_ms": 81,
+     "frames": 12
+    }
+   ],
+   "clicks": [
+    {
+     "x": 1420.3125,
+     "y": 344.3999938964844,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1414.3187255859375,
+     "y": 402,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1413.0499992370605,
+     "y": 80.80000305175781,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1371.8125495910645,
+     "y": 234,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1068.800048828125,
+     "y": 640.4000244140625,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 1504,
+     "y": 36,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 1380.4562301635742,
+     "y": 461.6000061035156,
+     "dx": 0.0,
+     "dy": 0.0,
+     "gliding": null
+    },
+    {
+     "x": 419.3812446594238,
+     "y": 184,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 128,
+     "y": 336,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "tb0601",
+     "shape": "box",
+     "rects": [
+      [
+       677.24,
+       289.8,
+       81.96,
+       16
+      ]
+     ],
+     "start": 1261,
+     "end": 5767
+    },
+    {
+     "cue": "tb0601",
+     "shape": "band",
+     "rects": [
+      [
+       796.83,
+       320.4,
+       182.53,
+       24.8
+      ]
+     ],
+     "start": 5768,
+     "end": 9663
+    },
+    {
+     "cue": "tb0601",
+     "shape": "band",
+     "rects": [
+      [
+       697.68,
+       396.21,
+       291.16,
+       13
+      ],
+      [
+       973.65,
+       403.79,
+       13,
+       89.41
+      ]
+     ],
+     "start": 17092,
+     "end": 18461
+    },
+    {
+     "cue": "tb0601",
+     "shape": "box",
+     "rects": [
+      [
+       931.32,
+       486.43,
+       99.3,
+       81.44
+      ]
+     ],
+     "start": 18461,
+     "end": 23948
+    },
+    {
+     "cue": "tb0601",
+     "shape": "box",
+     "rects": [
+      [
+       1322.35,
+       506.07,
+       67.67,
+       60.44
+      ]
+     ],
+     "start": 23948,
+     "end": 28208
+    },
+    {
+     "cue": "tb0601",
+     "shape": "box",
+     "rects": [
+      [
+       1379.5,
+       67.8,
+       67.1,
+       26
+      ]
+     ],
+     "start": 28208,
+     "end": 28935
+    },
+    {
+     "cue": "tb0602",
+     "shape": "box",
+     "rects": [
+      [
+       677.0,
+       611.0,
+       165.0,
+       19.0
+      ]
+     ],
+     "start": 37500.0,
+     "end": 40150.0
+    },
+    {
+     "cue": "tb0602",
+     "shape": "band",
+     "rects": [
+      [
+       838,
+       430.6,
+       51.39,
+       19.2
+      ]
+     ],
+     "start": 46001,
+     "end": 49547
+    },
+    {
+     "cue": "tb0602",
+     "shape": "band",
+     "rects": [
+      [
+       952,
+       516.2,
+       377.56,
+       22.4
+      ]
+     ],
+     "start": 49547,
+     "end": 53391
+    },
+    {
+     "cue": "tb0602",
+     "shape": "band",
+     "rects": [
+      [
+       1332.93,
+       516.2,
+       101.47,
+       22.4
+      ]
+     ],
+     "start": 53391,
+     "end": 59356
+    },
+    {
+     "cue": "tb0603",
+     "shape": "box",
+     "rects": [
+      [
+       1299.91,
+       454.6,
+       161.09,
+       14
+      ]
+     ],
+     "start": 76848,
+     "end": 77629.0
+    },
+    {
+     "cue": "tb0603",
+     "shape": "box",
+     "rects": [
+      [
+       382.59,
+       167,
+       73.59,
+       34
+      ]
+     ],
+     "start": 83476,
+     "end": 84232.0
+    },
+    {
+     "cue": "tb0604",
+     "shape": "box",
+     "rects": [
+      [
+       287,
+       461.4,
+       57.42,
+       16
+      ]
+     ],
+     "start": 87470,
+     "end": 89500
+    },
+    {
+     "cue": "tb0604",
+     "shape": "box",
+     "rects": [
+      [
+       288,
+       532.6,
+       1208,
+       44
+      ]
+     ],
+     "start": 89500,
+     "end": 94898
+    },
+    {
+     "cue": "tb0604",
+     "shape": "box",
+     "rects": [
+      [
+       1064.54,
+       535.6,
+       352.09,
+       38
+      ]
+     ],
+     "start": 94898,
+     "end": 101699
+    },
+    {
+     "cue": "tb0604",
+     "shape": "box",
+     "rects": [
+      [
+       1414.63,
+       535.6,
+       82.38,
+       38
+      ]
+     ],
+     "start": 101699,
+     "end": 108636
+    },
+    {
+     "cue": "tb0604",
+     "shape": "box",
+     "rects": [
+      [
+       1414.63,
+       535.6,
+       82.38,
+       38
+      ]
+     ],
+     "start": 108636,
+     "end": 113607
+    },
+    {
+     "cue": "tb0604",
+     "shape": "box",
+     "rects": [
+      [
+       687.31,
+       535.6,
+       379.23,
+       38
+      ]
+     ],
+     "start": 113607,
+     "end": 119932
+    },
+    {
+     "cue": "tb0605",
+     "shape": "box",
+     "rects": [
+      [
+       287,
+       167,
+       282,
+       78
+      ]
+     ],
+     "start": 131179,
+     "end": 133715
+    },
+    {
+     "cue": "tb0605",
+     "shape": "boxes",
+     "rects": [
+      [
+       287,
+       193,
+       282,
+       52
+      ],
+      [
+       287,
+       253,
+       282,
+       52
+      ]
+     ],
+     "start": 133715,
+     "end": 140300.0
+    },
+    {
+     "cue": "tb0605",
+     "shape": "box",
+     "rects": [
+      [
+       287.0,
+       167.0,
+       282.0,
+       18.0
+      ]
+     ],
+     "start": 140300.0,
+     "end": 146240.0
+    },
+    {
+     "cue": "tb0605",
+     "shape": "box",
+     "rects": [
+      [
+       287,
+       167,
+       282,
+       18
+      ]
+     ],
+     "start": 146250.0,
+     "end": 152441.0
+    },
+    {
+     "cue": "tb0605",
+     "shape": "boxes",
+     "rects": [
+      [
+       287,
+       193,
+       282,
+       52
+      ],
+      [
+       287,
+       253,
+       282,
+       52
+      ]
+     ],
+     "start": 152441.0,
+     "end": 158963.0
+    },
+    {
+     "cue": "tb0606",
+     "shape": "band",
+     "rects": [
+      [
+       721.94,
+       720,
+       172.99,
+       20.8
+      ]
+     ],
+     "start": 160049.0,
+     "end": 166825.0
+    }
+   ]
+  },
+  {
+   "키": "e46c8a901a8b6f3fd3188510",
+   "도구": "bpmn",
+   "take": "v1005-R1f-7",
+   "from_ms": 0.0,
+   "to_ms": 72909.0,
+   "frames": 2187,
+   "mode": "overlay",
+   "part": 7,
+   "audio": "..\\음성",
+   "error": null,
+   "recorded_ms": 72909,
+   "end_url": "http://127.0.0.1:18088/#/fabric",
+   "end_tab": null,
+   "edge_age": [
+    0,
+    70
+   ],
+   "cues": [
+    {
+     "id": "tb0701",
+     "text": "그럼 아직 부품을 갈지 않았으니까 창고에도 달라진 게 없을까요? ‘지식’에서 ‘데이터 원천’을 열고, 처음에 봤던 ‘예비품 재고’를 다시 누르세요. 아래로 내려서 씰 키트 줄을 찾아볼게요. ‘P-PMP-SEAL’입니다. 아까 예정된 정비가 잡아 둔 수량이 두 개였죠. 지금은 세 개예요. 우리가 정비를 승인하면서 한 개가 2호기 몫으로 잡힌 겁니다. 아직 창고에서 꺼내 간 건 없으니까 현재고는 처음에 있던 세 개 그대로고요.",
+     "time": 1890,
+     "duration": 36416,
+     "actionStart": 1893,
+     "actionEnd": 35546,
+     "commit": null,
+     "segment": 7
+    },
+    {
+     "id": "tb0702",
+     "text": "창고에 씰 키트가 세 개 있는데 세 개 다 쓸 데가 정해져 버렸네요. 그럼 지금 다른 설비에서 기름이 새기 시작하면 거기에 갈아 끼울 씰 키트가 몇 개나 있을까요? 한 개도 없어요.",
+     "time": 40318,
+     "duration": 14720,
+     "actionStart": 40319,
+     "actionEnd": 53078,
+     "commit": null,
+     "segment": 7
+    },
+    {
+     "id": "tb0703",
+     "text": "이럴 때는 부품을 언제, 어디서, 몇 개나 사다 놓아야 할까요? 이번에는 그 일을 하는 구매 담당에게 물어보겠습니다. 포털은 지금 상태 그대로 두세요. 2호기 몫까지 잡혀 있는 이 창고에서 이어서 해 볼 거예요.",
+     "time": 56339,
+     "duration": 16160,
+     "actionStart": 56341,
+     "actionEnd": 65926,
+     "commit": null,
+     "segment": 7
+    }
+   ],
+   "motions": [
+    {
+     "start": 7988,
+     "end": 8570,
+     "glide": 7988,
+     "planned_ms": 582,
+     "start_delay_ms": 11,
+     "max_gap_ms": 67,
+     "frames": 17
+    },
+    {
+     "start": 9629,
+     "end": 9889,
+     "glide": 9629,
+     "planned_ms": 260,
+     "start_delay_ms": 3,
+     "max_gap_ms": 33,
+     "frames": 11
+    },
+    {
+     "start": 11153,
+     "end": 11569,
+     "glide": 11153,
+     "planned_ms": 416,
+     "start_delay_ms": 13,
+     "max_gap_ms": 87,
+     "frames": 19
+    },
+    {
+     "start": 11932,
+     "end": 12192,
+     "glide": 11932,
+     "planned_ms": 260,
+     "start_delay_ms": 0,
+     "max_gap_ms": 33,
+     "frames": 12
+    },
+    {
+     "start": 16944,
+     "end": 17263,
+     "glide": 16944,
+     "planned_ms": 319,
+     "start_delay_ms": 21,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 22389,
+     "end": 22688,
+     "glide": 22389,
+     "planned_ms": 299,
+     "start_delay_ms": 26,
+     "max_gap_ms": 33,
+     "frames": 15
+    },
+    {
+     "start": 35235,
+     "end": 35496,
+     "glide": 35235,
+     "planned_ms": 261,
+     "start_delay_ms": 80,
+     "max_gap_ms": 50,
+     "frames": 5
+    },
+    {
+     "start": 42794,
+     "end": 43055,
+     "glide": 42794,
+     "planned_ms": 261,
+     "start_delay_ms": 4,
+     "max_gap_ms": 33,
+     "frames": 12
+    }
+   ],
+   "clicks": [
+    {
+     "x": 128,
+     "y": 112,
+     "dx": 0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 129.39999771118164,
+     "y": 240,
+     "dx": 0.0,
+     "dy": 0,
+     "gliding": null
+    },
+    {
+     "x": 428,
+     "y": 543.6000366210938,
+     "dx": 0,
+     "dy": 0.0,
+     "gliding": null
+    }
+   ],
+   "highlights": [
+    {
+     "cue": "tb0701",
+     "shape": "box",
+     "rects": [
+      [
+       287,
+       521.6,
+       282,
+       44
+      ]
+     ],
+     "start": 11597,
+     "end": 12414.0
+    },
+    {
+     "cue": "tb0701",
+     "shape": "box",
+     "rects": [
+      [
+       619.8,
+       638.84,
+       98,
+       53.65
+      ]
+     ],
+     "start": 17289,
+     "end": 22730
+    },
+    {
+     "cue": "tb0701",
+     "shape": "boxes",
+     "rects": [
+      [
+       819.8,
+       523.88,
+       157.13,
+       12.56
+      ],
+      [
+       811.8,
+       638.84,
+       173.13,
+       53.65
+      ]
+     ],
+     "start": 22730,
+     "end": 35546
+    },
+    {
+     "cue": "tb0701",
+     "shape": "boxes",
+     "rects": [
+      [
+       723.8,
+       523.88,
+       82,
+       12.56
+      ],
+      [
+       715.8,
+       638.84,
+       98,
+       53.65
+      ]
+     ],
+     "start": 35546,
+     "end": 40360
+    },
+    {
+     "cue": "tb0702",
+     "shape": "box",
+     "rects": [
+      [
+       715.8,
+       638.84,
+       98,
+       53.65
+      ]
+     ],
+     "start": 40360,
+     "end": 43091
+    },
+    {
+     "cue": "tb0702",
+     "shape": "boxes",
+     "rects": [
+      [
+       715.8,
+       638.84,
+       98,
+       53.65
+      ],
+      [
+       811.8,
+       638.84,
+       173.13,
+       53.65
+      ]
+     ],
+     "start": 43091,
+     "end": 56342
+    }
+   ]
+  }
+ ],
+ "mp4": {
+  "sha256": "529d7c33549b801c2cb2082affc9ccee2b908d2b1a7c3e720158dffd72ca2358",
+  "video_packets": 40205,
+  "bytes": 65947422
+ }
+}
