@@ -340,6 +340,10 @@ def environment(tool, home, key):
         # 데스크톱 Core의 등록 표시는 독립 CLI 자식에 유효하지 않다. 권한 설정은 유지한다.
         for name in ('CODEX_WINDOWS_REGISTERED_CORE', 'CODEX_WINDOWS_SANDBOX_PACKAGE_FAMILY'):
             env.pop(name, None)
+        # 빈 임시 폴더를 준다 — 이 PC의 %TEMP%는 파일이 10만 개가 넘어, 샌드박스가 그 폴더의 권한을 고쳐 쓰다 명령이 끝나지 않는다(rehearsal_turn.sh와 같은 까닭)
+        tmp = Path(home) / 'tmp_run'
+        tmp.mkdir(parents=True, exist_ok=True)
+        env.update(dict.fromkeys(('TEMP', 'TMP', 'TMPDIR'), str(tmp)))
         return env
     return {name: os.environ[name] for name in CLAUDE_ENV if name in os.environ} | {'HOME': str(home)}
 

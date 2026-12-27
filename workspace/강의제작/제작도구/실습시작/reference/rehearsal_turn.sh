@@ -21,7 +21,10 @@ case "$MODE" in
      SESSION=$MODE;;
 esac
 LOGDIR=$(dirname "$LAB")/luna_log
-mkdir -p "$LOGDIR"
+mkdir -p "$LOGDIR/tmp"
+# 리허설마다 빈 임시 폴더를 준다. 이 PC의 %TEMP%에는 파일이 10만 개가 넘는데, 쓰기를 허락한 샌드박스(unelevated)는 명령마다 그 폴더의 권한을 고쳐 써서
+# 리허설 여럿이 겹치면 명령 하나도 끝나지 않는다(2026-12-28 — 답이 「명령이 아직 응답하지 않아」로 13분을 버렸다)
+TMPDIR=$LOGDIR/tmp; TMP=$(cygpath -w "$TMPDIR" 2>/dev/null || echo "$TMPDIR"); TEMP=$TMP; export TMPDIR TMP TEMP
 # 학생 명령(lab_db.py · show_result.py)이 사용자 화면에 브라우저를 띄우지 않게: 아무것도 안 하는 프로그램을 브라우저로 둔다
 export BROWSER='C:\Program Files\Git\usr\bin\true.exe'
 N=$(ls "$LOGDIR" | grep -c '^turn[0-9]*\.prompt\.txt$' || true); N=$((N+1))
