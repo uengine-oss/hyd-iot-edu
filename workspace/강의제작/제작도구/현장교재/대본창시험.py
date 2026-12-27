@@ -1,0 +1,265 @@
+"""만든 대본 창이 수업에서 멈추거나 학생에게 보이지 않는지 본다.
+쓰는 법: <py> 대본창시험.py "<대본 창.pyw>"         화면 한쪽에 붙은 모양으로 — 다 안 들어가는 장면, 글자가 많이 작아진 장면, 사진이 빠진 장면, F9만 눌러 끝까지 가는 길, 쉬는 시간의 시계,
+                                               「막히면」에서 하던 장면으로 돌아오기. 창을 화면 밖에 띄우고 F키도 화면 자리도 잡지 않아 PC를 쓰는 중에도 된다.
+                                               장면을 넷으로 나눠 창 다섯이 함께 돈다(한 창으로 다 넘기면 4분이 넘는다)
+        <py> 대본창시험.py "<대본 창.pyw>" --띄움   떠 있는 모양으로 같은 것을 본다
+        <py> 대본창시험.py "<대본 창.pyw>" --빔    두 번째 화면을 1초에 60장 찍어 대본이 비치는지 본다 — 한쪽에 붙은 채로, 그다음 떠 있는 채로(넘기면서, 끌고 다니면서, 그리고 일부러 숨기기를 끄고 — 마지막 것은 걸려야 맞다).
+                                               화면에 창이 뜨고 빔이 덮이니 PC를 쓰지 않을 때만 한다. 방금 입력이 있었으면 멈춘다"""
+import ctypes
+import glob
+import json
+import math
+import os
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+import types
+from ctypes import wintypes as w
+from pathlib import Path
+u = ctypes.windll.user32
+
+
+def 불러오기(파일, 바탕=None):
+    m = types.ModuleType('대본창')
+    exec(compile(Path(파일).read_text(encoding='utf-8'), str(파일), 'exec'), m.__dict__)
+    m.기억자리 = Path(tempfile.mkdtemp()) / '기억.json'      # 강사가 어디까지 했는지 적힌 진짜 기억은 건드리지 않는다
+    if 바탕:
+        m.종이 = 바탕
+
+    def 바로멈춤(s, *오류):      # 창은 오류를 알림으로 띄우고 기다린다 — 시험에서는 그대로 멎어 버리니 적고 끝낸다
+        traceback.print_exception(*오류)
+        for x in 붙은것:
+            x.떼기()
+        os._exit(3)
+    m.대본창.report_callback_exception = 바로멈춤
+    붙은것, 원래 = [], m.붙기.__init__
+    m.붙기.__init__ = lambda s: (원래(s), 붙은것.append(s))[0]
+    m.준비()
+    return m
+
+
+class 없는것:
+    """키를 듣는 척만 한다."""
+    def __init__(s, *a, **k):
+        s.줄, s.못쓰는것 = queue.Queue(), []
+
+    def __call__(s, *a, **k):
+        return True
+
+    def __getattr__(s, 이름):
+        return s
+
+
+class 가짜빔:
+    켜짐, 판 = False, None
+
+    def __init__(s, *a):
+        pass
+
+    def 켜기(s, *a):
+        s.켜짐 = True
+        return True
+
+    def 끄기(s):
+        s.켜짐 = False
+
+    def 비추기(s):
+        pass
+
+    def 빼기(s, *a):
+        return True
+
+
+class 가짜붙기:
+    def 붙이기(s, 창, 화면칸, 쪽, 폭):
+        l, t, r, b = 화면칸
+        return (l, t, l + 폭, b - 60) if 쪽 == '왼쪽' else (r - 폭, t, r, b - 60)
+
+    def 떼기(s):
+        pass
+
+
+def 넘기기(파일, 띄움=False):
+    모양, 나눔 = ['--띄움'] if 띄움 else [], 4
+    일들 = [subprocess.Popen([sys.executable, __file__, 파일, *모양, f'--몫={k}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8') for k in [*(f'{n}/{나눔}' for n in range(나눔)), '길']]
+    나옴 = [p.communicate() for p in 일들]
+    for p, (글, 오류) in zip(일들, 나옴):
+        if p.returncode:
+            raise SystemExit(f'시험이 멈췄다 {p.args[-1]}\n{글}{오류}')
+    몫들 = [json.loads(글) for 글, _ in 나옴]
+    넘침, 작음, 사진빠짐 = ([어디 for _, 어디 in sorted(sum((x[이름] for x in 몫들[:-1]), []))] for 이름 in ('넘침', '작음', '사진빠짐'))
+    본것, 모두, 길 = sum(x['본것'] for x in 몫들[:-1]), 몫들[-1]['모두'], 몫들[-1]
+    print('넘겨 본 장면', 본것, '/', 모두)
+    print('창에 다 안 들어가는 장면', len(넘침), *넘침, sep='\n  ')
+    print('글자가 많이 작아진 장면', len(작음), *작음, sep='\n  ')
+    print('사진이 빠진 장면(「사진」을 누르면 크게 뜬다)', len(사진빠짐), *사진빠짐, sep='\n  ')
+    print('「막히면」에서 하던 장면으로', '돌아온다' if all(길['돌아옴']) else f'돌아오지 못한다 {길["돌아옴"]}', '| 나갔다 오면 시계', 길['시계'])
+    print('F9만 눌러', '끝까지 갔다' if 길['끝까지'] else f'끝까지 가지 못했다 — {길["마지막"]}', '| 쉬는 시간', len(길['쉼']), '곳', '시계가 멈춘다' if all(길['쉼']) else '시계가 멈추지 않는다')
+    return 1 if 본것 != 모두 or 넘침 or not 길['끝까지'] or not all(길['쉼']) or not all(길['돌아옴']) or 길['시계'] != ['6분째', '0분째'] else 0
+
+
+def 한몫(파일, 띄움, 몫):
+    m = 불러오기(파일)
+    m.키듣기, m.빔, m.붙기 = 없는것, 가짜빔, 가짜붙기
+    m.마우스화면 = lambda: ((-4000, 0, -2080, 1080), (-4000, 0, -2080, 1020))      # 화면 밖
+    m.기억자리.write_text('{"붙임": null, "사진": false}' if 띄움 else '{}', encoding='utf-8')
+    m.대본창.돌기 = m.대본창.살피기 = lambda s: None      # 비추는 일이 없으면 돌기가 쉬지 않고 돌아 update()가 돌아오지 않는다
+    더 = [0]
+    m.time = types.SimpleNamespace(time=lambda: time.time() + 더[0], sleep=time.sleep)
+    a, 자 = m.대본창(), m.자료['실습']
+    글꼴, 줄임 = a.글꼴, [0]
+
+    def 잰글꼴(n=0):
+        줄임[0] = n
+        글꼴(n)
+    a.글꼴 = 잰글꼴
+
+    def 그리기():
+        a.update_idletasks()
+        a.update()
+    그리기()
+    모든 = [(i, j) for i, x in enumerate(자) for j in range(len(x['장면']))]
+    if 몫 != '길':
+        k, 나눔 = map(int, 몫.split('/'))
+        넘침, 작음, 사진빠짐 = [], [], []
+        for i, j in 모든[k::나눔]:
+            x, y = 자[i], 자[i]['장면'][j]
+            a.열기(i, j)
+            그리기()
+            어디 = f'{x["번호"]} {j + 1}번째 장면 「{y["제목"]}」'
+            if a.글.yview()[1] < .999:
+                넘침.append(((i, j), 어디))
+            elif 줄임[0] >= a.px(5):
+                작음.append(((i, j), f'{어디} -{줄임[0]}'))
+            보임 = len(a.안사진.winfo_children()) // 2 if a.안사진.winfo_ismapped() else 0
+            if not 띄움 and 보임 < len(y['사진']):
+                사진빠짐.append(((i, j), f'{어디} {len(y["사진"])}장 가운데 {보임}장'))
+        a.destroy()
+        print(json.dumps({'본것': len(모든[k::나눔]), '넘침': 넘침, '작음': 작음, '사진빠짐': 사진빠짐}, ensure_ascii=False))
+        return 0
+    돌아옴, i = [], next(n for n, x in enumerate(자) if x['장'])
+    막힘 = next(j for j, y in enumerate(자[i]['장면']) if y['막힘'])
+    for 누름 in (a.이전, a.다음):      # 「막히면」을 보고 F8, 또는 마지막까지 보고 F9
+        a.열기(i, 7)
+        a.목차()
+        a.장면(막힘 if 누름 == a.이전 else len(자[i]['장면']) - 1)
+        누름()
+        돌아옴.append(a.j == 7)
+    a.시작.clear()
+    a.떠난.clear()
+    시계 = []
+    for 떠나 in (60, 1200):      # 잠깐 나왔다 오면 이어서 세고, 수업 전에 열어 본 것이면 처음부터 센다
+        a.열기(i, 0)
+        더[0] += 300
+        a.처음()
+        더[0] += 떠나
+        a.열기(i, 0)
+        a.빔상태()
+        시계.append(a.시계.cget('text'))
+    a.글꼴(a.px(9))
+    a.맞추기 = lambda: None      # 창에 다 들어가는지는 다른 몫이 본다 — 여기서는 F9가 가는 길만 본다
+    a.i = None
+    a.시작.clear()
+    a.떠난.clear()
+    a.기억['어디까지'] = {}
+    a.처음()
+    길, 쉼 = [], []
+    for _ in range(sum(len(x['장면']) for x in 자) * 2):
+        a.다음()
+        그리기()
+        길.append('첫 화면' if a.i is None else (a.i, a.j))
+        if a.i is not None and 자[a.i]['장면'][a.j]['쉼']:
+            가 = a.시계.cget('text')
+            더[0] += 600
+            a.빔상태()
+            쉼.append(가 == a.시계.cget('text'))
+        if a.i is None and len(길) > 1 and 길[-2] == (len(자) - 1, len(자[-1]['장면']) - 1):
+            break
+    a.destroy()
+    print(json.dumps({'모두': len(모든), '돌아옴': 돌아옴, '시계': 시계, '쉼': 쉼, '마지막': 길[-1], '끝까지': 길[-1] == '첫 화면' and {x[0] for x in 길 if x != '첫 화면'} == set(range(len(자)))}, ensure_ascii=False))
+    return 0
+
+
+def 빔시험(파일):
+    return max(빔한번(파일, 붙임) for 붙임 in ('오른쪽', None))
+
+
+def 빔한번(파일, 붙임):
+    class 입력(ctypes.Structure):
+        _fields_ = [('크기', w.UINT), ('때', w.DWORD)]
+    l = 입력(ctypes.sizeof(입력))
+    u.GetLastInputInfo(ctypes.byref(l))
+    if 붙임 and ctypes.windll.kernel32.GetTickCount() - l.때 < 45000:
+        raise SystemExit('PC를 쓰는 중이라 하지 않는다')
+    m = 불러오기(파일, '#ff00ff')      # 바탕을 눈에 띄는 색으로 — 새면 이 색이 빔에 보인다
+    m.기억자리.write_text(json.dumps({'붙임': 붙임}), encoding='utf-8')
+    a, 도구 = m.대본창(), glob.glob('C:/Users/*/AppData/Local/Microsoft/WinGet/Packages/Gyan.FFmpeg_*/ffmpeg-*/bin/ffmpeg.exe')[0]
+
+    def 한일():      # update()는 비추는 일이 밀리면 돌아오지 않는다 — 진짜 창처럼 일을 하나씩 한다
+        if not a.tk.dooneevent(2):
+            time.sleep(.002)
+
+    def 기다리기(초):
+        끝 = time.time() + 초
+        while time.time() < 끝:
+            한일()
+
+    def 찍기(초, 하는일):
+        p = subprocess.Popen([도구, '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'ddagrab=output_idx=1:framerate=60', '-t', str(초), '-vf', 'hwdownload,format=bgra,scale=480:270:flags=area,format=rgb24', '-f', 'rawvideo', '-'], stdout=subprocess.PIPE)
+        통, n, 처음때 = [], 0, time.time()
+        실 = threading.Thread(target=lambda: 통.append(p.stdout.read()))
+        실.start()
+        while 실.is_alive():
+            if time.time() - 처음때 >= n * .02:
+                하는일(n)
+                n += 1
+            한일()
+        크 = 480 * 270 * 3
+        장들 = [통[0][i:i + 크] for i in range(0, len(통[0]) - 크 + 1, 크)]
+        return len(장들), sum(sum(1 for r, g, b in zip(f[0::9], f[1::9], f[2::9]) if r > 190 and g < 70 and b > 190) > 20 for f in 장들)
+
+    그려짐 = []
+
+    def 넘김(n):
+        if n % 14 == 0:
+            a.장면((a.j + 1) % 30)
+            때 = time.time()
+            a.after_idle(lambda: 그려짐.append(time.time() - 때))
+
+    def 끌기(n):
+        a.잡음 = (60, 20)
+        a.제목.event_generate('<B1-Motion>', rootx=int(1900 + 1850 * math.sin(n * .05)), rooty=int(500 + 480 * math.cos(n * .085)))
+    a.열기(1, 0)
+    기다리기(.8)
+    if not a.빔.켜짐:
+        raise SystemExit('두 번째 화면이 없어 빔이 켜지지 않았다')
+    본 = {'넘기면서': 찍기(3, 넘김), '끌고 다니면서': 찍기(3, 끌기)}
+    if 붙임:      # 붙은 대본은 비출 자리 밖에 있다 — 숨기기를 끈 것이 보이려면 큰 사진을 띄운다
+        a.사진창.configure(bg='#ff00ff')
+        a.사진바꾸기()
+        for x in a.사진판.winfo_children():
+            x.configure(image='', bg='#ff00ff', width=60, height=20)
+        기다리기(.3)
+        u.SetWindowDisplayAffinity(w.HWND(m.겉창(a.사진창)), 0)
+    u.SetWindowDisplayAffinity(w.HWND(m.겉창(a)), 0)
+    m.돋.MagSetWindowFilterList(a.빔.렌즈, 0, 0, None)
+    본['숨기기를 끄고(걸려야 맞다)'] = 찍기(1.5, lambda n: None)
+    a.끝내기()
+    for 때, (장, 걸림) in 본.items():
+        print(f'{"붙은 채" if 붙임 else "떠 있는 채"} {때} 찍은 {장}장 가운데 대본이 비친 장 {걸림}')
+    print(f'넘긴 뒤 글이 그려지기까지 가장 오래 걸린 때 {max(그려짐) * 1000:.0f}ms ({len(그려짐)}번)')
+    return 0 if [x[1] > 0 for x in 본.values()] == [False, False, True] and max(그려짐) < .5 else 1
+
+
+if __name__ == '__main__':
+    몫 = [x.removeprefix('--몫=') for x in sys.argv[2:] if x.startswith('--몫=')]      # 넘기기가 스스로 나눠 부를 때만
+    남은 = [x for x in sys.argv[2:] if not x.startswith('--몫=')]
+    if len(sys.argv) < 2 or 남은 not in ([], ['--빔'], ['--띄움']):
+        raise SystemExit(__doc__)
+    sys.stdout.reconfigure(encoding='utf-8')
+    띄움 = 남은 == ['--띄움']
+    sys.exit(빔시험(sys.argv[1]) if 남은 == ['--빔'] else 한몫(sys.argv[1], 띄움, 몫[0]) if 몫 else 넘기기(sys.argv[1], 띄움))

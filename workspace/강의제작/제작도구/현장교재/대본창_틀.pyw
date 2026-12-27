@@ -2,12 +2,15 @@
 
 F9 다음 · F8 이전 · F6 복사(부탁 글, 명령) · F7 빔에 내 화면 내보내기/그만두기 · F10 대본 잠깐 숨기기
 
-빔은 「확장」으로 붙은 두 번째 화면이다. 실습을 시작하면 그 화면에 내 화면을 그대로 비추되(윈도우 돋보기 기능) 이 창만 뺀다.
+처음에는 작업 표시줄처럼 화면 한쪽에 붙는다. 가득 채운 창(VS Code · 브라우저)은 윈도우가 남은 자리에 맞춰 주니 대본이 실습 화면을 가리지 않는다. 「띄우기」를 누르면 떠 있는 창이 된다.
+빔은 「확장」으로 붙은 두 번째 화면이다. 실습을 시작하면 그 화면에 내 화면을 비추되(윈도우 돋보기 기능) 이 창은 뺀다. 붙어 있을 때는 대본이 차지한 칸을 빼고 남은 자리만 빔에 꽉 차게 비춘다.
 복제로 바뀌면(파워포인트가 쇼를 끝내며 되돌리기도 한다) 대본을 먼저 숨기고 확장으로 다시 바꾼다.
 이 파일은 `실습대본.py`가 대본과 사진을 채워 만든다. 고칠 때는 대본 원고나 `대본창_틀.pyw`를 고쳐 다시 만든다."""
+import atexit
 import ctypes
 import json
 import queue
+import re
 import sys
 import threading
 import time
@@ -25,6 +28,7 @@ from tkinter import messagebox
 u = ctypes.WinDLL('user32', use_last_error=True)
 돋 = ctypes.WinDLL('Magnification', use_last_error=True)
 k = ctypes.WinDLL('kernel32', use_last_error=True)
+셸 = ctypes.WinDLL('shell32')
 핸들 = w.HWND
 for 이름, 답, 받기 in (
         ('GetAncestor', 핸들, [핸들, w.UINT]), ('GetDpiForSystem', w.UINT, []), ('SetWindowDisplayAffinity', w.BOOL, [핸들, w.DWORD]),
@@ -87,6 +91,38 @@ def 복제인가():
 def 화면바꾸기(어떻게):
     """1 내 화면만 · 2 복제 · 4 확장. 윈도우 키+P와 같다."""
     return u.SetDisplayConfig(0, None, 0, None, 0x80 | 어떻게) == 0
+
+
+# ── 화면 한쪽에 붙기 ───────────────────────────────────
+class 붙임자료(ctypes.Structure):      # APPBARDATA — 작업 표시줄처럼 화면 한쪽을 차지할 때 윈도우와 주고받는 것
+    _fields_ = [('크기', w.DWORD), ('창', 핸들), ('알림', w.UINT), ('쪽', w.UINT), ('자리', w.RECT), ('덤', w.LPARAM)]
+
+
+class 붙기:
+    """윈도우에 자리를 맡아 두고 돌려준다. 돌려주지 않고 끝나면 그 자리가 빈 채로 남으니, 어떻게 끝나든 떼기()를 부른다."""
+    def __init__(s):
+        s.자료 = None
+        atexit.register(s.떼기)
+
+    def 붙이기(s, 창, 화면칸, 쪽, 폭):
+        """차지한 자리 (왼, 위, 오른, 아래)를 돌려준다."""
+        s.떼기()
+        l, t, r, b = 화면칸
+        s.자료 = x = 붙임자료(ctypes.sizeof(붙임자료), 창, 0x8001, 0 if 쪽 == '왼쪽' else 2)
+        셸.SHAppBarMessage(0, ctypes.byref(x))
+        x.자리 = w.RECT(l, t, l + 폭, b) if 쪽 == '왼쪽' else w.RECT(r - 폭, t, r, b)
+        셸.SHAppBarMessage(2, ctypes.byref(x))      # 작업 표시줄과 겹치지 않게 위아래를 줄여 준다
+        if 쪽 == '왼쪽':
+            x.자리.right = x.자리.left + 폭
+        else:
+            x.자리.left = x.자리.right - 폭
+        셸.SHAppBarMessage(3, ctypes.byref(x))
+        return x.자리.left, x.자리.top, x.자리.right, x.자리.bottom
+
+    def 떼기(s):
+        if s.자료 is not None:
+            셸.SHAppBarMessage(1, ctypes.byref(s.자료))
+        s.자료 = None
 
 
 # ── 빔에 내보내기 ─────────────────────────────────────
@@ -172,9 +208,12 @@ class 대본창(tk.Tk):
     def __init__(s):
         s.쓰던창 = u.GetForegroundWindow()
         super().__init__()
+        s.맞추는중, s.글꼴들 = False, {}
         s.withdraw()
         s.배 = u.GetDpiForSystem() / 96
-        s.기억 = {'글자': 19, '사진': True, '실습': 0, '크기': [440, 640], '자리': None, '사진자리': None}
+        s.기억 = {'글자': 19, '사진': True, '어디까지': {}, '붙임': '오른쪽', '폭': 420, '크기': [440, 640], '자리': None, '사진자리': None}      # 어디까지: {대본 이름: 몇 번째 실습} — 회마다 창이 따로라 따로 적는다
+        s.시작, s.쉼, s.떠난 = {}, {}, {}      # {교재 장: 그 장의 실습을 시작한 때 · 쉬기 시작한 때 · 첫 화면으로 나온 때}
+        s.붙음, s.하던, s.크게, s.어긋난 = None, None, False, 0      # 붙어서 차지한 자리 · 「막히면」을 보기 전의 장면 · 사진을 크게 띄웠나 · 자리가 틀어진 채 지난 횟수
         try:
             s.기억.update(json.loads(기억자리.read_text(encoding='utf-8')))
         except (OSError, ValueError):
@@ -185,7 +224,8 @@ class 대본창(tk.Tk):
         s.그림들 = []
         s.짓기()
         s.사진창짓기()
-        s.빔 = 빔(s)
+        s.빔, s.붙는일 = 빔(s), 붙기()
+        s.붙이기(s.기억['붙임'])
         s.키 = 키듣기()
         s.키.start()
         s.키.준비.wait(2)
@@ -213,6 +253,40 @@ class 대본창(tk.Tk):
     def 빔쪽(s):
         return next((x for x in 화면들() if x != s.내), None)
 
+    def 볼곳(s):
+        """빔에 비출 자리 — 떠 있으면 내 화면 전부, 붙어 있으면 대본과 작업 표시줄을 뺀 나머지."""
+        if not s.붙음:
+            return s.내
+        (l, _, r, _), (a, t, c, b) = s.내, s.붙음
+        return (c, t, r, b) if s.기억['붙임'] == '왼쪽' else (l, t, a, b)
+
+    def 붙이기(s, 쪽):
+        """화면 한쪽에 붙거나(왼쪽 · 오른쪽) 떼어 띄운다(None)."""
+        s.기억['붙임'], s.크게 = 쪽, False
+        if 쪽:
+            반 = (s.내[2] - s.내[0]) // 2
+            s.붙음 = l, t, r, b = s.붙는일.붙이기(겉창(s), s.내, 쪽, min(반, max(s.px(400), s.px(s.기억['폭']))))
+            s.geometry(f'{r - l}x{b - t}+{l}+{t}')
+        elif s.붙음:
+            s.붙는일.떼기()
+            s.붙음 = None
+            s.update_idletasks()
+            W, H = (s.px(n) for n in s.기억['크기'])
+            x, y = s.기억['자리'] or (s.일터[0] + s.px(10), s.일터[3] - H - s.px(10))
+            s.놓기(s, x, y, W, H)
+        s.붙임단추.configure(text='띄우기' if 쪽 else '붙이기')
+        s.손잡이.pack_forget()
+        s.손잡이.configure(text='◣' if 쪽 == '오른쪽' else '◢', cursor='sb_h_double_arrow' if 쪽 else 'size_nw_se')
+        s.손잡이.pack(side='left' if 쪽 == '오른쪽' else 'right')
+        if s.원함 and s.빔.켜짐:
+            s.빔켜기()
+
+    def 붙임바꾸기(s):
+        s.붙이기(None if s.붙음 else s.기억.get('붙던쪽', '오른쪽'))
+        s.사진보이기()
+        s.맞추기()
+        s.적어두기()
+
     def 복제막기(s):
         """복제로 바뀌면 대본을 먼저 숨기고, 확장으로 되돌린 뒤 다시 띄운다."""
         s.withdraw()
@@ -231,8 +305,14 @@ class 대본창(tk.Tk):
         """반 초마다: 내 화면의 크기가 바뀌었나, 빔이 빠지거나 새로 붙었나."""
         if s.내 not in 화면들():
             s.내, s.일터 = 화면(u.MonitorFromWindow(겉창(s), 2))
-            s.놓기(s, *s.자리(s))
             s.빔.끄기()
+            s.붙이기(s.기억['붙임']) if s.붙음 else s.놓기(s, *s.자리(s))
+        elif s.붙음:      # 화면을 꽂고 뽑으면 윈도우가 맡아 둔 자리를 잊기도 한다
+            일터 = 화면(u.MonitorFromWindow(겉창(s), 2))[1]
+            s.어긋난 = 0 if (일터[0] == s.붙음[2] if s.기억['붙임'] == '왼쪽' else 일터[2] == s.붙음[0]) else s.어긋난 + 1
+            if s.어긋난 == 4:
+                s.어긋난 = 0
+                s.붙이기(s.기억['붙임'])
         쪽 = s.빔쪽()
         if s.빔.켜짐 and 쪽 is None:
             s.빔.끄기()
@@ -248,7 +328,7 @@ class 대본창(tk.Tk):
     def 빔켜기(s):
         s.원함 = True
         쪽 = s.빔쪽()
-        if 쪽 and not s.빔.켜기(s.내, 쪽, [겉창(s), 겉창(s.사진창)]):
+        if 쪽 and not s.빔.켜기(s.볼곳(), 쪽, [겉창(s), 겉창(s.사진창)]):
             s.원함 = False
             s.알림('대본 창을 빼지 못해서 빔에 내보내지 않았습니다. 창을 껐다가 다시 켜 주세요.', 빨강)
         s.빔상태()
@@ -261,6 +341,18 @@ class 대본창(tk.Tk):
     def 빔상태(s):
         글, 색 = (('F7 빔 켜짐', 초록) if s.빔.켜짐 else ('빔 없음', 흐림) if s.빔쪽() is None else ('F7 빔 꺼짐', 흐림))
         s.빔글.configure(text=글, fg=색)
+        장 = 자료['실습'][s.i]['장'] if s.i is not None else None
+        때, 쉼 = s.시작.get(장), s.쉼.get(장)
+        s.시계.configure(text='' if 때 is None else f'{int(((쉼 or time.time()) - 때) // 60)}분째' + (' · 쉬는 중' if 쉼 else ''))
+
+    def 쉬기(s, 쉼):
+        """쉬는 동안은 몇 분째인지 세지 않는다. 다음 장면으로 가면 이어서 센다."""
+        장 = 자료['실습'][s.i]['장']
+        if 쉼 and 장 in s.시작:
+            s.쉼.setdefault(장, time.time())
+        elif 장 in s.쉼:
+            s.시작[장] += time.time() - s.쉼.pop(장)
+        s.빔상태()
 
     # 창 모양
     def 단추(s, 어디, 글, 할일, 크게=False, **더):
@@ -295,11 +387,19 @@ class 대본창(tk.Tk):
         작은.pack(fill='x')
         for 글, 할일 in (('목차', s.목차), ('사진', s.사진바꾸기), ('가이드', s.가이드), ('가−', lambda: s.글자(-1)), ('가+', lambda: s.글자(1))):
             s.단추(작은, 글, 할일).pack(side='left', padx=(0, s.px(5)))
-        s.손잡이 = tk.Label(작은, text='◢', bg=종이, fg=흐림, font=('Malgun Gothic', -s.px(14)), cursor='size_nw_se')
+        s.붙임단추 = s.단추(작은, '띄우기', s.붙임바꾸기)
+        s.붙임단추.pack(side='left')
+        상태 = tk.Frame(발, bg=종이)
+        상태.pack(fill='x')
+        s.손잡이 = tk.Label(상태, text='◢', bg=종이, fg=흐림, font=('Malgun Gothic', -s.px(14)))
         s.손잡이.pack(side='right')
-        s.빔글 = tk.Label(작은, bg=종이, font=('Malgun Gothic', -s.px(13), 'bold'), cursor='hand2')
-        s.빔글.pack(side='right', padx=s.px(4))
+        s.빔글 = tk.Label(상태, bg=종이, font=('Malgun Gothic', -s.px(13), 'bold'), cursor='hand2')
+        s.빔글.pack(side='right', padx=s.px(6))
         s.빔글.bind('<Button-1>', lambda e: s.눌림('빔'))
+        s.시계 = tk.Label(상태, bg=종이, fg=흐림, font=('Malgun Gothic', -s.px(13)), cursor='hand2')
+        s.시계.pack(side='right')
+        s.시계.bind('<Button-1>', lambda e: s.i is not None and s.쉬기(자료['실습'][s.i]['장'] not in s.쉼))
+        s.안사진 = tk.Frame(s, bg=종이, padx=s.px(8))      # 붙어 있을 때 사진이 들어가는 칸 — 글이 길면 비켜 준다
         s.글 = tk.Text(s, wrap='word', bg=종이, fg=글색, relief='flat', bd=0, highlightthickness=0, padx=s.px(16), pady=s.px(10), cursor='arrow', state='disabled', takefocus=0, width=1, height=1)
         s.글.pack(fill='both', expand=True)
         s.글.bind('<Button-1>', lambda e: 'break')
@@ -310,10 +410,24 @@ class 대본창(tk.Tk):
         for 손, 창 in ((s.제목, s), (s.셈, s)):
             s.끌기(손, 창)
         s.손잡이.bind('<Button-1>', lambda e: setattr(s, '잡음', (e.x_root - s.winfo_width(), e.y_root - s.winfo_height())))
-        s.손잡이.bind('<B1-Motion>', lambda e: s.놓기(s, *s.자리(s), max(s.px(380), e.x_root - s.잡음[0]), max(s.px(260), e.y_root - s.잡음[1])))
+        s.손잡이.bind('<B1-Motion>', s.크기끌기)
+        s.손잡이.bind('<ButtonRelease-1>', s.크기놓기)
         W, H = (s.px(n) for n in s.기억['크기'])
         x, y = s.기억['자리'] or (s.일터[0] + s.px(10), s.일터[3] - H - s.px(10))
         s.놓기(s, x, y, W, H)
+
+    def 크기끌기(s, e):
+        if not s.붙음:
+            s.놓기(s, *s.자리(s), max(s.px(380), e.x_root - s.잡음[0]), max(s.px(260), e.y_root - s.잡음[1]))
+
+    def 크기놓기(s, e):
+        """붙어 있을 때는 손을 뗀 자리까지 칸을 넓히거나 좁힌다."""
+        if s.붙음:
+            s.기억['폭'] = round((e.x_root - s.내[0] if s.기억['붙임'] == '왼쪽' else s.내[2] - e.x_root) / s.배)
+            s.기억['폭'] = max(400, min(700, s.기억['폭']))
+            s.붙이기(s.기억['붙임'])
+        s.맞추기()
+        s.적어두기()
 
     def 사진창짓기(s):
         s.사진창 = c = tk.Toplevel(s, bg=파랑, padx=2, pady=2)
@@ -332,20 +446,29 @@ class 대본창(tk.Tk):
         s.사진판.pack()
 
     def 끌기(s, 손, 창):
+        def 움직임(e):
+            if 창 is s and s.붙음:      # 붙은 채로 끌면, 화면 가운데를 넘어갈 때 반대쪽에 붙는다
+                쪽 = '왼쪽' if e.x_root < (s.내[0] + s.내[2]) // 2 else '오른쪽'
+                if 쪽 != s.기억['붙임']:
+                    s.기억['붙던쪽'] = 쪽
+                    s.붙이기(쪽)
+            else:
+                s.놓기(창, e.x_root - s.잡음[0], e.y_root - s.잡음[1])
         손.bind('<Button-1>', lambda e: setattr(s, '잡음', (e.x_root - 창.winfo_x(), e.y_root - 창.winfo_y())))
-        손.bind('<B1-Motion>', lambda e: s.놓기(창, e.x_root - s.잡음[0], e.y_root - s.잡음[1]))
+        손.bind('<B1-Motion>', 움직임)
 
     def 폭바뀜(s, e):
         if (e.width, e.height) != s.폭:
             s.폭 = (e.width, e.height)
-            s.after_idle(s.맞추기)
+            if not s.맞추는중:
+                s.after_idle(s.글맞추기)
 
     def 자리(s, 창):
         return 창.winfo_x(), 창.winfo_y()
 
     def 놓기(s, 창, x, y, W=None, H=None):
         """창은 내 화면 밖으로 나가지 않는다 — 빔 쪽으로 끌려가면 학생에게 보인다."""
-        l, t, r, b = s.일터
+        l, t, r, b = s.일터 if 창 is s or not s.붙음 else s.볼곳()
         w0, h0 = W or 창.winfo_width(), H or 창.winfo_height()
         w0, h0 = min(w0, r - l), min(h0, b - t)
         x, y = max(l, min(x, r - w0)), max(t, min(y, b - h0))
@@ -360,10 +483,13 @@ class 대본창(tk.Tk):
                 '긴명령': dict(font=('Consolas', -round(n * .82), 'bold'), foreground=글색, background='white', lmargin1=s.px(24), lmargin2=s.px(24)),
                 '말': dict(font=(f, -n), spacing1=round(n * .5), spacing2=round(n * .28), spacing3=round(n * .2)),
                 '굵게': dict(font=(f, -n, 'bold'), background=형광),
+                '소리': dict(font=(f, -round(n * .62)), foreground=흐림, background=종이),
                 '작게': dict(font=(f, -round(n * .8)), foreground=흐림, spacing1=s.px(6)),
                 '누름': dict(font=(f, -round(n * .95), 'bold'), foreground=파랑, spacing1=round(n * .5), spacing3=s.px(2)),
                 '풀이': dict(font=(f, -round(n * .88)), foreground=글색, spacing1=s.px(3), spacing2=s.px(4), lmargin1=s.px(2), lmargin2=s.px(2)),
                 '줄': dict(font=(f, -round(n * .85)), foreground=글색, spacing1=s.px(5), lmargin1=s.px(4), lmargin2=s.px(28))}.items():
+            if 값['font'] not in s.글꼴들:      # 쓰는 데가 없어진 글꼴은 버려져 장면을 넘길 때마다 새로 만든다 — 이름표 하나에 걸어 둔다
+                s.글꼴들[값['font']] = tk.Label(s, font=값['font'])
             s.글.tag_configure(이름, **값)
         s.글.configure(font=(f, -n))
 
@@ -372,21 +498,66 @@ class 대본창(tk.Tk):
         s.맞추기()
 
     def 맞추기(s):
-        """한 장면이 창에 다 보이게 글자를 조금 줄인다. 그래도 넘치면 F9가 먼저 아래로 내린다."""
+        """붙어 있으면 사진을 아래 칸에 넣는다. 글이 다 안 들어가면 사진을 하나씩 뺀다 — 글이 먼저다."""
+        s.맞추는중 = True
+        try:
+            s.칸나누기()
+        finally:
+            s.맞추는중 = False
+
+    def 칸나누기(s):
+        s.안사진.pack_forget()
+        그림 = s.안그림() if s.붙음 and s.기억['사진'] and s.i is not None and not s.목차중 else []
+        while 그림:
+            for x in s.안사진.winfo_children():
+                x.destroy()
+            for g, 설명 in 그림:
+                for x in (tk.Label(s.안사진, image=g, bg=종이, bd=0, cursor='hand2'), tk.Label(s.안사진, text=설명, bg=종이, fg=흐림, wraplength=s.winfo_width() - s.px(24), justify='left', font=('Malgun Gothic', -s.px(12)))):
+                    x.pack(anchor='w')
+                    x.bind('<Button-1>', lambda e: s.사진바꾸기())
+            s.안사진.pack(side='bottom', fill='x', before=s.글)
+            if s.글맞추기():
+                return
+            그림 = 그림[:-1]
+            s.안사진.pack_forget()
+        s.글맞추기()
+
+    def 글맞추기(s, 끝=None):
+        """한 장면이 창에 다 보이게 글자를 조금 줄인다. 그래도 넘치면 F9가 먼저 아래로 내린다. 다 들어가면 참."""
         표 = s.i is not None and not s.목차중 and 자료['실습'][s.i]['장면'][s.j]['막힘']
-        for 줄임 in range(0, 1 if s.i is None or s.목차중 else s.px(7 if 표 else 5) + 1):
+        끝 = 끝 if 끝 is not None else 0 if s.i is None or s.목차중 else s.px(7 if 표 else 5)
+        다 = False
+        s.update_idletasks()      # 사진이 들고 난 칸의 높이가 여기서 정해진다. 글자 크기마다 다시 그리지는 않는다 — 한 번 그리는 데 100ms가 넘어 F9가 굼떠진다
+        for 줄임 in range(0, 끝 + 1):
             s.글꼴(줄임)
-            s.글.update_idletasks()
-            if s.글.yview()[1] >= .999:
+            s.tk.call(s.글._w, 'count', '-update', '-ypixels', '1.0', 'end')      # 줄 높이를 다 잰 뒤에 묻는다 — 안 재고 물으면 어림한 값이 온다
+            다 = s.글.yview()[1] >= .999
+            if 다:
                 break
         else:
             s.글꼴()
-        자리들 = s.글.tag_ranges('굵게')      # 줄이 바뀌는 빈칸까지 형광이 번지면 줄 끝까지 칠해진다
+        자리들, 줄끝 = s.글.tag_ranges('굵게'), []      # 줄이 바뀌는 빈칸까지 형광이 번지면 줄 끝까지 칠해진다
         for a, b in zip(자리들[::2], 자리들[1::2]):
             for n, c in enumerate(s.글.get(a, b)):
                 x = f'{a}+{n}c'
-                if c == ' ' and s.글.count(x, x + '+1c', 'displaylines'):
-                    s.글.tag_remove('굵게', x)
+                앞, 뒤 = (s.글.bbox(x), s.글.bbox(x + '+1c')) if c == ' ' else (None, None)
+                if 앞 and 뒤 and 뒤[1] - 앞[1] > 앞[3] // 2:
+                    줄끝.append(x)
+        for x in 줄끝:
+            s.글.tag_remove('굵게', x)
+        return 다
+
+    def 안그림(s):
+        """[(그림, 설명)] — 칸보다 넓으면 줄인다(만들 때의 화면 배율과 다른 PC)."""
+        칸, 답 = s.winfo_width() - s.px(20), []
+        for 표, 설명 in 자료['실습'][s.i]['장면'][s.j]['사진']:
+            g = tk.PhotoImage(master=s, data=b64decode(자료['작은사진'][표]))
+            for 위, 아래 in ((1, 1), (9, 10), (4, 5), (3, 4), (2, 3), (1, 2)):
+                if g.width() * 위 / 아래 <= 칸:
+                    break
+            답.append((g if 위 == 아래 else g.zoom(위).subsample(아래), 설명))
+        s.작은그림들 = [g for g, _ in 답]
+        return 답
 
     def 나타내기(s):
         if s.감춤:
@@ -401,7 +572,7 @@ class 대본창(tk.Tk):
         s.셈.configure(text=셈)
         s.참고.pack_forget()
         if 참고:
-            s.참고.configure(text=참고)
+            s.참고.configure(text=참고, wraplength=s.winfo_width() - s.px(40), justify='left')
             s.참고.pack(fill='x', before=s.발)
         for t in s.글.tag_names():
             if t.startswith('가기'):
@@ -427,58 +598,88 @@ class 대본창(tk.Tk):
 
     def 처음(s):
         """실습을 고르는 첫 화면. 빔에는 아무것도 내보내지 않는다."""
-        s.i, s.목차중 = None, False
+        if s.i is not None and 자료['실습'][s.i]['장'] is not None:
+            s.떠난[자료['실습'][s.i]['장']] = time.time()
+        s.i, s.목차중, s.크게 = None, False, False
         s.빔끄기()
         s.사진창.withdraw()
         s.복사단추.pack_forget()
         s.쓰기(자료['제목'])
-        다음것 = s.기억['실습']
+        다음것 = s.차례()
         for n, 실습 in enumerate(자료['실습']):
             표 = '▶ ' if n == 다음것 else '     '
             s.누를줄(f'{표}{실습["이름"]}', lambda n=n: s.열기(n), '누름')
             s.글.insert('end', '        ' + 실습['안내'] + '\n', '작게')
-        s.글.insert('end', '\nF9를 누르면 ▶ 표시가 있는 것부터 시작합니다. 실습을 시작하면 빔에 내 화면이 나가고, 이 창은 빔에 나가지 않습니다.', '작게')
+        s.글.insert('end', '\nF9를 누르면 ▶ 표시가 있는 것부터 시작합니다. 파란 글은 하고, 검은 글은 그대로 읽으면 됩니다.', '작게')
+        s.글.insert('end', '\n실습을 시작하면 빔에 내 화면이 나갑니다. 이 창은 빔에 나가지 않습니다.', '작게')
+        s.글.insert('end', '\n맨 위 남색 줄을 반대쪽으로 끌면 그쪽에 붙고, 「띄우기」를 누르면 떠 있는 창이 됩니다.', '작게')
+        s.글.insert('end', '\n실습을 하는 동안 아래쪽에 몇 분째인지 나옵니다. 쉴 때 그 글자를 누르면 멈추고, F9를 누르면 이어서 셉니다.', '작게')
         s.글.insert('end', '\n키를 눌러도 가만히 있으면 Fn 키와 함께 누르세요.', '작게')
         if s.키.못쓰는것:
             s.글.insert('end', f'\n{", ".join(s.키.못쓰는것)} 키는 다른 프로그램이 쓰고 있어서 아래 단추를 누르셔야 합니다.', '작게')
         s.다씀()
         s.빔상태()
 
+    def 차례(s, n=None):
+        """다음에 할 실습. n을 주면 적어 둔다."""
+        끝 = len(자료['실습']) - 1
+        if n is not None:
+            s.기억['어디까지'][자료['제목']] = min(n, 끝)
+        return min(s.기억['어디까지'].get(자료['제목'], 0), 끝)
+
     def 열기(s, n, j=0):
-        s.i, s.기억['실습'] = n, n
+        s.i, s.하던 = s.차례(n), None
         if 자료['실습'][n]['빔']:
+            장 = 자료['실습'][n]['장']
+            if j == 0 and time.time() - s.떠난.pop(장, time.time()) > 180:      # 수업 전에 열어 보고 나온 것이다 — 처음부터 다시 센다
+                s.시작.pop(장, None)
+                s.쉼.pop(장, None)
+            s.시작.setdefault(장, time.time())
             s.빔켜기()
         else:
             s.빔끄기()
         s.장면(j)
 
+    def 할줄(s, 앞글, 명령):
+        """내가 할 일 한 줄 — 읽을 말과 색으로 갈린다."""
+        s.글.insert('end', '▸ ' + 앞글 + ('\n' if len(명령) > 20 else ''), '할일')
+        s.글.insert('end', 명령, ('할일', '긴명령' if len(명령) > 20 else '명령'))
+        s.글.insert('end', '\n', '할일')
+
     def 장면(s, j):
         실습 = 자료['실습'][s.i]
-        s.j, s.목차중 = j, False
+        s.j, s.목차중, s.크게 = j, False, False
         장 = 실습['장면'][j]
         s.복사차례 = 0
         s.참고.configure(fg='#7a4b00', bg='#fff3d6')
         s.쓰기(장['제목'], f'{j + 1} / {len(실습["장면"])}', 장['참고'])
-        for 앞글, 명령 in 장['할일']:
-            s.글.insert('end', '▸ ' + 앞글 + ('\n' if len(명령) > 20 else ''), '할일')
-            s.글.insert('end', 명령, ('할일', '긴명령' if len(명령) > 20 else '명령'))
-            s.글.insert('end', '\n', '할일')
+        if 장['막힘'] and s.하던 is not None:
+            s.누를줄('◀ F8 하던 장면으로 돌아가기', s.이전, '줄')
+        for 할것 in 장['할일']:
+            s.할줄(*할것)
         if 장['갈곳'] is not None and not 장['정리로']:
             s.누를줄('▶ 추가 단계부터 하기', lambda: s.장면(장['갈곳']), '누름')
         for 문단 in 장['말']:
+            if isinstance(문단, list):
+                s.할줄(*문단[1:])
+                continue
             for n, 조각 in enumerate(문단.split('**')):
-                s.글.insert('end', 조각, ('말', '굵게') if n % 2 else '말')
+                for m, t in enumerate(re.split('⟦(.+?)⟧', 조각)):      # ⟦…⟧는 영어 이름을 읽는 소리
+                    s.글.insert('end', t, ('말', '소리') if m % 2 else ('말', '굵게') if n % 2 else '말')
             s.글.insert('end', '\n', '말')
         for 무엇, 어떻게 in 장['막힘']:
             s.글.insert('end', 무엇 + '\n', '누름')
             s.글.insert('end', 어떻게 + '\n', '풀이')
         if 장['끝']:
-            s.글.insert('end', '\nF9를 누르면 빔이 교재 화면으로 돌아갑니다.\n', '작게')
+            s.글.insert('end', '\nF9를 누르면 빔에서 내 화면이 빠집니다. 이론 강사에게 자리를 넘기고, 빔 선을 옮겨 꽂았으면 돌려줍니다.\n', '작게')
+        if 장['이어서']:
+            s.글.insert('end', f'\nF9를 누르면 바로 {자료["실습"][s.i + 1]["이름"]}로 이어집니다. ' + ('빔은 켜져 있습니다.' if 실습['빔'] else '옆 모니터가 빔처럼 바뀝니다.') + '\n', '작게')
         if 장['정리로']:
             s.글.insert('end', '\nF9를 누르면 정리 장으로 돌아갑니다.\n', '작게')
         s.다씀()
         s.복사글()
         s.사진보이기()
+        s.쉬기(장['쉼'])
         s.적어두기()
 
     def 목차(s):
@@ -487,6 +688,8 @@ class 대본창(tk.Tk):
         if s.목차중:
             return s.장면(s.j)
         실습 = 자료['실습'][s.i]
+        if not 실습['장면'][s.j]['막힘']:
+            s.하던 = s.j
         s.목차중 = True
         s.복사단추.pack_forget()
         s.쓰기(실습['이름'])
@@ -500,7 +703,7 @@ class 대본창(tk.Tk):
 
     def 다음(s):
         if s.i is None:
-            return None if s.복제중 else s.열기(min(s.기억['실습'], len(자료['실습']) - 1))
+            return None if s.복제중 else s.열기(s.차례())
         if s.목차중:
             return s.장면(s.j)
         if s.글.yview()[1] < .999:      # 아직 안 보인 글이 있으면 먼저 내린다
@@ -508,8 +711,12 @@ class 대본창(tk.Tk):
         장면들 = 자료['실습'][s.i]['장면']
         if 장면들[s.j]['정리로']:
             return s.장면(장면들[s.j]['갈곳'])
+        if 장면들[s.j]['이어서']:
+            return s.열기(s.i + 1)
+        if 장면들[s.j]['막힘'] and s.하던 is not None and s.j + 1 >= len(장면들):
+            return s.장면(s.하던)
         if 장면들[s.j]['끝'] or s.j + 1 >= len(장면들):
-            s.기억['실습'] = min(s.i + 1, len(자료['실습']) - 1)
+            s.차례(s.i + 1 if s.i + 1 < len(자료['실습']) else 1)      # 다 보았으면 다음은 수업 날의 첫 실습이다
             return s.처음()
         s.장면(s.j + 1)
 
@@ -520,8 +727,11 @@ class 대본창(tk.Tk):
             return s.장면(s.j)
         if s.글.yview()[0] > .001:
             return s.글.yview_scroll(-1, 'pages')
+        if 자료['실습'][s.i]['장면'][s.j]['막힘'] and s.하던 is not None:
+            return s.장면(s.하던)
         if s.j == 0:
-            return s.처음()
+            앞 = next((j for j, x in enumerate(자료['실습'][s.i - 1]['장면']) if x['이어서']), None) if s.i else None      # 앞 실습에서 이어받았으면 그 끝으로
+            return s.처음() if 앞 is None else s.열기(s.i - 1, 앞)
         s.장면(s.j - 1)
 
     # 복사 · 사진 · 가이드
@@ -546,17 +756,23 @@ class 대본창(tk.Tk):
         s.after(1500, lambda j=(s.i, s.j): j == (s.i, s.j) and not s.목차중 and s.복사글())
 
     def 가이드(s):
-        if s.i is not None and 자료['실습'][s.i]['주소']:
-            webbrowser.open(자료['실습'][s.i]['주소'] + 자료['실습'][s.i]['장면'][s.j]['앵커'])
+        if s.i is not None:
+            실습, 장 = 자료['실습'][s.i], 자료['실습'][s.i]['장면'][s.j]
+            if 장['주소'] or 실습['주소']:
+                webbrowser.open(장['주소'] or 실습['주소'] + 장['앵커'])
 
     def 사진바꾸기(s):
-        s.기억['사진'] = not s.기억['사진']
+        """떠 있을 때는 사진을 켜고 끈다. 붙어 있을 때는 큰 사진을 띄웠다 닫는다."""
+        if s.붙음:
+            s.크게 = not s.크게
+        else:
+            s.기억['사진'] = not s.기억['사진']
         s.사진보이기()
         s.적어두기()
 
     def 사진보이기(s):
         사진들 = 자료['실습'][s.i]['장면'][s.j]['사진'] if s.i is not None else []
-        if s.감춤 or not s.기억['사진'] or not 사진들:
+        if s.감춤 or not 사진들 or not (s.크게 if s.붙음 else s.기억['사진']):
             return s.사진창.withdraw()
         for x in s.사진판.winfo_children():
             x.destroy()
@@ -568,7 +784,7 @@ class 대본창(tk.Tk):
             tk.Label(s.사진판, image=g, bg='white', bd=0).pack()
         s.사진창.update_idletasks()
         W, H = s.사진창.winfo_reqwidth(), s.사진창.winfo_reqheight()
-        x, y = s.기억['사진자리'] or (s.일터[2] - W - s.px(10), s.일터[1] + s.px(50))      # Codex 대화의 위쪽 — 지난 글이라 덜 본다
+        x, y = (s.기억['사진자리'] if not s.붙음 else None) or (s.볼곳()[2] - W - s.px(10), s.일터[1] + s.px(50))      # Codex 대화의 위쪽 — 지난 글이라 덜 본다
         s.놓기(s.사진창, x, y, W, H)
         if not s.사진창.winfo_viewable():      # 이미 떠 있으면 다시 띄우지 않는다 — 띄울 때마다 커서가 온다
             s.사진창.deiconify()
@@ -601,7 +817,8 @@ class 대본창(tk.Tk):
     def 돌기(s):
         try:
             s.한바퀴()
-        finally:      # 다 돈 뒤에 다음을 건다 — 비추는 데 한 화면(16ms)이 걸려, 먼저 걸어 두면 쉴 틈이 없어 창이 그려지지 않는다
+        finally:      # 비추는 데 한 화면(16ms)이 넘게 걸리면 쉴 틈이 없어 이 창의 글이 그려지지 않는다 — 돌 때마다 밀린 그리기를 먼저 하고, 다음은 다 돈 뒤에 건다
+            s.update_idletasks()
             s.after(12, s.돌기)
 
     def 한바퀴(s):
@@ -621,16 +838,16 @@ class 대본창(tk.Tk):
             s.살피기()
 
     def 적어두기(s):
-        s.기억['크기'] = [round(s.winfo_width() / s.배), round(s.winfo_height() / s.배)] if s.winfo_viewable() else s.기억['크기']
-        if s.winfo_viewable():
-            s.기억['자리'] = list(s.자리(s))
-        if s.사진창.winfo_viewable():
+        if not s.붙음 and s.winfo_viewable():
+            s.기억['크기'], s.기억['자리'] = [round(s.winfo_width() / s.배), round(s.winfo_height() / s.배)], list(s.자리(s))
+        if not s.붙음 and s.사진창.winfo_viewable():
             s.기억['사진자리'] = list(s.자리(s.사진창))
         기억자리.write_text(json.dumps(s.기억, ensure_ascii=False), encoding='utf-8')
 
     def 끝내기(s):
         s.적어두기()
         s.빔.끄기()
+        s.붙는일.떼기()
         돋.MagUninitialize()
         if s.되돌릴:
             화면바꾸기(s.되돌릴)
@@ -648,6 +865,8 @@ class 대본창(tk.Tk):
 
 def 준비():
     u.SetProcessDpiAwarenessContext(ctypes.c_void_p(-4))
+    k.GetCurrentProcess.restype, k.SetPriorityClass.argtypes = w.HANDLE, [w.HANDLE, w.DWORD]
+    k.SetPriorityClass(k.GetCurrentProcess(), 0x8000)      # Docker나 Codex가 바쁠 때도 F9가 바로 먹게 한 단계 먼저 일한다
 
 
 if __name__ == '__main__':
@@ -655,7 +874,7 @@ if __name__ == '__main__':
         준비()
         하나 = k.CreateMutexW(None, False, '현장실습대본창')
         if k.GetLastError() == 183:
-            messagebox.showinfo('이미 켜져 있습니다', '대본 창이 벌써 켜져 있습니다. 안 보이면 F10을 눌러 보세요.')
+            messagebox.showinfo('이미 켜져 있습니다', '대본 창이 벌써 켜져 있습니다. 안 보이면 F10을 눌러 보세요.\n다른 회의 대본 창이 켜져 있으면 그 창의 ✕를 누르고 다시 켜 주세요.')
             sys.exit(0)
         대본창().mainloop()
     except Exception:      # 파이썬 창 없이 돌아가므로, 켜지지 못한 까닭을 창으로 보인다

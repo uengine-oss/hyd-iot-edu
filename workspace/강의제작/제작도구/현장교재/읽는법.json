@@ -1,0 +1,24 @@
+{
+ "처음만": {
+  "Codex": "코덱스", "LLM": "엘엘엠", "VS Code": "브이에스 코드", "DB": "디비", "SOP": "에스오피", "Docker Desktop": "도커 데스크톱", "Ctrl": "컨트롤", "app": "앱", "data": "데이터"
+ },
+ "자리마다": {
+  "LLM_API_KEY": "엘엘엠 에이피아이 키", "(키검사)": "키검사: 허용 — 키 값이 아니라 그 이름을 읽는 소리다",
+  "python": "파이썬", "utils": "유틸스", "run.py": "런 점 파이", "db": "디비", "draft": "드래프트", "test": "테스트", "load": "로드", "ask": "애스크", "add": "애드", "pick": "픽", "link": "링크", "show": "쇼", "sources": "소시스", "chunks": "청크스", "extract": "엑스트랙트", "reextract": "리엑스트랙트", "diff": "디프", "changed": "체인지드", "clear": "클리어",
+  "features": "피처스", "output": "아웃풋", "extra": "엑스트라", "model": "모델", "manuals": "매뉴얼스", "extracted": "엑스트랙티드",
+  "ontology-lab": "온톨로지 랩", "graph-lab": "그래프 랩", "judgement-lab": "저지먼트 랩", "ingest-extract-lab": "인제스트 엑스트랙트 랩", "ingest-load-lab": "인제스트 로드 랩", "ingest-update-lab": "인제스트 업데이트 랩",
+  "questions.md": "퀘스천스 엠디", "criteria.md": "크라이티어리아 엠디", "maintenance_request.md": "메인터넌스 리퀘스트 엠디", "draft_schema.py": "드래프트 스키마 파이", "judge.py": "저지 파이", "questions.cypher": "퀘스천스 사이퍼", "result.html": "리절트 에이치티엠엘",
+  "expected.csv": "익스펙티드 시에스브이", "compare_measures.csv": "컴페어 메저스 시에스브이", "mapping.csv": "매핑 시에스브이", "expected_cases.csv": "익스펙티드 케이시스 시에스브이", "expected_answers.csv": "익스펙티드 앤서스 시에스브이", "sop_table.csv": "에스오피 테이블 시에스브이", "session3_sop_table.csv": "세션 스리 에스오피 테이블 시에스브이", "sop_rows.csv": "에스오피 로스 시에스브이", "decisions.csv": "디시전스 시에스브이", "rules.csv": "룰스 시에스브이",
+  ".env": "점 이엔브이", ".env.example": "점 이엔브이 점 이그잼플", ".example": "점 이그잼플", "API": "에이피아이", "copy": "카피", "http": "에이치티티피",
+  "Manage": "매니지", "Trust": "트러스트", "Allow once": "얼라우 원스", "Engine running": "엔진 러닝", "Connect": "커넥트", "Dismiss": "디스미스", "Run": "런", "Neo4j Browser": "네오포제이 브라우저", "Neo4j": "네오포제이", "Cypher": "사이퍼",
+  "Equipment": "이큅먼트", "Component": "컴포넌트", "Sensor": "센서", "SparePart": "스페어파트", "Asset": "애셋", "Model": "모델", "Part": "파트", "Skill": "스킬", "Step": "스텝",
+  "HAS_COMPONENT": "해즈 컴포넌트", "HAS_SENSOR": "해즈 센서", "MOUNTED_ON": "마운티드 온", "MONITORED_BY": "모니터드 바이", "Component.id": "컴포넌트 아이디", "Component.system": "컴포넌트 시스템", "system": "시스템", "name": "네임", "value": "밸류",
+  "request": "리퀘스트", "reply": "리플라이", "judge": "저지", "rules": "룰스",
+  "CREATE CONSTRAINT": "크리에이트 컨스트레인트", "UNWIND": "언와인드", "MERGE": "머지", "SET": "셋", "MATCH": "매치", "WHERE": "웨어", "IS NOT NULL": "이즈 낫 널", "NULL": "널", "NOT": "낫",
+  "DMN": "디엠엔", "Hit Policy": "히트 폴리시", "Priority": "프라이오리티", "Collect": "컬렉트", "BSC": "비에스시", "What-if": "왓이프",
+  "P-PMP-SEAL-HT": "피 피엠피 씰 에이치티", "draft.py": "드래프트 파이", "new_unit": "뉴 유닛", "Nodes": "노즈", "Relationships": "릴레이션십스", "Sensor.id": "센서 아이디", "load.cypher": "로드 사이퍼", "id": "아이디", "USES_PART": "유지즈 파트", "components.csv": "컴포넌츠 시에스브이", "equipment.csv": "이큅먼트 시에스브이", "sensors.csv": "센서스 시에스브이", "business_values.csv": "비즈니스 밸류스 시에스브이", "SOP-COOL-13": "에스오피 쿨 십삼", "extra/next_alarm": "엑스트라 넥스트 알람", "next_alarm": "넥스트 알람", "alarm_case.json": "알람 케이스 제이슨", "HYD-02": "에이치와이디 공이", "HYD-03": "에이치와이디 공삼", "HYD-04": "에이치와이디 공사",
+  "TS1": "티에스원", "P-FAN-BRG": "피 팬 비알지", "HT": "에이치티", "HYD-01": "에이치와이디 공일", "HYD-08": "에이치와이디 공팔", "Alt": "알트", "FailureMode": "페일류어 모드", "HM-8": "에이치엠 팔", "HX-45": "에이치엑스 사십오", "HPP-45A": "에이치피피 사십오 에이", "HPP-45B": "에이치피피 사십오 비", "hm8": "에이치엠 팔", "r2": "알 투", "pm02": "피엠 공이",
+  "SOP-COOL-11": "에스오피 쿨 십일", "SOP-COOL-12": "에스오피 쿨 십이", "SOP-COOL-14": "에스오피 쿨 십사", "SOP-PM-23": "에스오피 피엠 이십삼", "LOCAL": "로컬"
+ },
+ "그냥 읽음": ["AI", "F5", "F9", "PC", "Esc", "OK"]
+}
