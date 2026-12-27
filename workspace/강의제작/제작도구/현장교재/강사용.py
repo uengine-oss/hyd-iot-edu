@@ -1,4 +1,4 @@
-"""강사가 현장 수업에서 노트북에 띄우는 한 페이지 — 장 그림과 할 말이 차례로 나오고, 실습 차례에는 가이드의 그 단계와 클래스룸 게시물을 바로 연다.
+"""강사가 현장 수업에서 노트북에 띄우는 한 페이지 — 장 그림과 할 말이 차례로 나오고, 실습 차례에는 가이드의 그 단계를 바로 열고 실습자료 · 완성본을 바로 받는다.
 쓰는 법: <py> 강사용.py <나갈.html> <벌> <그림 폴더(wNN.png)> <통합반|실전반> <현장 회>
 가이드의 준비물 · 단계 이름은 학생이 보는 웹 가이드에서 그때 읽어 온다(실전반은 추가 단계까지 이은 -plus 쪽이 있으면 그쪽).
 클래스룸 주소가 들어가니 나온 파일은 저장소에 두지 않는다(작업/_로컬/현장강의/). 그림이 파일 안에 있어 한 파일만 옮기면 다른 PC에서도 열린다."""
@@ -58,6 +58,38 @@ def 가이드(번호, 반):
     return 웹 + 쪽, 글만(re.search(r'(?s)<h1>(.*?)</h1>', s)[1]), 글만(준비[1]), 장들
 
 
+def 파일주소(반, 종류, 번호):
+    """누르면 바로 받아지는 드라이브 주소. 파일 번호는 올린 날 적어 둔 `작업/_로컬/배포/드라이브_*.json`에서 찾고, 그 반만 받는 파일이 없으면 두 반이 같이 쓰는 통합반 파일이다."""
+    표 = {}
+
+    def 펴기(d, 앞):
+        for k, v in d.items():
+            펴기(v, f'{앞}{k}/') if isinstance(v, dict) else 표.update({f'{앞}{k}': v})
+    for p in sorted((ROOT / '작업/_로컬/배포').glob('드라이브_*.json')):
+        펴기(json.loads(p.read_text(encoding='utf-8')), '')
+    for b in dict.fromkeys((반, '통합반')):
+        맞 = {v for k, v in 표.items() if k.startswith(b + '/') and k.rsplit('/', 1)[-1].startswith(f'{종류} · {번호} 실습')}
+        if len(맞) == 1:
+            return 'https://drive.google.com/uc?export=download&id=' + 맞.pop()
+        if 맞:
+            raise SystemExit(f'멈춤: {b} {종류} {번호}의 파일이 둘 이상이다 — 작업/_로컬/배포/드라이브_*.json을 본다')
+    return None
+
+
+def 단추들(장, 반):
+    """실습 장 하나의 단추 [(글, 주소, 가이드인가)] — 교재와 강사용 페이지가 같은 말을 쓴다. 자료 번호는 원고의 「자료」가 정한다(앞 실습의 폴더를 이어 쓰는 실습은 비운다)."""
+    자료, 줄 = re.findall(r'\d+-\d+', 장['자료']), []
+    번호들 = re.findall(r'\d+-\d+', 장['가이드'])
+    for b in 번호들:
+        줄.append((f'{b} 가이드 열기', 가이드(b, 반)[0], True))
+        for z in 자료 if len(번호들) == 1 else [x for x in 자료 if x == b]:
+            주소 = 파일주소(반, '실습자료', z)
+            if not 주소:
+                raise SystemExit(f'멈춤: {반} 실습자료 {z}의 드라이브 번호가 없다')
+            줄.append((f'{z} 실습자료 받기', 주소, False))
+    return 줄
+
+
 def 그림(p):
     b = io.BytesIO()
     im = Image.open(p).convert('RGB')
@@ -66,15 +98,14 @@ def 그림(p):
     return 'data:image/jpeg;base64,' + base64.b64encode(b.getvalue()).decode()
 
 
-def 실습칸(번호, 반, 주소표):
+def 실습칸(번호, 반, 단추):
     주소, 제목, 준비, 장들 = 가이드(번호, 반)
-    if 번호 not in 주소표[반]['videos']:
-        raise SystemExit(f'멈춤: 클래스룸 주소표의 {반}에 {번호}가 없다')
-    클 = f'https://classroom.google.com/c/{주소표[반]["course"]}/m/{주소표[반]["videos"][번호]}/details'
+    완성 = 파일주소(반, '완성본', 번호)
+    단추 = 단추 + ([(f'{번호} 완성본 받기', 완성, False)] if 완성 else [])
     e = html.escape
     단계 = ''.join(f'<h4>{e(장)}</h4><ol>' + ''.join(f'<li value="{n}"><a href="{주소}#{a}" target="_blank" rel="noopener">{e(이름)}</a></li>' for n, a, 이름 in 줄) + '</ol>' for 장, 줄 in 장들)
-    return (f'<div class="lab"><h3>{번호} 실습 · {e(제목)}</h3><p class="go"><a class="main" href="{주소}" target="_blank" rel="noopener">가이드 열기</a>'
-            f'<a href="{클}" target="_blank" rel="noopener">클래스룸 {번호} (실습자료 · 완성본)</a></p><p><b>준비물</b> {e(준비)}</p>'
+    return (f'<div class="lab"><h3>{번호} 실습 · {e(제목)}</h3><p class="go">'
+            + ''.join(f'<a{" class=main" if 큰 else ""} href="{u}" target="_blank" rel="noopener">{e(글)}</a>' for 글, u, 큰 in 단추) + f'</p><p><b>준비물</b> {e(준비)}</p>'
             f'<div class="steps">{단계}</div></div>')
 
 
@@ -107,14 +138,18 @@ def main(argv):
         t = 장['제목'].replace(' / ', ' ')
         실습 = 장.get('구분') == '실습'
         말 = ''.join(f'<p>{e(x)}</p>' for x in 장['노트'])
-        칸 = '<div class="lab-row">' + ''.join(실습칸(b, 반, 주소표) for b in re.findall(r'\d+-\d+', 장['가이드'])) + '</div>' if 실습 else ''
+        칸 = ''
+        if 실습:
+            번호들, 줄 = re.findall(r'\d+-\d+', 장['가이드']), 단추들(장, 반)
+            자리 = [i for i, x in enumerate(줄) if x[2]] + [len(줄)]
+            칸 = '<div class="lab-row">' + ''.join(실습칸(b, 반, 줄[자리[i]:자리[i + 1]]) for i, b in enumerate(번호들)) + '</div>'
         목.append(f'<a{" class=lab" if 실습 else ""} href="#p{n}"><i>{n}</i><span>{e(t)}</span></a>')
         몸.append(f'<article id="p{n}"><h2><span>{n}</span>{e(t)}</h2><img src="{그림(폴더 / f"w{n:02d}.png")}" alt="{n}번째 화면"><div class="say">{말}</div>{칸}</article>')
     이름 = f'{반} 현장 {회}회'
     교재 = f'https://classroom.google.com/c/{주소표[반]["course"]}/m/{주소표[반]["extra"]["현장 수업 교재"]["교재"]}/details'
     how = (f'<ol class="how"><li>빔에는 교재를 띄웁니다. <a href="{교재}" target="_blank" rel="noopener">클래스룸 현장 수업 교재</a>에서 「현장 {회}회 교재」를 받아 파워포인트로 열고 슬라이드 쇼를 시작합니다.</li>'
            '<li>노트북에는 이 페이지를 띄웁니다. 왼쪽이 지금 빔에 나온 화면이고 오른쪽이 할 말입니다. 키보드의 → 를 누르면 다음 장으로 갑니다.</li>'
-           '<li>파란 테두리가 나오면 실습입니다. [가이드 열기]로 연 가이드를 빔에 띄우고 학생과 같이 1번부터 따라갑니다. 단계마다 있는 「설명」이 실습 때 할 말입니다. 단계 이름을 누르면 가이드의 그 자리가 바로 열립니다.</li></ol>')
+           '<li>파란 테두리가 나오면 실습입니다. 파란 단추로 연 가이드를 빔에 띄우고 학생과 같이 1번부터 따라갑니다. 단계마다 있는 「설명」이 실습 때 할 말입니다. 단계 이름을 누르면 가이드의 그 자리가 바로 열립니다.</li></ol>')
     page = (f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>{이름} 강의</title><style>{CSS}</style></head>'
             f'<body><aside><b>{이름}</b>{"".join(목)}</aside><main><h1>{이름} 강의</h1>{how}{"".join(몸)}</main><script>{JS}</script></body></html>')
     나갈.parent.mkdir(parents=True, exist_ok=True)
