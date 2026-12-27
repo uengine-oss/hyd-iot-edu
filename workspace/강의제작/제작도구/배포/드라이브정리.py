@@ -24,7 +24,7 @@ REVIEW, ONSITE = '복습', '현장'
 KINDS = ((re.compile(r'(\d\d)회차 이론 교재\.pptx'), '1 이론 교재'),
          (re.compile(r'(?:실습자료|완성본) · (\d{1,2})-\d 실습 · [^\[\]]+\.\w+'), '2 실습 자료'),      # 대괄호가 든 이름은 푼 폴더에서 PowerShell이 길을 잃는다
          (re.compile(r'(?:온톨로지|에이전트|프로세스) (복습) 교재\.pptx'), ''),      # 회차가 없는 파트 복습은 「복습」 폴더에 바로 둔다
-         (re.compile(r'(현장) \d{1,2}회 \(온라인 \d{1,2}(?:, \d{1,2})*회차\)\.pptx'), ''))      # 현장 교재는 반마다 「현장 수업」 폴더에 바로 둔다
+         (re.compile(r'(현장) \d{1,2}회 교재\.pptx'), ''))      # 현장 교재는 반마다 「현장 수업」 폴더에 바로 둔다
 
 
 def folder(nn):
@@ -35,7 +35,7 @@ def place(name, nn, src):
     """그 파일이 놓일 드라이브 폴더. 이름이나 원본이 틀렸으면 까닭 글을 돌려준다."""
     hit = next(((m, where) for rule, where in KINDS if (m := rule.fullmatch(name))), None)
     if not hit or hit[0][1].zfill(2) != nn:
-        return None, f'이름이 「NN회차 이론 교재.pptx」 · 「실습자료 · N-M 실습 · ….zip」 · 「온톨로지 복습 교재.pptx」 · 「현장 2회 (온라인 2, 3회차).pptx」 꼴이 아니거나 {folder(nn)} 자리가 아니다'
+        return None, f'이름이 「NN회차 이론 교재.pptx」 · 「실습자료 · N-M 실습 · ….zip」 · 「온톨로지 복습 교재.pptx」 · 「현장 2회 교재.pptx」 꼴이 아니거나 {folder(nn)} 자리가 아니다'
     if not src.is_file():
         return None, f'원본이 없다: {src}'
     if src.suffix == '.zip':
