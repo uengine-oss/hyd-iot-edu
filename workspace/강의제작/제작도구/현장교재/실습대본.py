@@ -307,7 +307,7 @@ def 탭말(t):
 
 def 명령떼기(t):
     """(앞글, 치거나 찾을 글) — 뒤엣것은 글꼴을 달리해 눈에 띄게 한다."""
-    m = re.fullmatch(r'(.*(?:칩니다|찾습니다): )(.+)', t)
+    m = re.fullmatch(r'(.*(?:칩니다|찾습니다|적습니다): )(.+)', t)
     return (m[1], m[2]) if m else (t, '')
 
 
@@ -344,7 +344,7 @@ header{grid-column:1/-1;margin:0 -10mm;padding:0 10mm;background:#12284B;color:#
 .l,.r{min-height:0;overflow:hidden}.do{margin:0 0 4mm;padding:3mm 4mm 3mm 9mm;background:#e6eff9;border-radius:2.5mm;font-size:13.5pt;line-height:1.5;font-weight:700;color:#1B5FAA}.do li{margin:.6mm 0;overflow-wrap:anywhere}.do code{font:700 13.5pt Consolas,"Malgun Gothic",monospace;color:#1d2733;background:#fff;border-radius:1mm;padding:.2mm 1.4mm;display:inline-block}.nb{white-space:nowrap}.l img{display:block;border:.3mm solid #cfd8e3;border-radius:1.5mm}.l .cap{margin:1mm 0 3.5mm;font-size:11pt;line-height:1.35;color:#5D6876}
 .r{font-size:19pt;line-height:1.62}.r p{margin:0 0 .62em}.r .mid{margin:.2em 0 .7em;padding:.35em .7em;background:#e6eff9;border-radius:2mm;font-size:13.5pt;line-height:1.5;font-weight:700;color:#1B5FAA}.r .mid code{font:700 13.5pt Consolas,"Malgun Gothic",monospace;color:#1d2733;background:#fff;border-radius:1mm;padding:.2mm 1.4mm;display:inline-block}.r mark{background:#ffe98a;color:inherit;font-weight:700;padding:0 .1em}.r small{font-size:.6em;color:#5D6876;font-weight:400;background:#fff;padding:0 .15em}.end,.end a{font-size:15pt;color:#1c7c4a;font-weight:700}.go{margin:0 0 4mm;font-size:13.5pt;font-weight:700}.go a{color:#1c7c4a}
 .w{grid-column:1/-1;overflow:hidden;font-size:15pt;line-height:1.55}.w.half{grid-column:auto}.w.half dl{grid-template-columns:1fr}.w.half dt{border:0;padding-bottom:0}.w dl{margin:0;display:grid;grid-template-columns:92mm 1fr}.w dt,.w dd{margin:0;padding:3.2mm 3mm;border-bottom:.3mm solid #dce3ea}.w dt{font-weight:700;color:#1B5FAA}
-.toc{grid-column:1/-1;overflow:hidden;font-size:11pt;line-height:1.3}.toc>p{margin:0 0 4mm;font-size:13pt;color:#445}.cols{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6mm}.cols h3{margin:0 0 1mm;font-size:14pt}.cols .s{margin:0 0 2mm;color:#5D6876;font-size:11pt}.cols ol{list-style:none;margin:0;padding:0}.cols a{color:#1d2733;text-decoration:none;display:block;padding:.16em 0;border-bottom:.2mm solid #e6ebf1}.cols h3 a{color:#1B5FAA;border:0}.cols .x{color:#8a6a1f}'''
+.toc{grid-column:1/-1;overflow:hidden;font-size:11pt;line-height:1.3}.toc>p{margin:0 0 4mm;font-size:13pt;color:#445}.cols{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6mm}.cols h3{margin:0 0 1mm;font-size:14pt}.cols .s{margin:0 0 2mm;color:#5D6876;font-size:11pt}.cols ol{list-style:none;margin:0;padding:0}.cols a{color:#1d2733;text-decoration:none;display:block;padding:.1em 0;border-bottom:.2mm solid #e6ebf1}.cols h3 a{color:#1B5FAA;border:0}.cols .x{color:#8a6a1f}'''
 맞추기 = '''() => { const 넘침 = [];
  for (const p of document.querySelectorAll('.p')) {
   const l = p.querySelector('.l'), r = p.querySelector('.r'), w = p.querySelector('.w,.toc');
@@ -469,8 +469,10 @@ def main(argv):
     교재 = HERE.parents[3] / '작업/_로컬/배포/현장교재' / f'{반} 현장 {회}회 교재.pptx'      # 학생이 받는, 단추가 든 판
     if not 교재.exists():
         멈춤(f'{교재.name}가 없다 — 실습단추.py로 먼저 만든다')
-    shutil.copyfile(교재, 폴더 / f'현장 {회}회 교재.pptx')
-    print(f'현장 {회}회 교재.pptx 담음')
+    담을 = 폴더 / f'현장 {회}회 교재.pptx'
+    if not 담을.exists() or 담을.read_bytes() != 교재.read_bytes():      # 강사가 파워포인트로 열어 둔 동안에는 덮어쓸 수 없다 — 같은 판이면 그대로 둔다
+        shutil.copyfile(교재, 담을)
+    print(담을.name, '담음')
     for 곳, 새로 in 차리기(벌, 반, 폴더):
         print(곳, '새로 풀었다' if 새로 else '이미 있어 그대로 두었다')
 

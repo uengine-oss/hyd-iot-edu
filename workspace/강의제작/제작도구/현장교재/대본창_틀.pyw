@@ -29,11 +29,12 @@ u = ctypes.WinDLL('user32', use_last_error=True)
 돋 = ctypes.WinDLL('Magnification', use_last_error=True)
 k = ctypes.WinDLL('kernel32', use_last_error=True)
 셸 = ctypes.WinDLL('shell32')
+데 = ctypes.WinDLL('dwmapi')
 핸들 = w.HWND
 for 이름, 답, 받기 in (
         ('GetAncestor', 핸들, [핸들, w.UINT]), ('GetDpiForSystem', w.UINT, []), ('SetWindowDisplayAffinity', w.BOOL, [핸들, w.DWORD]),
         ('GetWindowLongPtrW', ctypes.c_ssize_t, [핸들, ctypes.c_int]), ('SetWindowLongPtrW', ctypes.c_ssize_t, [핸들, ctypes.c_int, ctypes.c_ssize_t]),
-        ('SetWindowPos', w.BOOL, [핸들, 핸들] + [ctypes.c_int] * 4 + [w.UINT]), ('InvalidateRect', w.BOOL, [핸들, ctypes.c_void_p, w.BOOL]),
+        ('SetWindowPos', w.BOOL, [핸들, 핸들] + [ctypes.c_int] * 4 + [w.UINT]), ('InvalidateRect', w.BOOL, [핸들, ctypes.c_void_p, w.BOOL]), ('RedrawWindow', w.BOOL, [핸들, ctypes.c_void_p, ctypes.c_void_p, w.UINT]),
         ('CreateWindowExW', 핸들, [w.DWORD, w.LPCWSTR, w.LPCWSTR, w.DWORD] + [ctypes.c_int] * 4 + [핸들, w.HMENU, w.HINSTANCE, w.LPVOID]),
         ('GetMonitorInfoW', w.BOOL, [w.HMONITOR, ctypes.c_void_p]), ('MonitorFromPoint', w.HMONITOR, [w.POINT, w.DWORD]),
         ('MonitorFromWindow', w.HMONITOR, [핸들, w.DWORD]), ('GetForegroundWindow', 핸들, []), ('SetForegroundWindow', w.BOOL, [핸들]), ('GetAsyncKeyState', w.SHORT, [ctypes.c_int]), ('RegisterHotKey', w.BOOL, [핸들, ctypes.c_int, w.UINT, w.UINT]), ('GetMessageW', ctypes.c_int, [ctypes.POINTER(w.MSG), 핸들, w.UINT, w.UINT])):
@@ -65,6 +66,20 @@ def 화면들():
     꼴 = ctypes.WINFUNCTYPE(ctypes.c_int, w.HMONITOR, w.HDC, ctypes.POINTER(w.RECT), w.LPARAM)
     u.EnumDisplayMonitors(None, None, 꼴(lambda h, *_: 모음.append(h) or 1), 0)
     return [화면(h)[0] for h in 모음]
+
+
+def 보이는창들():
+    """화면에 떠 있는 프로그램 창들. 윈도우가 뒤에 숨겨 둔 앱 창은 뺀다."""
+    모음, 꼴 = [], ctypes.WINFUNCTYPE(w.BOOL, 핸들, w.LPARAM)
+
+    def 보기(h, _):
+        숨음 = w.DWORD()
+        데.DwmGetWindowAttribute(핸들(h), 14, ctypes.byref(숨음), 4)
+        if u.IsWindowVisible(핸들(h)) and not 숨음.value:
+            모음.append(h)
+        return True
+    u.EnumWindows(꼴(보기), 0)
+    return 모음
 
 
 def 마우스화면():
@@ -168,6 +183,7 @@ class 빔:
     def 끄기(s):
         if s.판 is not None:
             s.판.destroy()
+            u.ClipCursor(None)
         s.판 = s.렌즈 = None
 
 
@@ -280,6 +296,13 @@ class 대본창(tk.Tk):
         s.손잡이.pack(side='left' if 쪽 == '오른쪽' else 'right')
         if s.원함 and s.빔.켜짐:
             s.빔켜기()
+        for 때 in (60, 400):
+            s.after(때, s.다시칠하기)
+
+    def 다시칠하기(s):
+        """창 크기가 바뀌면 자리를 옮긴 단추들이 뒤가 비쳐 보이는 채로 남을 수 있다 — 캡처에서 뺀 창이라 윈도우가 옮겨 붙인 그림이 비어 있는 것으로 보인다. 통째로 다시 칠하게 한다."""
+        for 창 in (s, s.사진창):
+            u.RedrawWindow(겉창(창), None, None, 0x485)      # 무효로 하고 · 지우고 · 안의 창 모두 · 테두리까지
 
     def 붙임바꾸기(s):
         s.붙이기(None if s.붙음 else s.기억.get('붙던쪽', '오른쪽'))
@@ -323,7 +346,29 @@ class 대본창(tk.Tk):
                 u.SetWindowPos(겉창(창), 핸들(-1), 0, 0, 0, 0, 0x13)
         if s.빔.켜짐:
             u.SetWindowPos(겉창(s.빔.판), 핸들(-1), 0, 0, 0, 0, 0x13)
+            if not u.GetAsyncKeyState(1) & 0x8000:      # 창을 끌고 있는 동안은 기다린다
+                for h in 보이는창들():
+                    s.데려오기(h)
         s.빔상태()
+
+    def 데려오기(s, h):
+        """빔에 비추는 동안 그 화면에 열린 프로그램은 그림에 덮여 보이지 않는다(VS Code는 전에 쓰던 화면에 다시 열린다). 그래서 내 화면으로 옮긴다. 앞에 있던 창은 그대로 앞에 있다.
+        제목 줄이 없는 창(교재 쇼, 카톡)은 두고 — 옮기면 내 화면을 덮거나 빔에 보인다."""
+        임자, 칸 = w.DWORD(), w.RECT()
+        u.GetWindowThreadProcessId(핸들(h), ctypes.byref(임자))
+        if not h or 임자.value == k.GetCurrentProcessId() or u.GetWindowLongPtrW(핸들(h), -16) & 0xC00000 != 0xC00000 or u.IsIconic(핸들(h)):
+            return
+        if 화면(u.MonitorFromWindow(핸들(h), 2))[0] != s.빔쪽():
+            return
+        커짐, 앞 = u.IsZoomed(핸들(h)), h == u.GetForegroundWindow()
+        if 커짐:
+            u.ShowWindow(핸들(h), 9 if 앞 else 4)      # 뒤에 있던 창은 앞으로 나서지 않게 크기만 되돌린다
+        u.GetWindowRect(핸들(h), ctypes.byref(칸))
+        l, t, r, b = s.볼곳() if s.붙음 else s.일터
+        폭, 높이 = (r - l, b - t) if 커짐 and not 앞 else (min(칸.right - 칸.left, r - l), min(칸.bottom - 칸.top, b - t))
+        u.SetWindowPos(핸들(h), 핸들(0), l + (r - l - 폭) // 2, t + (b - t - 높이) // 2, 폭, 높이, 0x14)
+        if 커짐 and 앞:
+            u.ShowWindow(핸들(h), 3)
 
     def 빔켜기(s):
         s.원함 = True
@@ -460,6 +505,7 @@ class 대본창(tk.Tk):
     def 폭바뀜(s, e):
         if (e.width, e.height) != s.폭:
             s.폭 = (e.width, e.height)
+            s.after(60, s.다시칠하기)
             if not s.맞추는중:
                 s.after_idle(s.글맞추기)
 
@@ -833,6 +879,7 @@ class 대본창(tk.Tk):
                 s.복제막기()
         if s.빔.켜짐:
             s.빔.비추기()
+            u.ClipCursor(ctypes.byref(w.RECT(*s.내)))      # 마우스가 빔 쪽으로 넘어가면 강사 눈에는 사라진 것처럼 보인다. 다른 창이 앞에 올 때마다 풀려서 돌 때마다 건다
         s.바퀴 += 1
         if s.바퀴 % 30 == 0:
             s.살피기()

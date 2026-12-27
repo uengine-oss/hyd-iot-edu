@@ -4,7 +4,7 @@
  },
  "자리마다": {
   "LLM_API_KEY": "엘엘엠 에이피아이 키", "(키검사)": "키검사: 허용 — 키 값이 아니라 그 이름을 읽는 소리다",
-  "python": "파이썬", "utils": "유틸스", "run.py": "런 점 파이", "db": "디비", "draft": "드래프트", "test": "테스트", "load": "로드", "ask": "애스크", "add": "애드", "pick": "픽", "link": "링크", "show": "쇼", "sources": "소시스", "chunks": "청크스", "extract": "엑스트랙트", "reextract": "리엑스트랙트", "diff": "디프", "changed": "체인지드", "clear": "클리어",
+  "python": "파이썬", "install": "인스톨", "utils": "유틸스", "run.py": "런 점 파이", "db": "디비", "draft": "드래프트", "test": "테스트", "load": "로드", "ask": "애스크", "add": "애드", "pick": "픽", "link": "링크", "show": "쇼", "sources": "소시스", "chunks": "청크스", "extract": "엑스트랙트", "reextract": "리엑스트랙트", "diff": "디프", "changed": "체인지드", "clear": "클리어",
   "features": "피처스", "output": "아웃풋", "extra": "엑스트라", "model": "모델", "manuals": "매뉴얼스", "extracted": "엑스트랙티드",
   "ontology-lab": "온톨로지 랩", "graph-lab": "그래프 랩", "judgement-lab": "저지먼트 랩", "ingest-extract-lab": "인제스트 엑스트랙트 랩", "ingest-load-lab": "인제스트 로드 랩", "ingest-update-lab": "인제스트 업데이트 랩",
   "questions.md": "퀘스천스 엠디", "criteria.md": "크라이티어리아 엠디", "maintenance_request.md": "메인터넌스 리퀘스트 엠디", "draft_schema.py": "드래프트 스키마 파이", "judge.py": "저지 파이", "questions.cypher": "퀘스천스 사이퍼", "result.html": "리절트 에이치티엠엘",
