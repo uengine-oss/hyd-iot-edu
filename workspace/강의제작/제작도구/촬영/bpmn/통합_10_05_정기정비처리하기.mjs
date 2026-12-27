@@ -111,7 +111,7 @@ export const 큐 = {
   },
   tb0402: async (g, 때) => { const U = 업무(g); await 때('‘반려’를 누르세요'); await 보며(g, U.반려단추()); await g.쉼(250); await U.반려열기(); await 보며(g, U.사유칸()); await 때('‘오늘 밤에는'); await g.포털.쓰기(U.사유칸(), '오늘 밤에는 정비팀 교육이 있어서 다음에 잡겠습니다'); await 때('‘반려 확정’을'); await 보며(g, U.반려확정()); await g.쉼(300); await U.넘김('반려'); },
   tb0403: async (g, 때) => {
-    const { 건, 그림 } = g.포털, U = 업무(g); await 건.끝나기(60); await 때('처리 결과가 ‘반려’로'); await 보며(g, 건.결과표()); await 때('‘흐름 그림’을 열어'); await 건.진행으로(); await 건.보기('흐름 그림'); await 때('‘전체 흐름’을 눌러서'); await 보며(g, U.전체단추()); await g.쉼(400); await 그림.전체(); await 때('마름모에서 빗금이'); await g.강조(await 그림.화살표('승인?', 알림), 'band'); await 때('생산관리자에게 알림을 지나고'); await g.강조(await 그림.기호(알림));
+    const { 건, 그림 } = g.포털, U = 업무(g); await 건.끝나기(60); await 때('처리 결과가 ‘반려’로'); await 보며(g, 건.결과표()); await 때('열어 둔 흐름 그림을'); await 건.진행으로(); await 건.보기('흐름 그림'); await 때('‘전체 흐름’을 눌러서'); await 보며(g, U.전체단추()); await g.쉼(400); await 그림.전체(); await 때('마름모에서 빗금이'); await g.강조(await 그림.화살표('승인?', 알림), 'band'); await 때('생산관리자에게 알림을 지나고'); await g.강조(await 그림.기호(알림));
     await 때('반려 보고를 거쳐서'); await g.강조(await 그림.기호('반려 보고')); await 때('반려 종결까지'); await g.강조(await 그림.기호('반려 종결', { 밑이름: true })); await 때('위에 있는 정비 요청'); await g.강조(await 그림.기호(등록)); await 때('‘닫기’를 누르세요'); await 보며(g, U.그림닫기()); await g.쉼(300); await 그림.전체닫기();
   },
   tb0404: async (g, 때) => {
@@ -135,7 +135,7 @@ export const 큐 = {
     await 때('2,200시간까지였어요'); await 보며(g, U.안구절(미룸안, '2,200 h를 넘으면 미루지 않는다'));
   },
   tb0508: async (g, 때) => { const U = 업무(g); await 때('‘같은 기종 두 대'); await 보며(g, U.안이름(묶음안)); await 때('제외됐어요'); await 보며(g, U.안점수(묶음안, '제외')); await 때('씰 키트가 모자란다고'); await 보며(g, U.안구절(묶음안, '두 대를 묶어 시행하려면 씰 키트가 2개 이상 있어야 한다')); await 때('처음에 창고에서'); g.강조끄기(); },
-  tb0509: async (g, 때) => { const U = 업무(g); await 때('이렇게 생산 계획표도'); await U.여럿(네안.map(U.안이름)); await 때('왜 이 시간을 골랐는지도'); await U.여럿(네안.slice(1).map(U.안까닭));      // 추천안 밑의 글은 고른 까닭이 아니라 재고 이야기다 — 까닭은 나머지 셋이 왜 안 되는지에 적혀 있다
+  tb0509: async (g, 때) => { const U = 업무(g); await 때('이렇게 생산 계획표도'); await U.여럿(네안.map(U.안이름)); await 때('나머지는 왜 안 되는지도'); await U.여럿(네안.slice(1).map(U.안까닭));      // 추천안 밑의 글은 고른 까닭이 아니라 재고 이야기다 — 까닭은 나머지 셋이 왜 안 되는지에 적혀 있다
     await 때('지금 이걸 읽고'); await 보며(g, U.역할글()); },
   tb0510: async (g, 때) => { const { 건 } = g.포털, U = 업무(g); await 때('추천받은 안이 골라져'); await 보며(g, { 묶음: [U.안고름(추천안), U.안이름(추천안)] }); await 때('‘승인’을 누를게요'); await 보며(g, 건.승인단추()); await g.쉼(250); await U.넘김(); },
 
