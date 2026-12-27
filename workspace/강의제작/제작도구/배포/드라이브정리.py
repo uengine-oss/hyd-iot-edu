@@ -3,6 +3,7 @@
 명령: <py> workspace/강의제작/제작도구/배포/드라이브정리.py <출력 폴더> [<반> [<NN> 또는 복습]]
   → <출력>/<반>/<NN>회차/{1 이론 교재, 2 실습 자료}/<이름>, 파트 복습 교재는 <출력>/<반>/복습/<이름>. 파일마다 이름 · 크기 · sha256을 찍는다(올린 뒤 받은 것과 견줄 값).
 계획: 이 폴더의 정리판원본.json {"<반>": {"<NN>": {"<드라이브 이름>": "<산출물 폴더 기준 원본>", …}}} — 적은 이름이 그대로 드라이브와 클래스룸 카드에 보이고, 적은 차례가 붙이는 차례다. 파트 복습은 <NN> 자리에 「복습」을 적는다.
+  저장소에 올릴 수 없는 값이 든 학생 ZIP(지침 「배포」 「틀리기 쉬운 곳」 끝 줄)은 원본을 저장소 루트 기준 `작업/_로컬/배포/…`로 적는다 — 그 파일은 이 PC에만 있다.
 멈추는 때(아무것도 만들지 않는다): 이름이 아래 꼴이 아님, 원본이 없음, 실습자료 · 완성본 ZIP 안에 가이드가 들어 있음(가이드는 웹 하나다 — 지침 「가이드」),
   실습자료의 가이드가 아직 웹에 없음(학생이 ZIP만 받고 가이드를 열지 못한다).
 """
@@ -16,6 +17,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parents[1] / '산출물'
+ROOT = HERE.parents[3]
 sys.path.append(str(HERE.parent / '가이드'))
 from 웹쪽만들기 import listed  # noqa: E402
 REVIEW = '복습'
@@ -52,7 +54,7 @@ def main(argv):
         sys.exit(__doc__)
     dst, only = Path(argv[0]), argv[1:]
     plan = json.loads((HERE / '정리판원본.json').read_text(encoding='utf-8'))
-    todo = [(course, nn, name, OUT / src) for course, sessions in plan.items() for nn, files in sessions.items() for name, src in files.items() if [course, nn][:len(only)] == only]
+    todo = [(course, nn, name, (ROOT if src.startswith('작업/') else OUT) / src) for course, sessions in plan.items() for nn, files in sessions.items() for name, src in files.items() if [course, nn][:len(only)] == only]
     if not todo:
         sys.exit(f'정리판원본.json에 {" ".join(only)}가 없다 — 그 회차 줄을 더한다')
     placed = [(*t, *place(t[2], t[1], t[3])) for t in todo]
