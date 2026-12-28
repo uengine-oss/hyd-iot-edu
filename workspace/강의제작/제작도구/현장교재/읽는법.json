@@ -5,7 +5,7 @@
  "자리마다": {
   "LLM_API_KEY": "엘엘엠 에이피아이 키", "(키검사)": "키검사: 허용 — 키 값이 아니라 그 이름을 읽는 소리다",
   "python": "파이썬", "install": "인스톨", "Date": "데이트", "utils": "유틸스", "run.py": "런 점 파이", "db": "디비", "draft": "드래프트", "test": "테스트", "load": "로드", "ask": "애스크", "add": "애드", "pick": "픽", "link": "링크", "show": "쇼", "sources": "소시스", "chunks": "청크스", "extract": "엑스트랙트", "reextract": "리엑스트랙트", "diff": "디프", "changed": "체인지드", "clear": "클리어",
-  "features": "피처스", "output": "아웃풋", "extra": "엑스트라", "model": "모델", "manuals": "매뉴얼스", "extracted": "엑스트랙티드",
+  "features": "피처스", "schema": "스키마", "output": "아웃풋", "extra": "엑스트라", "model": "모델", "manuals": "매뉴얼스", "extracted": "엑스트랙티드",
   "ontology-lab": "온톨로지 랩", "graph-lab": "그래프 랩", "judgement-lab": "저지먼트 랩", "ingest-extract-lab": "인제스트 엑스트랙트 랩", "ingest-load-lab": "인제스트 로드 랩", "ingest-update-lab": "인제스트 업데이트 랩",
   "questions.md": "퀘스천스 엠디", "criteria.md": "크라이티어리아 엠디", "maintenance_request.md": "메인터넌스 리퀘스트 엠디", "draft_schema.py": "드래프트 스키마 파이", "judge.py": "저지 파이", "questions.cypher": "퀘스천스 사이퍼", "result.html": "리절트 에이치티엠엘",
   "expected.csv": "익스펙티드 시에스브이", "compare_measures.csv": "컴페어 메저스 시에스브이", "mapping.csv": "매핑 시에스브이", "expected_cases.csv": "익스펙티드 케이시스 시에스브이", "expected_answers.csv": "익스펙티드 앤서스 시에스브이", "sop_table.csv": "에스오피 테이블 시에스브이", "session3_sop_table.csv": "세션 스리 에스오피 테이블 시에스브이", "sop_rows.csv": "에스오피 로스 시에스브이", "decisions.csv": "디시전스 시에스브이", "rules.csv": "룰스 시에스브이",

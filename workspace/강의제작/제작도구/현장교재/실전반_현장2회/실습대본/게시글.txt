@@ -1,0 +1,12 @@
+실습에서 쓸 LLM 키입니다.
+아래 한 줄을 복사해서 .env의 LLM_API_KEY= 바로 뒤에 붙여 넣고 Ctrl+S로 저장하세요.
+
+{키}
+
+오늘 수업에서만 쓰는 키예요. 다른 사람에게 보내지 마세요.
+
+
+[포털 켜기] 전에 포털을 켜 보신 분만 하세요. 수업에서 켜자고 할 때 합니다.
+아래 한 줄을 VS Code 터미널에 붙여 넣고 엔터를 누르세요. 최신으로 받은 다음 켜집니다.
+
+$p='C:\study\hyd-iot-edu','C:\hyd-iot-edu' | ? { Test-Path $_ } | select -First 1; git -C $p pull; & "$p\setup\시작.bat"

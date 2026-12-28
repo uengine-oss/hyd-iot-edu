@@ -165,14 +165,34 @@ def 누름시험(m, a):
     그대로 = (곳 / '다운로드/ontology-lab').is_dir()
     a.비켜두기('2999-01-01')
     답['전에 푼 폴더만 비켜 둔다'] = 그대로 and not (곳 / '다운로드/ontology-lab').exists() and len(list((곳 / '다운로드').glob('ontology-lab (지난 것 *)/.env'))) == 1 and (곳 / '다운로드/다른것/ontology-lab').is_dir()
-    m.os.startfile, 원래 = lambda p, arguments='': 켠것.append((Path(p).name, arguments)), m.os.startfile
+    m.os.startfile, 원래 = lambda p, arguments='', show_cmd=1: 켠것.append((Path(p).name, arguments, show_cmd)), m.os.startfile
     try:
         (m.여기 / '현장 9회 교재.pptx').write_text('')
         (m.여기 / '~$현장 9회 교재.pptx').write_text('')
+        m.자료['포털'], 본포털 = '', m.자료.get('포털')
+        a.켜기()
+        셋, 켠것[:] = sorted(켠것), []
+        (곳 / '포털/setup').mkdir(parents=True)
+        (곳 / '포털/setup/시작.bat').write_text('')
+        m.자료['포털'] = str(곳 / '포털')
         a.켜기()
     finally:
-        m.os.startfile = 원래
-    답['교재 · VS Code · Docker를 켠다'] = sorted(켠것) == [('Code.exe', '--new-window'), ('Docker Desktop.exe', ''), ('현장 9회 교재.pptx', '')]
+        m.os.startfile, m.자료['포털'] = 원래, 본포털
+    답['교재 · VS Code · Docker를 켠다'] = 셋 == [('Code.exe', '--new-window', 1), ('Docker Desktop.exe', '', 1), ('현장 9회 교재.pptx', '', 1)]
+    답['포털 폴더를 주면 포털도 작업 표시줄에 켠다'] = [x for x in 켠것 if x not in 셋] == [('시작.bat', '', 7)]
+    연것, 원래열기, 원래잇기 = [], m.webbrowser.open, m.socket.create_connection
+    try:
+        m.webbrowser.open = 연것.append
+        for 켜짐 in (False, True):
+            def 잇기(*_):
+                if not 켜짐:
+                    raise ConnectionRefusedError
+                return m.socket.socket()
+            m.socket.create_connection = 잇기
+            a.포털열기()
+            답['포털이 켜져 있으면 연다' if 켜짐 else '꺼져 있으면 열지 않고 사진으로 하라고 한다'] = (연것 == ['http://localhost:8088/#/scenario']) if 켜짐 else (not 연것 and '사진을 보면서' in a.참고.cget('text'))
+    finally:
+        m.webbrowser.open, m.socket.create_connection = 원래열기, 원래잇기
     첫실습 = next(n for n, x in enumerate(m.자료['실습']) if x['장'])
     a.기억['어디까지'] = {}
     if 첫실습 and m.자료['실습'][-1]['장']:      # 준비가 맨 앞인 창 — 보다가 닫고 다시 켜면 F9가 첫 실습을 연다

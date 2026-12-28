@@ -14,6 +14,7 @@ import os
 import queue
 import re
 import shutil
+import socket
 import sys
 import threading
 import time
@@ -888,7 +889,18 @@ class 대본창(tk.Tk):
                 os.startfile(자리, arguments=붙일) if 자리 else 못켬.append(이름)
             except OSError:
                 못켬.append(이름)
-        s.알림(f'{" · ".join(못켬)} — 켜지 못했습니다. 바탕화면에서 두 번 눌러 켜 주세요.' if 못켬 else '교재 · VS Code · Docker Desktop을 켰습니다. 다 뜰 때까지 1분쯤 걸려요.', 빨강 if 못켬 else 초록)
+        포털 = Path(자료.get('포털') or '없음') / 'setup/시작.bat'
+        if 포털.is_file():      # 켜지는 몇 분 동안 까만 창이 화면을 가리지 않게 작업 표시줄에만 둔다
+            os.startfile(포털, show_cmd=7)
+        s.알림(f'{" · ".join(못켬)} — 켜지 못했습니다. 바탕화면에서 두 번 눌러 켜 주세요.' if 못켬 else '교재 · VS Code · Docker Desktop을 켰습니다. 다 뜰 때까지 1분쯤 걸려요.' + (' 포털은 까만 창에서 4분쯤 켜집니다.' if 포털.is_file() else ''), 빨강 if 못켬 else 초록)
+
+    def 포털열기(s):
+        """포털의 결함 시뮬레이션 화면을 연다. 꺼져 있으면 열지 않는다 — 빔에 오류 화면이 나가지 않게, 대본의 사진으로 하라고 알린다."""
+        try:
+            socket.create_connection(('127.0.0.1', 8088), 1.5).close()
+        except OSError:
+            return s.알림('포털이 켜져 있지 않습니다. 사진을 보면서 적힌 말을 그대로 읽으세요.', 빨강)
+        webbrowser.open('http://localhost:8088/#/scenario')
 
     def 키넣기(s):
         """내가 방금 받아서 푼 실습 폴더마다 키를 넣는다. ‘수업용’의 같은 이름 폴더에 미리 넣어 둔 .env를 그대로 옮기니 키가 화면에 나오지 않는다."""
