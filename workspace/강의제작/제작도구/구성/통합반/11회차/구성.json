@@ -39,7 +39,7 @@
     {
       "kind": "실습",
       "title": "bpmn.io에서 두 사람이 확인하는 순서 그리기",
-      "minutes": 60,
+      "minutes": 55,
       "slides": [
         15,
         16
@@ -48,7 +48,7 @@
     {
       "kind": "실습",
       "title": "포털에서 에이전트를 만들어 한 건 넘기기",
-      "minutes": 160,
+      "minutes": 165,
       "slides": [
         17,
         18
