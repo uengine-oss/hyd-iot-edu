@@ -11,8 +11,8 @@ from PIL import Image
 from 창찍기 import 크롬, 바탕, 붙이기, 알림지우기, 저장
 from 메모장사진 import 메모장
 from 폴더사진 import 폴더창
-뿌리 = 여기.parents[4]; 일터 = 뿌리 / '작업/촬영/bpmn'; 둘 = 일터 / '사진/통합_10_06'; 받은 = 일터 / '받은파일'; 자리길 = 둘 / '자리.json'; 길뚫기 = 뿌리 / '작업/2026-12-15_9-11회차-재구성준비/실습대본/길뚫기/화면'
-쿨러 = 받은 / '쿨러경보 2.bpmn'; 쿨러 = 쿨러 if 쿨러.exists() else 길뚫기 / '09/쿨러경보_2.bpmn'; 정비, 앞부분, 구매 = 받은 / '정기정비.bpmn', 받은 / '예비품구매 앞부분.bpmn', 받은 / '예비품구매.bpmn'
+뿌리 = 여기.parents[4]; 일터 = 뿌리 / '작업/촬영/bpmn'; 둘 = 일터 / '사진/통합_10_06'; 받은 = 일터 / '받은파일'; 자리길 = 둘 / '자리.json'
+쿨러 = 받은 / '쿨러경보_2.bpmn'; 정비, 앞부분, 구매 = 받은 / '정기정비.bpmn', 받은 / '예비품구매 앞부분.bpmn', 받은 / '예비품구매.bpmn'
 토큰 = 'bpmn-io.github.io/bpmn-js-token-simulation/modeler.html'; 고른 = set(sys.argv[1:]); 할 = lambda n: not 고른 or n in 고른
 자리 = json.loads(자리길.read_text(encoding='utf-8')) if 자리길.exists() else {}
 

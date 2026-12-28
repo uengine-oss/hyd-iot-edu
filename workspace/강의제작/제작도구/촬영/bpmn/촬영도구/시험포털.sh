@@ -52,7 +52,7 @@ case "${1:-}" in
   지우기)
     mine; cd "$PORTAL"; . scripts/versions.txt; unset COMPOSE_PROFILES
     AI_MODE=stop PROCESS_CALLER_TOKEN=stop CMD_FINGERPRINT_KEY=stop HYD_SUPABASE_PROJECT=stop docker compose --profile '*' down -v --rmi local --remove-orphans
-    ( cd it/supabase && npx -y "supabase@$SUPABASE_CLI" stop --no-backup )
+    ( cd it/supabase && npx -y "supabase@$SUPABASE_CLI" stop --no-backup --project-id "$NAME" )      # 이름을 콕 집는다 — 원래 포털의 업무 DB는 그대로
     docker network rm "hyd-business-db-$NAME" >/dev/null 2>&1 || true
     echo "남은 컨테이너: $(docker ps -aq --filter "label=com.docker.compose.project=$NAME" | wc -l) · 업무 DB: $(docker ps -aq --filter "label=com.supabase.cli.project=$NAME" | wc -l) · 볼륨: $(docker volume ls -q | grep -c "$NAME" || true)";;
   *) sed -n 2,11p "$0"; exit 1;;
