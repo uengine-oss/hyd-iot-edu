@@ -46,14 +46,15 @@
 
 ## 돌려 보기
 
-이 폴더째 연습 폴더로 복사해 거기서 돌린다(2026-12-28에 담은 뒤 새 폴더에서 처음부터 해 봤다 — 로봇 개 둘이 켜지고 걷고, 걷기를 배우고, 장부와 그림이 만들어진다). `robot/`에서 `npm ci`와 `node 받기.mjs`(로봇 모양 다섯 · 두뇌 하나, 11MB)를 한 번 하고, MCP 서버가 쓰는 `../lab_mcp_server.py`를 `robot/app/utils/mcp_server.py`와 `office/app/utils/mcp_server.py`로 복사한다.
+이 폴더째 연습 폴더로 복사해 거기서 돌린다(2026-12-28에 담은 뒤 새 폴더에서 처음부터 해 봤다 — 로봇 개 둘이 켜지고 걷고, 걷기를 배우고, 장부와 그림이 만들어진다). `robot/`에서 `npm ci`와 `node 받기.mjs`(로봇 개 모양 다섯 · 두뇌 하나 · 드론 모델 하나, 11MB)를 한 번 하고, MCP 서버가 쓰는 `../lab_mcp_server.py`를 `robot/app/utils/mcp_server.py`와 `office/app/utils/mcp_server.py`로 복사한다.
 
 | 하고 싶은 것 | 명령 |
 |---|---|
 | 로봇 개 화면 | `robot/`에서 `node dog.mjs` → http://localhost:8137 |
 | 로봇 개에게 한마디 | `bash 시험/dogturn.sh new "빨간 깃발까지 갔다가 집으로 돌아와"` |
 | 걷기 가르치기 | `robot/`에서 `node learn_show.mjs`(→ `walk.json`) → `node dog.mjs` → http://localhost:8137/walk.html |
+| 드론 날리기(화면 없이) | `robot/`에서 `node drone.mjs` — 이륙 → 앞으로 2m → 옆으로 → 제자리 → 착륙이 5cm 안에 맞는지 잰다 |
 | 11회차 마지막 장면 | `bash 시험/plantturn.sh "<메일 글과 부탁>"` — 작은 공장(`plant.mjs`)을 켜고 장부와 로봇 개를 함께 붙여 녹화까지 한다 |
 | 자료를 찾아 포털에 올리기 | `office/make_db.py`로 장부를 만들고 `MCP=1 bash 시험/turn.sh office new <모델> "<부탁>"`. 포털에 넣는 그림과 단계 설정의 본은 `그림/출장비.py` |
 
-`시험/`의 셸 파일은 이 PC의 학생 역 Codex 계정(지침 「코딩랩」)과 시험용 포털 18088을 가리킨다. 다른 곳에서는 그 줄만 바꾼다. 사용자에게 보인 짧은 영상 셋과 받아 둔 로봇 부품은 이 PC의 `작업/촬영/담아둔실습_7_11회차/`에 있다.
+`시험/`의 셸 파일은 이 PC의 학생 역 Codex 계정(지침 「코딩랩」)과 시험용 포털 18088을 가리킨다(포털을 만들고 켜는 법은 `workspace/강의제작/제작도구/촬영/bpmn/촬영도구/시험포털.sh` 머리말). 다른 곳에서는 그 줄만 바꾼다. 사용자에게 보인 짧은 영상 셋과 받아 둔 로봇 부품은 이 PC의 `작업/촬영/담아둔실습_7_11회차/`에 있다.
