@@ -55,6 +55,8 @@ import 원고 as 원고틀  # noqa: E402
 
 def 줄들(p):
     """원고의 말 줄마다 (장면 번호, 문단 번호, 파일의 줄) — 장면 번호는 대본 창에 나오는 「12 / 62」의 앞수와 같다."""
+    if '{{' in p.read_text(encoding='utf-8'):      # 다듬은 말을 되넣으면 표시가 지워진다
+        틀.멈춤(f'{p.name}에 건너뛰어도 되는 말의 표시 {{{{ }}}}가 있다 — 윤문을 다 끝낸 뒤에 표시한다. 다시 다듬으려면 표시를 걷고 보낸 다음 새로 표시한다')
     장면, 문단, 첫, 답 = 0, 0, True, []
     for n, l in enumerate(p.read_text(encoding='utf-8').split('\n')[1:], 1):
         if l.startswith('## '):

@@ -11,6 +11,7 @@
   `@ 사진 설명`  장면 하나의 시작. 가이드 사진의 설명 앞부분을 적는다(다른 가이드의 사진은 `[2-8] …`, 그 단계의 표와 그림은 `표` · `그림`(둘째 것은 `표 2`), 가이드에 없는 화면은 원고 옆 `사진/`에 두고 `사진/<파일>.png 설명`, 사진이 없으면 `-`). 가이드 설명이 앞 사진에 기대어 혼자서는 뜻이 안 서면 `가이드 설명 => 보일 설명`. 사진이 더 있으면 다음 줄에 `+ 사진 설명`
   `> 할 일`(말하기 전에)  `~ 할 일`(말하는 사이에 — 보내기, 치기, 기다리기. 적힌 차례대로 하고 읽으면 되게 그 자리에 둔다)  `= 복사할 것`(부탁(그 단계의 둘째 글은 `부탁 2`) · 쿼리, 아니면 명령이나 찾을 글 그대로 — 가이드에 있는 글이어야 한다. 가이드에 없는 명령은 `=! …`, 대본에 적어 둘 수 없는 키 글은 창 옆의 파일 `=@ 폴더/파일.txt | 단추 이름`)  `* 할일 | 창에 적을 글 | 탭용에 적을 글` 누르면 창이 해 주는 일(`대본창_틀.pyw`의 `켜기` · `키넣기`)  나머지 줄은 읽을 말, `**굵게**`는 형광펜
   `? 막힌 모습 | 할 일`  `( 끝 )` 여기서 교재로 돌려준다  `( 이어서 )` 교재 한 장에 실습이 둘일 때 앞 실습의 끝 — 빔을 켜 둔 채 다음 실습으로 간다  `( 정리로 )` 추가 단계를 마치고 정리 장으로 돌아간다  `( 쉼 )` 쉬는 시간 — 이 장면에 있는 동안은 대본 창이 몇 분째인지 세지 않는다
+읽을 말 안의 `{{ … }}`는 시간이 모자랄 때 건너뛰어도 되는 말이다(할 일과 복사할 것은 `~ {{ … }}`처럼 줄 통째로). 창에서는 흐린 글이고 「빠르게」를 누르면 사라진다. 다 그 안에 든 장면과, 알림에 「건너뛰세요」가 있는 단계 · 추가 단계는 F9가 지나친다. 알림의 「시작했으면 …까지 하세요」와 「N번을 했으면 꼭 하세요」는 바꿔 본 것을 되돌리는 일이 남은 단계라, 하던 중이면 지나치지 않는다. 표시는 윤문까지 끝난 말에 하고, 남는 말만 이어 읽어 본다.
 읽을 말에 든 영어 이름은 그 이름이 처음 나오는 자리에 읽는 소리를 작게 달아 준다(`읽는법.json`). 표에 없는 이름이 있으면 멈추니 표에 더한다.
 학생은 가이드와 실습자료를 현장 교재 실습 쪽의 단추로 연다(온라인 게시물을 하나씩 찾아가지 않는다). 그래서 실습마다 그 쪽을 띄우고 시작하고, 말에 적은 교재 쪽 번호가 실제와 다르면 멈춘다. 그 쪽의 그림은 내는 판에서 뽑아 `사진/교재_N쪽.png`로 둔다.
 말은 학생에게 낸 실습 영상의 확정 대본(`산출물/<반>/실습/NN회차/대본/`)에서 왔다. AI가 쓰는 이름과 개수는 받을 때마다 달라서, 화면에 나온 대로 읽으라고 할 일에 적어 둔다.
@@ -48,16 +49,32 @@ def 멈춤(*글):
     raise SystemExit('멈춤: ' + ' '.join(map(str, 글)))
 
 
+흐린말 = re.compile(r'\{\{(.+?)\}\}')
+
+
+def 벗기(t):
+    """(표시를 벗긴 글, 줄이 통째로 건너뛰어도 되는 것인가)"""
+    m = re.fullmatch(r'\{\{([^{}]+)\}\}', t)
+    return (m[1], True) if m else (t, False)
+
+
 def 원고읽기(p):
     번호, 이름 = p.read_text(encoding='utf-8').split('\n', 1)[0][2:].split(' ', 1)
     장면들, 단계, 알림, 장 = [], '', '', None
     for n, l in enumerate(p.read_text(encoding='utf-8').split('\n')[1:], 2):
         l = l.rstrip()
+        if '{{' in l or '}}' in l:
+            if re.search(r'\{\{|\}\}', re.sub(r'\{\{[^{}]+\}\}', '', l)) or any(x.count('**') % 2 for x in re.split(r'\{\{|\}\}', l)) or re.match(r'[#@+?*] ', l) or re.match(r'(?:[>~]|=[!@]?) ', l) and not re.fullmatch(r'\S+ \{\{[^{}]+\}\}', l):
+                멈춤(f'{p.name}:{n} 건너뛰어도 되는 말의 표시 {{{{ }}}}가 맞지 않는다(할 일과 복사할 것은 줄 통째로 묶는다) — {l[:50]}')
         if l.startswith('## '):
             단계, _, 알림 = (x.strip() for x in l[3:].partition('|'))
             장 = None
+            했으면 = re.match(r'(\d+)번을 했으면 꼭', 알림)
+            추가 = 알림.startswith('추가 단계')
+            # 묶음: 「빠르게」가 켜져도 하던 것이면 지나치지 않는 단계들(8번에서 바꾼 숫자를 9번이 되돌린다)
+            묶음 = '추가' if 추가 else 했으면[1] if 했으면 else 단계.split(' ')[0] if '시작했으면' in 알림 else ''
         elif l.startswith('@ ') or l.startswith(('? ', '* ')) and 장 is None:
-            장 = dict(줄=n, 단계=단계, 알림=알림, 추가=알림.startswith('추가 단계'), 사진=[l[2:]] if l[0] == '@' and l != '@ -' else [], 할일=[], 복사=[], 말=[], 막힘=[], 끝=False, 이어서=False, 정리로=False, 쉼=False)
+            장 = dict(줄=n, 단계=단계, 알림=알림, 추가=추가, 건너뜀=추가 or bool(했으면) or '건너뛰' in 알림, 묶음=묶음, 남음=None, 사진=[l[2:]] if l[0] == '@' and l != '@ -' else [], 할일=[], 복사=[], 말=[], 막힘=[], 끝=False, 이어서=False, 정리로=False, 쉼=False)
             장면들.append(장)
             if l[0] == '?':
                 장['막힘'].append([x.strip() for x in l[2:].split('|')])
@@ -162,9 +179,12 @@ class 가이드들:
 
 
 def 복사할것(g, 단계번호, 것, 어디):
-    """[(단추에 적을 이름, 복사될 글)] — 가이드의 그 단계에 있는 글만 쓴다."""
+    """[(단추에 적을 이름, 복사될 글, 건너뛰어도 되나)] — 가이드의 그 단계에 있는 글만 쓴다."""
     칸들, 답 = g['것'].get(f's{단계번호}', {'복사': []})['복사'], []
     for x in 것:
+        머, x = (x[0], x[1:]) if x[0] in '!@' else ('', x)
+        x, 흐림 = 벗기(x)
+        x = 머 + x
         if x[0] == '!':
             x = 글 = x[1:]
         elif x[0] == '@':
@@ -180,7 +200,7 @@ def 복사할것(g, 단계번호, 것, 어디):
             글 = x if any(t == x for v in g['것'].values() for _, t in v['복사']) else None
         if 글 is None:
             멈춤(f'{어디} 복사할 것 「{x}」이 가이드에 없다')
-        답.append(('Codex에 보낼 글' + x[2:] if x.startswith('부탁') else x, 글))
+        답.append(('Codex에 보낼 글' + x[2:] if x.startswith('부탁') else x, 글, 흐림))
     return 답
 
 
@@ -196,28 +216,58 @@ def 폴더속(반, 번호):
 
 
 def 소리달기(실습들):
-    """소리 내어 읽을 글에서, 영어 이름이 그 장면에 처음 나오는 자리 뒤에 읽는 소리를 ⟦…⟧로 단다. 자주 나오는 이름(「처음만」)은 실습마다 한 번이다."""
+    """소리 내어 읽을 글에서, 영어 이름이 그 장면에 처음 나오는 자리 뒤에 읽는 소리를 ⟦…⟧로 단다. 자주 나오는 이름(「처음만」)은 실습마다 한 번이다.
+    건너뛰어도 되는 말에 달린 소리는 「빠르게」에서 함께 사라진다 — 꼭 할 말에 처음 나오는 자리에도 단다."""
     모르는 = {}
     for x in (x for x in 실습들 if x['장'] is not None):
-        들은 = set()
+        들은 = (set(), set())      # 꼭 할 말에서 · 건너뛰어도 되는 말에서
         for 장 in x['장면']:
-            여기 = set()
+            여기 = (set(), set())
 
-            def 달기(m):
+            def 달기(m, 흐림):
                 이름, 본 = m[0], 들은 if m[0] in 읽는법['처음만'] else 여기
-                if 이름 in 본:
+                if 이름 in 본[0] or 흐림 and 이름 in 본[1]:
                     return 이름
-                본.add(이름)
+                본[흐림].add(이름)
                 return f'{이름}⟦{" ".join(소리.get(t) or 모르는.setdefault(t, x["번호"]) for t in ([이름] if 이름 in 소리 else 이름.split()))}⟧'
 
             def 읽을글(t):
                 for 남 in re.findall(r'(?<![A-Za-z0-9])[A-Za-z][A-Za-z0-9_.\-]*[A-Za-z0-9]', 이름꼴.sub('', t)):
                     if 남 not in 읽는법['그냥 읽음']:
                         모르는.setdefault(남, x['번호'])
-                return 이름꼴.sub(달기, t)
-            장['말'] = [t if t[0] == '일' else 읽을글(t) for t in 장['말']]
+                return ''.join(이름꼴.sub(lambda m: 달기(m, bool(장['건너뜀'] or n % 2)), y) if n % 2 == 0 else '{{' + 이름꼴.sub(lambda m: 달기(m, True), y) + '}}' for n, y in enumerate(흐린말.split(t)))
+            장['말'] = [t if isinstance(t, tuple) else 읽을글(t) for t in 장['말']]
     if 모르는:
         멈춤('읽는법.json에 없는 영어 이름 —', ', '.join(f'{a}({b})' for a, b in 모르는.items()))
+
+
+def 빼도되나(장):
+    """이 장면이 통째로 건너뛰어도 되는 것인가 — 읽을 말도 할 일도 복사할 것도 다 {{ … }} 안에 있다."""
+    글들 = 장['할일'] + [t[1] if isinstance(t, tuple) else t for t in 장['말']]
+    return bool(글들) and not any(장[k] for k in ('막힘', '끝', '이어서', '정리로', '쉼')) and all(isinstance(t, str) and not 흐린말.sub('', t).strip() for t in 글들) and all(흐림 for *_, 흐림 in 장['복사'])
+
+
+def 걸릴초(장면들, 빠르게):
+    """장면마다 몇 초 걸리나. 1분에 330자(빈칸 빼고)를 읽고 할 일 하나에 6초로 본다. 「1분쯤 걸려요」 하고 기다리는 동안 하는 말은 겹쳐 세지 않는다."""
+    답, 남 = [], 0
+    for 장 in 장면들:
+        초 = 0
+        for t in [] if 장['막힘'] or 장['쉼'] or 빠르게 and (장['건너뜀'] or 장['빼도됨']) else 장['할일'] + 장['말']:
+            if isinstance(t, str) and t not in 장['할일']:
+                말 = len(re.sub(r'⟦.+?⟧|[*{} ]', '', 흐린말.sub('', t) if 빠르게 else t)) / 330 * 60
+                초, 남 = 초 + 말, max(0, 남 - 말)
+                continue
+            글, 흐림 = 벗기(t if isinstance(t, str) else t[1])
+            if 흐림 and 빠르게:
+                continue
+            m = re.search(r'(\d+)(?: ~ (\d+)|, (\d+))?(분 30초|분|초)쯤?[^.]*(?:걸려요|이면 답이|이면 와요|둘러봅니다|기다립니다|기다렸다가|뒤에 끝나면)', 글)
+            초 += 6
+            if m:
+                남 = int(m[2] or m[3] or m[1]) * (1 if m[4] == '초' else 60) + (30 if '30초' in m[4] else 0)
+            if '기다립니다' in 글 or m and '둘러보' in 글 or m and '둘러봅' in 글:
+                초, 남 = 초 + 남, 0
+        답.append(초)
+    return 답
 
 
 def 모으기(벌, 반, 가):
@@ -275,11 +325,18 @@ def 모으기(벌, 반, 가):
             for 쪽 in re.findall(r'(\d+)쪽', ' '.join([*할일, *(t if isinstance(t, str) else t[1] for t in 장['말']), *장['사진']])):
                 if x['장'] and int(쪽) != x['장']:
                     어긋남.append(f'{어디} 교재 {쪽}쪽이라는데 이 실습은 교재 {x["장"]}쪽이다')
-            for f in re.findall(r'(?<![\w./])[\w]+\.(?:csv|md|py|json|cypher)\b', ' '.join(할일 + [t[1] for t in 장['말'] if t[0] == '일'])):
+            for f in re.findall(r'(?<![\w./])[\w]+\.(?:csv|md|py|json|cypher)\b', ' '.join(할일 + [t[1] for t in 장['말'] if isinstance(t, tuple)])):
                 if x['가'] and f not in x['가']['글'] and f not in 자료:
                     어긋남.append(f'{어디} 파일 {f}가 가이드에도 실습자료에도 없다')
     if 어긋남:
         멈춤('\n'.join(어긋남))
+    for x in 답:      # 장면마다 이 실습을 마칠 때까지 몇 분 남았나 — [다 할 때, 「빠르게」일 때]
+        for 장 in x['장면']:
+            장['빼도됨'] = 빼도되나(장)
+        끝 = next((i for i, 장 in enumerate(x['장면']) if 장['끝'] or 장['이어서']), -1)
+        초들 = [[0 if 장['추가'] else 초 for 장, 초 in zip(x['장면'], 걸릴초(x['장면'], 빠))] for 빠 in (False, True)]
+        for i, 장 in enumerate(x['장면'][:끝 + 1]):
+            장['남음'] = [max(1, round(sum(초[i:끝 + 1]) / 60)) for 초 in 초들]
     가.찍나 = True
     for 장 in (장 for x in 답 for 장 in x['장면']):
         장['사진'] = [가.사진(*a) for a in 장.pop('찍을것')]
@@ -313,7 +370,7 @@ def 탭말(t):
     """탭용에는 창의 단추도 시계도 없다."""
     for a, b in ((r'「가이드」를 누르면 (가이드 (\d+-\d+)의 \d+번)이 열립니다', r'\1을 엽니다(주소 uengine-oss.github.io/hyd-iot-edu/\2)'), ('아래 「가이드」를 누릅니다. ', ''), ('「가이드」를 누릅니다', '가이드를 엽니다'), ('「가이드」를 눌러', '가이드를 열어'), ('「가이드」를 누르고', '가이드를 열고'), (r'창 아래 숫자가 (\d+)분을 넘었으면', r'시작한 지 \1분이 넘었으면'), (r'창 아래 숫자가 (\d+)분이 안 됐을', r'시작한 지 \1분이 안 됐을'),
                  (r'창 아래 숫자가 (\d+ ~ \d+분)이면', r'시작한 지 \1이면'), ('이 장면에 있는 동안은 창 아래의 시계가 멈춥니다. ', ''), (' 창 아래의 ‘○분째’를 누르면 .*?셉니다[.]', ''), ('바로 F9를 누릅니다', '바로 다음 장으로 넘깁니다'), ('F9로 넘어가세요', '다음으로 넘어가세요'),
-                 ('「목차」를 눌러 ', '목차에서 '), ('라고 하고 F7을 눌러 빔을 끕니다', '라고 합니다'), ('F7을 다시 누르고 ', ''), ('맨 위의 「▶」 줄을 누릅니다', '교재, VS Code, Docker Desktop을 하나씩 켭니다'), ('포털은 까만 창에서', '포털은 받아 둔 폴더의 setup에서 「시작」을 두 번 누르면 까만 창에서'), ('「대본 창」을 다시 켜고 F9를 누릅니다. 실습 1이 열려요', '목차에서 실습 1을 엽니다')):
+                 ('「목차」를 눌러 ', '목차에서 '), ('라고 하고 F7을 눌러 빔을 끕니다', '라고 합니다'), ('F7을 다시 누르고 ', ''), ('맨 위의 「▶」 줄을 누릅니다', '교재, VS Code, Docker Desktop을 하나씩 켭니다'), ('포털은 까만 창에서', '포털은 받아 둔 폴더의 setup에서 「시작」을 두 번 누르면 까만 창에서'), ('「대본 창」을 다시 켜고 F9를 누릅니다. 실습 1이 열려요', '목차에서 실습 1을 엽니다'), ('창 아래의 남은 시간을 봅니다', '시계를 봅니다'), ('남은 수업 시간이 그보다 짧으면', '시간이 모자랄 것 같으면'), ('실습하는 동안 「끝까지 .*', '남은 단계를 목차에서 보고, 수업이 끝날 때까지 다 못 할 것 같으면 아래처럼 합니다.'), ('창 아래의 「빠르게」를 누릅니다[.] .*', '흐린 글을 빼고 읽고, 「건너뛰세요」라고 적힌 단계는 넘깁니다. 그래도 이야기가 이어져요.'), ('「빠르게」를 한 번 더 누릅니다[.] .*', '흐린 글도 다시 읽습니다.')):
         t = re.sub(a, b, t)
     return t
 
@@ -340,7 +397,7 @@ def 대본창(이름, 실습들, 나갈, 포털):
         줄.append(dict(번호=x['번호'], 장=x['장'], 이름=('' if x['장'] is None else f'실습 {len(줄)} · ') + (x['이름'] if x['장'] is None else f'{x["번호"]} {x["이름"]}'),
                       안내=('연습을 마친 뒤와 수업 당일에 볼 것' if n else '처음 하는 분은 여기부터' if x['번호'] == '연습' else '교실에 가면 여기부터 순서대로 합니다') if x['장'] is None else 받고주기(x, n),
                       주소=x['가']['주소'] if x['가'] else '', 빔=x['장'] is not None,
-                      장면=[dict(제목=장['단계'], 참고=장['알림'], 추가=장['추가'], 할일=[[*명령떼기(창말(t)), ''] if isinstance(t, str) else [t[1], '', t[0]] for t in 장['할일']], 말=[['일', *명령떼기(창말(t[1]))] if t[0] == '일' else t for t in 장['말']], 막힘=장['막힘'], 끝=장['끝'], 이어서=장['이어서'], 정리로=장['정리로'], 쉼=장['쉼'], 갈곳=장['갈곳'], 앵커=장['앵커'], 주소=장['주소'], 복사=장['복사'], 사진=[(a, 설명) for a, _, 설명 in 장['사진']]) for 장 in x['장면']]))
+                      장면=[dict(제목=장['단계'], 참고=장['알림'], 추가=장['추가'], 할일=[[*명령떼기(창말(벗기(t)[0])), '', 벗기(t)[1]] if isinstance(t, str) else [t[1], '', t[0], False] for t in 장['할일']], 말=[['일', *명령떼기(창말(벗기(t[1])[0])), 벗기(t[1])[1]] if isinstance(t, tuple) else t for t in 장['말']], 막힘=장['막힘'], 건너뜀=장['건너뜀'], 묶음=장['묶음'], 빼도됨=장['빼도됨'], 남음=장['남음'], 끝=장['끝'], 이어서=장['이어서'], 정리로=장['정리로'], 쉼=장['쉼'], 갈곳=장['갈곳'], 앵커=장['앵커'], 주소=장['주소'], 복사=장['복사'], 사진=[(a, 설명) for a, _, 설명 in 장['사진']]) for 장 in x['장면']]))
     틀 = (HERE / '대본창_틀.pyw').read_text(encoding='utf-8')
     빈칸 = re.findall(r'(?m)^자료 = None.*$', 틀)
     if len(빈칸) != 1:
@@ -355,7 +412,7 @@ CSS = '''@page{size:297mm 210mm;margin:0}*{box-sizing:border-box}html,body{margi
 .p{width:297mm;height:210mm;overflow:hidden;break-after:page;display:grid;grid-template:14mm 1fr/118mm 1fr;gap:5mm 8mm;padding:0 10mm 8mm}.p:last-child{break-after:auto}
 header{grid-column:1/-1;margin:0 -10mm;padding:0 10mm;background:#12284B;color:#fff;display:flex;align-items:center;gap:4mm}header b{font-size:13pt;color:#a9c3e6}header h2,header .t{margin:0;font-size:17pt;font-weight:700}header .n{font-size:12pt;font-weight:700;background:#ffe98a;color:#4d3800;border-radius:2mm;padding:.8mm 3mm}header .c{margin-left:auto;font-size:12pt;color:#c9d6e8;white-space:nowrap}
 .l,.r{min-height:0;overflow:hidden}.do{margin:0 0 4mm;padding:3mm 4mm 3mm 9mm;background:#e6eff9;border-radius:2.5mm;font-size:13.5pt;line-height:1.5;font-weight:700;color:#1B5FAA}.do li{margin:.6mm 0;overflow-wrap:anywhere}.do code{font:700 13.5pt Consolas,"Malgun Gothic",monospace;color:#1d2733;background:#fff;border-radius:1mm;padding:.2mm 1.4mm;display:inline-block}.nb{white-space:nowrap}.l img{display:block;border:.3mm solid #cfd8e3;border-radius:1.5mm}.l .cap{margin:1mm 0 3.5mm;font-size:11pt;line-height:1.35;color:#5D6876}
-.r{font-size:19pt;line-height:1.62}.r p{margin:0 0 .62em}.r .mid{margin:.2em 0 .7em;padding:.35em .7em;background:#e6eff9;border-radius:2mm;font-size:13.5pt;line-height:1.5;font-weight:700;color:#1B5FAA}.r .mid code{font:700 13.5pt Consolas,"Malgun Gothic",monospace;color:#1d2733;background:#fff;border-radius:1mm;padding:.2mm 1.4mm;display:inline-block}.r mark{background:#ffe98a;color:inherit;font-weight:700;padding:0 .1em}.r small{font-size:.6em;color:#5D6876;font-weight:400;background:#fff;padding:0 .15em}.end,.end a{font-size:15pt;color:#1c7c4a;font-weight:700}.go{margin:0 0 4mm;font-size:13.5pt;font-weight:700}.go a{color:#1c7c4a}
+.r{font-size:19pt;line-height:1.62}.r p{margin:0 0 .62em}.r .mid{margin:.2em 0 .7em;padding:.35em .7em;background:#e6eff9;border-radius:2mm;font-size:13.5pt;line-height:1.5;font-weight:700;color:#1B5FAA}.r .mid code{font:700 13.5pt Consolas,"Malgun Gothic",monospace;color:#1d2733;background:#fff;border-radius:1mm;padding:.2mm 1.4mm;display:inline-block}.r mark{background:#ffe98a;color:inherit;font-weight:700;padding:0 .1em}.r small{font-size:.6em;color:#5D6876;font-weight:400;background:#fff;padding:0 .15em}.sk,.do li.sk,.r .mid.sk{color:#7d8896}.r .sk mark{background:none;font-weight:400}.end,.end a{font-size:15pt;color:#1c7c4a;font-weight:700}.go{margin:0 0 4mm;font-size:13.5pt;font-weight:700}.go a{color:#1c7c4a}
 .w{grid-column:1/-1;overflow:hidden;font-size:15pt;line-height:1.55}.w.half{grid-column:auto}.w.half dl{grid-template-columns:1fr}.w.half dt{border:0;padding-bottom:0}.w dl{margin:0;display:grid;grid-template-columns:92mm 1fr}.w dt,.w dd{margin:0;padding:3.2mm 3mm;border-bottom:.3mm solid #dce3ea}.w dt{font-weight:700;color:#1B5FAA}
 .toc{grid-column:1/-1;overflow:hidden;font-size:11pt;line-height:1.3}.toc>p{margin:0 0 2.5mm;font-size:13pt;color:#445}.cols{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6mm}.cols h3{margin:0 0 1mm;font-size:14pt}.cols .s{margin:0 0 1mm;color:#5D6876;font-size:11pt}.cols ol{list-style:none;margin:0;padding:0}.cols a{color:#1d2733;text-decoration:none;display:block;padding:.1em 0;border-bottom:.2mm solid #e6ebf1}.cols h3 a{color:#1B5FAA;border:0}.cols .x{color:#8a6a1f}'''
 맞추기 = '''() => { const 넘침 = [];
@@ -382,7 +439,8 @@ def 탭용(이름, 실습들, 나갈, 브라우저):
     e, 몸, 담음 = html.escape, [], {}
     붙임 = lambda t: re.sub(r'\d+-\d+', r'<span class="nb">\g<0></span>', e(t))      # 2-5가 줄 끝에서 갈라지지 않게
     소리글 = lambda t: re.sub('⟦(.+?)⟧', r'<small>\1</small>', t)
-    굵 = lambda t: 소리글(re.sub(r'\*\*(.+?)\*\*', r'<mark>\1</mark>', 붙임(t)))
+    굵 = lambda t: 흐린말.sub(r'<span class="sk">\1</span>', 소리글(re.sub(r'\*\*(.+?)\*\*', r'<mark>\1</mark>', 붙임(t))))
+    흐 = lambda t: ' sk' if 벗기(t)[1] else ''
     일 = lambda t: 붙임(명령떼기(탭말(t))[0]) + (f'<code>{e(명령떼기(t)[1])}</code>' if 명령떼기(t)[1] else '')
     칸 = ''
     for n, x in enumerate(실습들):
@@ -397,13 +455,13 @@ def 탭용(이름, 실습들, 나갈, 브라우저):
                 옆 = ''.join(f'<img src="{담음[표]}" alt=""><p class="cap">{붙임(설명)}</p>' for 표, _, 설명 in 장['사진'])
                 안 = (f'<div class="l">{옆}</div>' if 옆 else '') + f'<div class="w{" half" if 옆 else ""}"><dl>' + ''.join(f'<dt>{e(탭말(a))}</dt><dd>{e(탭말(b))}</dd>' for a, b in 장['막힘']) + '</dl></div>'
             else:
-                안 = ('<div class="l">' + (f'<ul class="do">{"".join(f"<li>{일(t if isinstance(t, str) else t[2])}</li>" for t in 장["할일"])}</ul>' if 장['할일'] else '') + (f'<p class="go"><a href="#p{n}-{장["갈곳"]}">→ {"「" + x["장면"][장["갈곳"]]["단계"] + "」 장으로 돌아가기" if 장["정리로"] else "시간이 남으면 추가 단계부터 하기"}</a></p>' if 장['갈곳'] is not None else '') + ''.join(f'<img src="{담음[표]}" alt=""><p class="cap">{붙임(설명)}</p>' for 표, _, 설명 in 장['사진']) + '</div><div class="r">' + ''.join(f'<p class="mid">{일(t[1])}</p>' if t[0] == '일' else f'<p>{굵(t)}</p>' for t in 장['말'])
+                안 = ('<div class="l">' + (f'<ul class="do">{"".join(f"<li class=\'{흐(t)}\'>{일(벗기(t)[0])}</li>" if isinstance(t, str) else f"<li>{일(t[2])}</li>" for t in 장["할일"])}</ul>' if 장['할일'] else '') + (f'<p class="go"><a href="#p{n}-{장["갈곳"]}">→ {"「" + x["장면"][장["갈곳"]]["단계"] + "」 장으로 돌아가기" if 장["정리로"] else "시간이 남으면 추가 단계부터 하기"}</a></p>' if 장['갈곳'] is not None else '') + ''.join(f'<img src="{담음[표]}" alt=""><p class="cap">{붙임(설명)}</p>' for 표, _, 설명 in 장['사진']) + '</div><div class="r">' + ''.join(f'<p class="mid{흐(t[1])}">{일(벗기(t[1])[0])}</p>' if isinstance(t, tuple) else f'<p>{굵(t)}</p>' for t in 장['말'])
                      + (f'<p class="end">→ 교재 {x["장"] + 1}장으로 돌려줍니다. 이론 강사에게 자리를 넘기고, 빔 선을 옮겨 꽂았으면 돌려줍니다.</p>' if 장['끝'] else f'<p class="end"><a href="#p{n + 1}-0">→ 실습 {n + 1} · {실습들[n + 1]["번호"]}로 바로 이어집니다.</a></p>' if 장['이어서'] else '') + '</div>')
             몸.append(f'<section class="p" id="p{n}-{j}">{머리}{안}</section>')
             앞 = 장['단계']
         if x['장']:
             칸 += f'<div><h3><a href="#p{n}-0">실습 {n} · {e(x["번호"])} {e(x["이름"])}</a></h3><p class="s">{받고주기(x, n)}</p><ol>{줄}</ol></div>'
-    표지 = (f'<section class="p" id="toc"><header><div class="t">{e(이름)}</div></header><div class="toc"><p>한 장이 장면 하나입니다. 파란 글은 하고, 검은 글은 그대로 읽습니다. 왼쪽을 먼저 하고 오른쪽을 위에서부터 따라가면 됩니다. 아래 이름을 누르면 그 장으로 갑니다. '
+    표지 = (f'<section class="p" id="toc"><header><div class="t">{e(이름)}</div></header><div class="toc"><p>한 장이 장면 하나입니다. 파란 글은 하고, 검은 글은 그대로 읽습니다. 흐린 글은 시간이 모자라면 건너뛰어도 되는 말입니다. 왼쪽을 먼저 하고 오른쪽을 위에서부터 따라가면 됩니다. 아래 이름을 누르면 그 장으로 갑니다. '
            + ' · '.join(f'<a href="#p{n}-0" style="display:inline;color:#1B5FAA;font-weight:700;border:0">{e(x["이름"])}</a>' for n, x in enumerate(실습들) if x['장'] is None) + f'</p><div class="cols">{칸}</div></div></section>')
     pg = 브라우저.new_page()
     pg.set_content(f'<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>{e(이름)}</title><style>{CSS}</style></head><body>{표지}{"".join(몸)}</body></html>', wait_until='load')
@@ -507,7 +565,7 @@ def main(argv):
         장, 작은, 큰 = 탭용(이름, 실습들, 탭, b)
         b.close()
     for x in 실습들:
-        print(x['번호'], x['이름'], '| 장면', len(x['장면']), '| 읽을 말', sum(len(re.sub('⟦.+?⟧| ', '', t)) for 장 in x['장면'] for t in 장['말'] if t[0] != '일'), '자 | 복사할 것', sum(len(장['복사']) for 장 in x['장면']))
+        print(x['번호'], x['이름'], '| 장면', len(x['장면']), '| 읽을 말', sum(len(re.sub(r'⟦.+?⟧|[{} ]', '', t)) for 장 in x['장면'] for t in 장['말'] if isinstance(t, str)), '자 | 복사할 것', sum(len(장['복사']) for 장 in x['장면']), '| 다 하면 {}분 · 빠르게 {}분'.format(*x['장면'][0]['남음']) if x['장면'][0]['남음'] else '')
     print(f'탭용 {장}장, 말 글자 {작은:.1f} ~ {큰:.1f}pt')
     for f in (창, 탭):
         print(f.name, f'{f.stat().st_size / 1e6:.1f}MB')

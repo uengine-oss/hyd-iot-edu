@@ -5,6 +5,7 @@ F9 다음 · F8 이전 · F6 복사(부탁 글, 명령) · F7 빔에 내 화면 
 처음에는 작업 표시줄처럼 화면 한쪽에 붙는다. 가득 채운 창(VS Code · 브라우저)은 윈도우가 남은 자리에 맞춰 주니 대본이 실습 화면을 가리지 않는다. 「띄우기」를 누르면 떠 있는 창이 된다.
 빔은 「확장」으로 붙은 두 번째 화면이다. 실습을 시작하면 그 화면에 내 화면을 비추되(윈도우 돋보기 기능) 이 창은 뺀다. 붙어 있을 때는 대본이 차지한 칸을 빼고 남은 자리만 빔에 꽉 차게 비춘다.
 복제로 바뀌면(파워포인트가 쇼를 끝내며 되돌리기도 한다) 대본을 먼저 숨기고 확장으로 다시 바꾼다.
+흐린 글({{ … }})은 시간이 모자랄 때 건너뛰어도 되는 말이다. 「빠르게」를 누르면 그 말이 사라지고, 건너뛰어도 되는 장면과 단계는 F9가 지나친다.
 전에 켜 둔 대본 창이 있으면 닫고 이어받는다. 「▶」 줄을 누르면 수업에 쓸 프로그램을 켜거나, 내가 방금 푼 실습 폴더에 키를 넣어 준다.
 이 파일은 `실습대본.py`가 대본과 사진을 채워 만든다. 고칠 때는 대본 원고나 `대본창_틀.pyw`를 고쳐 다시 만든다."""
 import atexit
@@ -55,7 +56,7 @@ k.GlobalLock.restype, k.GlobalLock.argtypes, k.GlobalUnlock.argtypes = ctypes.c_
 u.OpenClipboard.argtypes, u.SetClipboardData.restype, u.SetClipboardData.argtypes = [핸들], w.HANDLE, [w.UINT, w.HANDLE]
 k.CreateMutexW.restype, k.CreateMutexW.argtypes = w.HANDLE, [w.LPVOID, w.BOOL, w.LPCWSTR]
 
-남색, 파랑, 글색, 흐림, 종이, 연파랑, 형광, 초록, 빨강 = '#12284B', '#1B5FAA', '#1d2733', '#5D6876', '#fffdf7', '#e6eff9', '#ffe98a', '#1c7c4a', '#b3261e'
+남색, 파랑, 글색, 흐림, 종이, 연파랑, 형광, 초록, 빨강, 갈색, 옅음 = '#12284B', '#1B5FAA', '#1d2733', '#5D6876', '#fffdf7', '#e6eff9', '#ffe98a', '#1c7c4a', '#b3261e', '#8a5a00', '#7d8896'
 
 
 # ── 화면 ─────────────────────────────────────────────
@@ -290,6 +291,7 @@ class 대본창(tk.Tk):
         except (OSError, ValueError):
             pass
         s.i, s.j, s.복사차례, s.바퀴, s.원함, s.감춤, s.목차중, s.되돌릴, s.탈 = None, 0, 0, 0, False, False, False, None, ''
+        s.빠름 = False      # 적어 두지 않는다 — 다음에 켤 때는 늘 다 보인다
         s.확장하기()
         s.내, s.일터 = 마우스화면()
         s.그림들 = []
@@ -444,6 +446,8 @@ class 대본창(tk.Tk):
         장 = 자료['실습'][s.i]['장'] if s.i is not None else None
         때, 쉼 = s.시작.get(장), s.쉼.get(장)
         s.시계.configure(text='' if 때 is None else f'{int(((쉼 or time.time()) - 때) // 60)}분째' + (' · 쉬는 중' if 쉼 else ''))
+        남음 = 자료['실습'][s.i]['장면'][s.j]['남음'] if s.i is not None and not s.목차중 else None      # 이 실습을 마칠 때까지 몇 분이 드나 — 남은 수업 시간보다 길면 「빠르게」를 누른다
+        s.남은글.configure(text='' if not 남음 else f'빠르게 끝까지 {남음[1]}분' if s.빠름 else f'끝까지 {남음[0]}분 · 빠르게 {남음[1]}분')
 
     def 쉬기(s, 쉼):
         """쉬는 동안은 몇 분째인지 세지 않는다. 다음 장면으로 가면 이어서 센다."""
@@ -456,7 +460,7 @@ class 대본창(tk.Tk):
 
     # 창 모양
     def 단추(s, 어디, 글, 할일, 크게=False, **더):
-        b = tk.Label(어디, text=글, bg=파랑 if 크게 else 연파랑, fg='white' if 크게 else 파랑, font=('Malgun Gothic', -s.px(16 if 크게 else 14), 'bold'), padx=s.px(10), pady=s.px(7 if 크게 else 4), cursor='hand2')
+        b = tk.Label(어디, text=글, bg=파랑 if 크게 else 연파랑, fg='white' if 크게 else 파랑, font=('Malgun Gothic', -s.px(16 if 크게 else 14), 'bold'), padx=s.px(10 if 크게 else 7), pady=s.px(7 if 크게 else 4), cursor='hand2')
         b.bind('<Button-1>', lambda e: 할일())
         return b
 
@@ -485,6 +489,8 @@ class 대본창(tk.Tk):
         s.복사단추 = s.단추(큰, '', s.복사, True)
         작은 = tk.Frame(발, bg=종이, pady=s.px(5))
         작은.pack(fill='x')
+        s.빠름단추 = s.단추(작은, '빠르게', s.빠름바꾸기)
+        s.빠름단추.pack(side='left', padx=(0, s.px(5)))
         for 글, 할일 in (('목차', s.목차), ('사진', s.사진바꾸기), ('가이드', s.가이드), ('가−', lambda: s.글자(-1)), ('가+', lambda: s.글자(1))):
             s.단추(작은, 글, 할일).pack(side='left', padx=(0, s.px(5)))
         s.붙임단추 = s.단추(작은, '띄우기', s.붙임바꾸기)
@@ -499,6 +505,8 @@ class 대본창(tk.Tk):
         s.시계 = tk.Label(상태, bg=종이, fg=흐림, font=('Malgun Gothic', -s.px(13)), cursor='hand2')
         s.시계.pack(side='right')
         s.시계.bind('<Button-1>', lambda e: s.i is not None and s.쉬기(자료['실습'][s.i]['장'] not in s.쉼))
+        s.남은글 = tk.Label(상태, bg=종이, fg=흐림, font=('Malgun Gothic', -s.px(13)))
+        s.남은글.pack(side='right', padx=s.px(8))
         s.안사진 = tk.Frame(s, bg=종이, padx=s.px(8))      # 붙어 있을 때 사진이 들어가는 칸 — 글이 길면 비켜 준다
         s.글 = tk.Text(s, wrap='word', bg=종이, fg=글색, relief='flat', bd=0, highlightthickness=0, padx=s.px(16), pady=s.px(10), cursor='arrow', state='disabled', takefocus=0, width=1, height=1)
         s.글.pack(fill='both', expand=True)
@@ -585,11 +593,13 @@ class 대본창(tk.Tk):
                 '말': dict(font=(f, -n), spacing1=round(n * .5), spacing2=round(n * .28), spacing3=round(n * .2)),
                 '굵게': dict(font=(f, -n, 'bold'), background=형광),
                 '소리': dict(font=(f, -round(n * .62)), foreground=흐림, background=종이),
+                '흐린말': dict(foreground=옅음, background=종이),
+                '흐린일': dict(foreground=옅음),
                 '작게': dict(font=(f, -round(n * .8)), foreground=흐림, spacing1=s.px(6)),
                 '누름': dict(font=(f, -round(n * .95), 'bold'), foreground=파랑, spacing1=round(n * .5), spacing3=s.px(2)),
                 '풀이': dict(font=(f, -round(n * .88)), foreground=글색, spacing1=s.px(3), spacing2=s.px(4), lmargin1=s.px(2), lmargin2=s.px(2)),
                 '줄': dict(font=(f, -round(n * .85)), foreground=글색, spacing1=s.px(5), lmargin1=s.px(4), lmargin2=s.px(28))}.items():
-            if 값['font'] not in s.글꼴들:      # 쓰는 데가 없어진 글꼴은 버려져 장면을 넘길 때마다 새로 만든다 — 이름표 하나에 걸어 둔다
+            if 'font' in 값 and 값['font'] not in s.글꼴들:      # 쓰는 데가 없어진 글꼴은 버려져 장면을 넘길 때마다 새로 만든다 — 이름표 하나에 걸어 둔다
                 s.글꼴들[값['font']] = tk.Label(s, font=값['font'])
             s.글.tag_configure(이름, **값)
         s.글.configure(font=(f, -n))
@@ -712,6 +722,7 @@ class 대본창(tk.Tk):
             s.누를줄(f'{표}{실습["이름"]}', lambda n=n: s.열기(n), '누름')
             s.글.insert('end', '        ' + 실습['안내'] + '\n', '작게')
         s.글.insert('end', '\nF9를 누르면 ▶ 표시가 있는 것부터 시작합니다. 파란 글은 하고, 검은 글은 그대로 읽으면 됩니다.', '작게')
+        s.글.insert('end', '\n흐린 글은 시간이 모자라면 건너뛰어도 되는 말입니다. 「빠르게」를 누르면 꼭 할 말만 남고, 한 번 더 누르면 다시 다 나옵니다.', '작게')
         s.글.insert('end', '\n실습을 시작하면 빔에 내 화면이 나갑니다. 이 창은 빔에 나가지 않습니다.', '작게')
         s.글.insert('end', '\n맨 위 남색 줄을 반대쪽으로 끌면 그쪽에 붙고, 「띄우기」를 누르면 떠 있는 창이 됩니다.', '작게')
         s.글.insert('end', '\n실습을 하는 동안 아래쪽에 몇 분째인지 나옵니다. 쉴 때 그 글자를 누르면 멈추고, F9를 누르면 이어서 셉니다.', '작게')
@@ -729,7 +740,7 @@ class 대본창(tk.Tk):
         return min(s.기억['어디까지'].get(이름, 0), 끝)
 
     def 열기(s, n, j=0):
-        s.i, s.하던 = n, None
+        s.i, s.j, s.하던 = n, j, None
         s.차례(n + 1 if n == 0 and 자료['실습'][-1]['장'] else n)      # 맨 앞의 준비는 보다가 닫아도, 다시 켜면 첫 실습부터다
         if 자료['실습'][n]['빔']:
             장 = 자료['실습'][n]['장']
@@ -742,11 +753,32 @@ class 대본창(tk.Tk):
             s.빔끄기()
         s.장면(j)
 
-    def 할줄(s, 앞글, 명령):
+    def 할줄(s, 앞글, 명령, 흐림):
         """내가 할 일 한 줄 — 읽을 말과 색으로 갈린다."""
-        s.글.insert('end', '▸ ' + 앞글 + ('\n' if len(명령) > 20 else ''), '할일')
-        s.글.insert('end', 명령, ('할일', '긴명령' if len(명령) > 20 else '명령'))
+        흐린 = ('흐린일',) if 흐림 else ()
+        s.글.insert('end', '▸ ' + 앞글 + ('\n' if len(명령) > 20 else ''), ('할일', *흐린))
+        s.글.insert('end', 명령, ('할일', '긴명령' if len(명령) > 20 else '명령', *흐린))
         s.글.insert('end', '\n', '할일')
+
+    def 빼나(s, 장):
+        """이 장면에서 흐린 말을 빼고 보일까. 통째로 건너뛰어도 되는 장면을 일부러 열었으면 다 보인다."""
+        return s.빠름 and not 장['빼도됨']
+
+    def 빠름바꾸기(s):
+        """시간이 모자랄 때 누른다 — 꼭 할 말만 남는다. 한 번 더 누르면 다시 다 나온다."""
+        s.빠름 = not s.빠름
+        s.빠름단추.configure(bg=갈색 if s.빠름 else 연파랑, fg='white' if s.빠름 else 파랑)
+        if s.i is not None and not s.목차중:
+            s.장면(s.j)
+        s.빔상태()
+
+    def 갈장면(s, d):
+        """F9 · F8이 갈 장면. 「빠르게」면 건너뛰어도 되는 것을 지나친다. 바꿔 본 숫자를 되돌리는 일이 끝에 있는 단계는, 하던 중이면 끝까지 간다."""
+        장면들, 지금 = 자료['실습'][s.i]['장면'], 자료['실습'][s.i]['장면'][s.j]
+        j = s.j + d
+        while s.빠름 and 0 < j < len(장면들) - 1 and (장면들[j]['빼도됨'] or 장면들[j]['건너뜀'] and not (장면들[j]['묶음'] and 장면들[j]['묶음'] == 지금['묶음'])):
+            j += d
+        return j
 
     def 장면(s, j):
         실습 = 자료['실습'][s.i]
@@ -757,17 +789,26 @@ class 대본창(tk.Tk):
         s.쓰기(장['제목'], f'{j + 1} / {len(실습["장면"])}', 장['참고'])
         if 장['막힘'] and s.하던 is not None:
             s.누를줄('◀ F8 하던 장면으로 돌아가기', s.이전, '줄')
-        for 앞글, 명령, 누르면 in 장['할일']:
-            s.누를줄('▶ ' + 앞글, getattr(s, 누르면), '누름') if 누르면 else s.할줄(앞글, 명령)
-        if 장['갈곳'] is not None and not 장['정리로']:
+        빼 = s.빼나(장)
+        for 앞글, 명령, 누르면, 흐림 in 장['할일']:
+            if not (흐림 and 빼):
+                s.누를줄('▶ ' + 앞글, getattr(s, 누르면), '누름') if 누르면 else s.할줄(앞글, 명령, 흐림)
+        if 장['갈곳'] is not None and not 장['정리로'] and not s.빠름:
             s.누를줄('▶ 추가 단계부터 하기', lambda: s.장면(장['갈곳']), '누름')
         for 문단 in 장['말']:
             if isinstance(문단, list):
-                s.할줄(*문단[1:])
+                if not (문단[3] and 빼):
+                    s.할줄(*문단[1:])
                 continue
-            for n, 조각 in enumerate(문단.split('**')):
-                for m, t in enumerate(re.split('⟦(.+?)⟧', 조각)):      # ⟦…⟧는 영어 이름을 읽는 소리
-                    s.글.insert('end', t, ('말', '소리') if m % 2 else ('말', '굵게') if n % 2 else '말')
+            토막 = re.split(r'\{\{(.+?)\}\}', 문단)      # 홀수째가 건너뛰어도 되는 말이다
+            if 빼:
+                토막 = [' '.join(t.strip() for t in 토막[::2] if t.strip())]
+                if not 토막[0]:
+                    continue
+            for 흐림, 글 in ((n % 2, t) for n, t in enumerate(토막)):
+                for n, 조각 in enumerate(글.split('**')):
+                    for m, t in enumerate(re.split('⟦(.+?)⟧', 조각)):      # ⟦…⟧는 영어 이름을 읽는 소리
+                        s.글.insert('end', t, ('말', *(['소리'] if m % 2 else ['굵게'] if n % 2 else []), *(['흐린말'] if 흐림 else [])))
             s.글.insert('end', '\n', '말')
         for 무엇, 어떻게 in 장['막힘']:
             s.글.insert('end', 무엇 + '\n', '누름')
@@ -799,7 +840,7 @@ class 대본창(tk.Tk):
         앞 = None
         for j, 장 in enumerate(실습['장면']):
             if 장['제목'] != 앞:
-                s.누를줄(장['제목'] + ('   (추가)' if 장['추가'] else ''), lambda j=j: s.장면(j), '줄')
+                s.누를줄(장['제목'] + ('   (추가)' if 장['추가'] else f'   ({장["참고"].split(" 꼭")[0]} 꼭)' if '했으면 꼭' in 장['참고'] else '   (건너뛰어도 됨)' if 장['건너뜀'] else ''), lambda j=j: s.장면(j), '줄')
             앞 = 장['제목']
         s.다씀()
 
@@ -820,7 +861,7 @@ class 대본창(tk.Tk):
         if 장면들[s.j]['끝'] or s.j + 1 >= len(장면들):
             s.차례(s.i + 1 if s.i + 1 < len(자료['실습']) else 0 if 자료['실습'][-1]['장'] else 1)      # 다 보았으면 맨 앞으로. 준비가 맨 뒤에 있으면 다음은 수업 날의 첫 실습이다
             return s.처음()
-        s.장면(s.j + 1)
+        s.장면(s.갈장면(1))
 
     def 이전(s):
         if s.i is None:
@@ -834,19 +875,25 @@ class 대본창(tk.Tk):
         if s.j == 0:
             앞 = next((j for j, x in enumerate(자료['실습'][s.i - 1]['장면']) if x['이어서']), None) if s.i else None      # 앞 실습에서 이어받았으면 그 끝으로
             return s.처음() if 앞 is None else s.열기(s.i - 1, 앞)
-        s.장면(s.j - 1)
+        s.장면(s.갈장면(-1))
 
     # 복사 · 사진 · 가이드
+    def 복사할것(s):
+        if s.i is None or s.목차중:
+            return []
+        장 = 자료['실습'][s.i]['장면'][s.j]
+        return [(이름, 글) for 이름, 글, 흐림 in 장['복사'] if not (흐림 and s.빼나(장))]
+
     def 복사글(s):
-        것 = 자료['실습'][s.i]['장면'][s.j]['복사']
+        것 = s.복사할것()
         if not 것:
             return s.복사단추.pack_forget()
         이름 = 것[s.복사차례 % len(것)][0]
-        s.복사단추.configure(text='F6 복사: ' + (이름 if len(이름) < 21 else 이름[:19] + '…'), bg='#8a5a00')
+        s.복사단추.configure(text='F6 복사: ' + (이름 if len(이름) < 21 else 이름[:19] + '…'), bg=갈색)
         s.복사단추.pack(side='right')
 
     def 복사(s):
-        것 = 자료['실습'][s.i]['장면'][s.j]['복사'] if s.i is not None and not s.목차중 else []
+        것 = s.복사할것()
         if not 것:
             return
         이름, 글 = 것[s.복사차례 % len(것)]
@@ -913,7 +960,7 @@ class 대본창(tk.Tk):
                 if (폴더 / 'run.py').is_file():
                     shutil.copyfile(원본, 폴더 / '.env')
                     넣음.append(폴더)
-        s.알림(f'키를 넣었습니다: {" · ".join(str(p) for p in 넣음)}' if 넣음 else '받아서 푼 폴더를 찾지 못했습니다. VS Code로 ‘수업용’의 폴더를 열어 쓰세요. 거기에는 키가 들어 있습니다.', 초록 if 넣음 else '#8a5a00')
+        s.알림(f'키를 넣었습니다: {" · ".join(str(p) for p in 넣음)}' if 넣음 else '받아서 푼 폴더를 찾지 못했습니다. VS Code로 ‘수업용’의 폴더를 열어 쓰세요. 거기에는 키가 들어 있습니다.', 초록 if 넣음 else 갈색)
 
     def 가이드(s):
         if s.i is not None:

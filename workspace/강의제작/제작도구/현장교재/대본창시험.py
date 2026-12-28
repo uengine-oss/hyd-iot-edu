@@ -1,7 +1,7 @@
 """만든 대본 창이 수업에서 멈추거나 학생에게 보이지 않는지 본다.
 쓰는 법: <py> 대본창시험.py "<대본 창.pyw>"         화면 한쪽에 붙은 모양으로 — 다 안 들어가는 장면, 글자가 많이 작아진 장면, 사진이 빠진 장면, F9만 눌러 끝까지 가는 길, 쉬는 시간의 시계,
-                                               「막히면」에서 하던 장면으로 돌아오기, 복사 단추, 「▶」 줄(프로그램 켜기와 키 넣기는 흉내로 본다). 창을 화면 밖에 띄우고 F키도 화면 자리도 잡지 않아 PC를 쓰는 중에도 된다.
-                                               장면을 넷으로 나눠 창 일곱이 함께 돈다(한 창으로 다 넘기면 4분이 넘는다)
+                                               「막히면」에서 하던 장면으로 돌아오기, 복사 단추, 「빠르게」, 「▶」 줄(프로그램 켜기와 키 넣기는 흉내로 본다). 창을 화면 밖에 띄우고 F키도 화면 자리도 잡지 않아 PC를 쓰는 중에도 된다.
+                                               장면을 넷으로 나눠 창 여덟이 함께 돈다(한 창으로 다 넘기면 4분이 넘는다)
         <py> 대본창시험.py "<대본 창.pyw>" --띄움   떠 있는 모양으로 같은 것을 본다
         <py> 대본창시험.py "<대본 창.pyw>" --빔    두 번째 화면을 1초에 60장 찍어 대본이 비치는지 본다 — 한쪽에 붙은 채로, 그다음 떠 있는 채로(넘기면서, 끌고 다니면서, 그리고 일부러 숨기기를 끄고 — 마지막 것은 걸려야 맞다).
                                                화면에 창이 뜨고 빔이 덮이니 PC를 쓰지 않을 때만 한다. 방금 입력이 있었으면 멈춘다"""
@@ -11,6 +11,7 @@ import json
 import math
 import os
 import queue
+import re
 import subprocess
 import sys
 import tempfile
@@ -85,12 +86,12 @@ class 가짜붙기:
 
 def 넘기기(파일, 띄움=False):
     모양, 나눔 = ['--띄움'] if 띄움 else [], 4
-    일들 = [subprocess.Popen([sys.executable, __file__, 파일, *모양, f'--몫={k}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8') for k in [*(f'{n}/{나눔}' for n in range(나눔)), '길', '누름', '복사']]
+    일들 = [subprocess.Popen([sys.executable, __file__, 파일, *모양, f'--몫={k}'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding='utf-8') for k in [*(f'{n}/{나눔}' for n in range(나눔)), '길', '빠름', '누름', '복사']]
     나옴 = [p.communicate() for p in 일들]
     for p, (글, 오류) in zip(일들, 나옴):
         if p.returncode:
             raise SystemExit(f'시험이 멈췄다 {p.args[-1]}\n{글}{오류}')
-    *몫들, 누름, 복사 = [json.loads(글) for 글, _ in 나옴]
+    *몫들, 빠름, 누름, 복사 = [json.loads(글) for 글, _ in 나옴]
     넘침, 작음, 사진빠짐 = ([어디 for _, 어디 in sorted(sum((x[이름] for x in 몫들[:-1]), []))] for 이름 in ('넘침', '작음', '사진빠짐'))
     본것, 모두, 길 = sum(x['본것'] for x in 몫들[:-1]), 몫들[-1]['모두'], 몫들[-1]
     print('넘겨 본 장면', 본것, '/', 모두)
@@ -100,8 +101,9 @@ def 넘기기(파일, 띄움=False):
     print('「막히면」에서 하던 장면으로', '돌아온다' if all(길['돌아옴']) else f'돌아오지 못한다 {길["돌아옴"]}', '| 나갔다 오면 시계', 길['시계'])
     print('F9만 눌러', '끝까지 갔다' if 길['끝까지'] else f'끝까지 가지 못했다 — {길["마지막"]}', '| 쉬는 시간', len(길['쉼']), '곳', '시계가 멈춘다' if all(길['쉼']) else '시계가 멈추지 않는다')
     print('복사 단추', f'{len(복사)}가지를 눌러 그대로 복사된다' if all(복사.values()) else f'그대로 복사되지 않는다 {[x for x, 됨 in 복사.items() if not 됨]}')
+    print('「빠르게」', '꼭 할 것만 차례로 나오고, 다시 누르면 한 글자도 빠지지 않는다' if all(빠름.values()) else f'안 되는 것 {[x for x, 됨 in 빠름.items() if not 됨]}')
     print('「▶」 줄', '모두 된다' if all(누름.values()) else f'안 되는 것 {[x for x, 됨 in 누름.items() if not 됨]}')
-    return 1 if not all(누름.values()) or not all(복사.values()) or 본것 != 모두 or 넘침 or not 길['끝까지'] or not all(길['쉼']) or not all(길['돌아옴']) or 길['시계'] != ['6분째', '0분째'] else 0
+    return 1 if not all(누름.values()) or not all(빠름.values()) or not all(복사.values()) or 본것 != 모두 or 넘침 or not 길['끝까지'] or not all(길['쉼']) or not all(길['돌아옴']) or 길['시계'] != ['6분째', '0분째'] else 0
 
 
 def 복사시험(파일):
@@ -117,7 +119,7 @@ def 복사시험(파일):
     a, 답 = m.대본창(), {}
     속 = lambda 글: m.여기.joinpath(*글).read_text(encoding='utf-8').strip() if isinstance(글, list) else 글      # 키 글처럼 창 옆의 파일에서 읽는 것
     m.여기 = Path(파일).resolve().parent
-    모두 = list({str(글): (i, j, n, 이름, 속(글)) for i, x in enumerate(m.자료['실습']) for j, y in enumerate(x['장면']) for n, (이름, 글) in enumerate(y['복사'])}.values())
+    모두 = list({str(글): (i, j, n, 이름, 속(글)) for i, x in enumerate(m.자료['실습']) for j, y in enumerate(x['장면']) for n, (이름, 글, _) in enumerate(y['복사'])}.values())
     것들 = [x for x in 모두 if isinstance(m.자료['실습'][x[0]]['장면'][x[1]]['복사'][x[2]][1], list)]
     것들 += [x for x in 모두 if x not in 것들][:12]
 
@@ -144,6 +146,54 @@ def 복사시험(파일):
     a.mainloop()
     print(json.dumps({f'{이름[:20]} · {n}': 됨 for n, ((이름, _), 됨) in enumerate(답.items())}, ensure_ascii=False))
     return 0
+
+
+def 빠름시험(m, a):
+    """「빠르게」를 켜고 F9만 누르면 꼭 할 장면만 차례로 들르고(F8은 거꾸로), 건너뛰어도 되는 말은 글에도 복사 단추에도 없다. 바꿔 본 것을 되돌리는 단계는 하던 중이면 지나치지 않는다. 끄면 원고의 말이 한 글자도 빠지지 않는다."""
+    답, a.맞추기, 글 = {}, lambda: None, lambda: a.글.get('1.0', 'end')
+    벗긴 = lambda t: re.sub(r'\{\{|\}\}|\*\*|[⟦⟧]', '', t)
+    짧은 = lambda t: 벗긴(' '.join(x.strip() for x in re.split(r'\{\{.+?\}\}', t) if x.strip()))
+
+    def 넘김(누름):
+        앞 = a.i, a.j
+        for _ in range(30):      # 글이 길면 먼저 내린다
+            누름()
+            if (a.i, a.j) != 앞:
+                return a.j if a.i == 앞[0] else None
+
+    def 간길(j, 누름, 끝):
+        a.장면(j) if a.i == i else a.열기(i, j)
+        길 = [j]
+        while 길[-1] is not None and 길[-1] != 끝 and len(길) < 300:
+            길.append(넘김(누름))
+        return 길
+    for i, x in enumerate(m.자료['실습']):
+        if not x['장']:
+            continue
+        장면들, b = x['장면'], x['번호']
+        끝 = next(j for j, y in enumerate(장면들) if y['끝'] or y['이어서'])
+        꼭 = [j for j in range(끝 + 1) if not 장면들[j]['빼도됨'] and not 장면들[j]['건너뜀']]
+        a.열기(i, 0)
+        for 켬 in (False, True):
+            if a.빠름 != 켬:
+                a.빠름바꾸기()
+            본글 = []
+            for j, y in enumerate(장면들):
+                a.장면(j)
+                t, 말들, 빼 = 글(), [z for z in y['말'] if isinstance(z, str)], 켬 and not y['빼도됨']
+                본글.append('{{' not in t and '}}' not in t and all((짧은(z) if 빼 else 벗긴(z)) in t for z in 말들) and len(a.복사할것()) == sum(not (빼 and c[2]) for c in y['복사']) and
+                          not (빼 and any(len(벗긴(z)) > 8 and 벗긴(z) in t for 말 in 말들 for z in re.findall(r'\{\{(.+?)\}\}', 말))) and all((z[-3] in t) != (빼 and z[-1]) for z in [*([None, *c] for c in ([z[0], z[1], z[3]] for z in y['할일'])), *(z for z in y['말'] if isinstance(z, list))]) and ((a.남은글.cget('text') != '') == (j <= 끝)))
+            답[f'{b} {"빠르게" if 켬 else "다 보기"} 글 — 어긋난 장면 {[j + 1 for j, 됨 in enumerate(본글) if not 됨]}'] = all(본글)
+        앞으로, 뒤로 = 간길(0, a.다음, 끝), 간길(끝, a.이전, 0)
+        답[f'{b} F9는 꼭 할 장면만 들른다(간 길 {앞으로[:3]}… {len(앞으로)}곳, 꼭 {len(꼭)}곳)'] = 앞으로 == 꼭
+        답[f'{b} F8은 거꾸로 간다'] = 뒤로 == 꼭[::-1]
+        for 묶 in dict.fromkeys(y['묶음'] for y in 장면들 if y['묶음']):
+            안 = [j for j, y in enumerate(장면들) if y['묶음'] == 묶]
+            다음곳 = 간길(안[0], a.다음, 안[-1])
+            답[f'{b} 「{묶}」 단계는 하던 중이면 끝까지 간다'] = 다음곳 == [j for j in 안 if not 장면들[j]['빼도됨'] or j == 안[0]] and (not 장면들[안[-1]]['정리로'] or 넘김(a.다음) == 장면들[안[-1]]['갈곳'])
+        a.빠름바꾸기()
+        답[f'{b} 끄면 다시 모든 장면을 들른다'] = 간길(0, a.다음, 끝) == list(range(끝 + 1))
+    return 답
 
 
 def 누름시험(m, a):
@@ -227,8 +277,8 @@ def 한몫(파일, 띄움, 몫):
         a.update()
     그리기()
     모든 = [(i, j) for i, x in enumerate(자) for j in range(len(x['장면']))]
-    if 몫 == '누름':
-        print(json.dumps(누름시험(m, a), ensure_ascii=False))
+    if 몫 in ('누름', '빠름'):
+        print(json.dumps({'누름': 누름시험, '빠름': 빠름시험}[몫](m, a), ensure_ascii=False))
         return 0
     if 몫 != '길':
         k, 나눔 = map(int, 몫.split('/'))
