@@ -271,6 +271,44 @@ def test_두_길의_조건이_같거나_그_밖의_경우가_둘이면_그_화�
     assert [p['where']['id'] for p in out['problems']] == ['f4'] and '하나만 둡니다' in said(out)[0]
 
 
+over = lambda n, var='amount': {'var': var, 'op': '>', 'value': n}
+AMOUNT = number('amount', '금액')
+NO_MARK = make('P', '두 갈래', ['사람', '시스템'], TWO_N, TWO_F)
+
+
+@pytest.mark.parametrize('field, a, b, example', [
+    (AMOUNT, over(100), over(1000), '「금액」이 1001이면'),                                                       # 「100 초과는 팀장, 1000 초과는 관리자」
+    (AMOUNT, over(100), {'var': 'amount', 'op': '<=', 'value': 300}, '「금액」이 200이면'),
+    (AMOUNT, {'var': 'amount', 'op': '>=', 'value': 5}, eq('amount', 5), '「금액」이 5이면'),
+    (AGAIN, eq('again', '예'), {'var': 'again', 'op': '!=', 'value': '아니요'}, '「다시 써야 하나요?」가 「예」이면'),
+    (text('memo', '메모'), {'var': 'memo', 'op': '!=', 'value': '가'}, {'var': 'memo', 'op': '!=', 'value': '나'}, '「메모」가 다른 글이면'),
+], ids=['더 큰 기준', '걸친 구간', '끝이 닿음', '고르기', '글'])
+def test_두_길의_조건이_함께_맞을_수_있으면_어떤_값에서_그런지_그_화살표에서_말한다(run, field, a, b, example):
+    """2026-12-30: 전에는 검사를 말없이 지나가고, 돌리면 화살표에 저절로 붙은 id 가 길을 골랐다 — 같은 그림을 새로 그릴 때마다 승인하는 사람이 바뀌었다."""
+    out = run(NO_MARK, two(a, field, f4=b))
+    assert [(p['where']['id'], p['where']['at'], p['field']) for p in out['problems']] == [('f4', 'G', 'condition')], said(out)
+    assert example in said(out)[0] and '「한쪽」' in said(out)[0] and not INSIDE.search(said(out)[0]), said(out)
+    assert out['branches']['G']['complete'] is False
+
+
+@pytest.mark.parametrize('field, a, b', [
+    (AMOUNT, over(100), {'var': 'amount', 'op': '<=', 'value': 100}),
+    (AMOUNT, {'var': 'amount', 'op': '<', 'value': 3}, over(7)),
+    (AMOUNT, eq('amount', 1), eq('amount', 2)),
+    (AGAIN, eq('again', '예'), {'var': 'again', 'op': '!=', 'value': '예'}),
+], ids=['맞닿은 구간', '떨어진 구간', '다른 값', '아닐 때'])
+def test_함께_맞을_수_없는_조건은_막지_않는다(run, field, a, b):
+    out = run(NO_MARK, two(a, field, f4=b))
+    assert not said(out), said(out)
+
+
+def test_다른_값을_보는_조건_둘은_막지_않고_함께_맞으면_어디로_가는지_알린다(run):
+    m = two(over(100), AMOUNT, start=direct(pick('kind', '종류', '긴급', '보통')), f4=eq('kind', '긴급'))
+    out = run(NO_MARK, m)
+    assert out['ok'] and [n['where']['id'] for n in out['notices'] if '함께 맞으면' in n['reason']] == ['f4'], (said(out), out['notices'])
+    assert '「한쪽」 쪽으로 갑니다' in next(n['reason'] for n in out['notices'] if '함께 맞으면' in n['reason'])
+
+
 def test_고르지_않은_경우에_갈_길이_없으면_알리고_모두_덮였으면_알리지_않는다(run):
     no_mark = make('P', '두 갈래', ['사람', '시스템'], TWO_N, TWO_F)
     three = pick('again', '검토 결과', '좋음', '보완', '취소')
@@ -321,6 +359,42 @@ def test_더하기로_나눈_길을_더하기_없이_모으면_두_번_실행된
 def test_X로_고른_길을_더하기로_모으면_오지_않을_길을_기다린다고_말한다(run):
     out = run(fan('parallelGateway', 'exclusiveGateway'), changed({**ABC, 'flows': {}}, flows={'f2': eq('memo', '현장')}))
     assert len(said(out, 'J')) == 1 and 'X 마름모를 쓰세요' in said(out, 'J')[0] and '오지 않아 여기서 멈춥니다' in said(out, 'J')[0], said(out)
+
+
+CUT = ('T', 'A', '3일')            # 그림의 시계는 실선(끊는 시계)이다 — make 는 점선만 그리므로 아래에서 바꾼다
+WAIT_N = [('startEvent', 'S', '시작', 0, 0), ('parallelGateway', 'P', '', 0, 1), ('userTask', 'A', '입고 확인', 0, 2), ('userTask', 'A2', '검수', 0, 3), ('userTask', 'B', '작업자 배정', 1, 2),
+          ('parallelGateway', 'J', '', 0, 4), ('userTask', 'C', '부품 교체', 0, 5), ('endEvent', 'E', '끝', 0, 6), ('userTask', 'D', '지연 보고', 1, 4), ('endEvent', 'E2', '납기 지연', 1, 5)]
+WAIT_F = [('f1', 'S', 'P'), ('f2', 'P', 'A'), ('f3', 'P', 'B'), ('f4', 'A', 'A2'), ('f4b', 'A2', 'J'), ('f5', 'B', 'J'), ('f6', 'J', 'C'), ('f7', 'C', 'E'), ('t1', 'T', 'D')]
+WAIT = {'start': direct(text('memo', '메모')), 'timers': {'T': 'P3D'}, 'tasks': {k: human(text('v' + k.lower())) for k in ('A', 'A2', 'B', 'C', 'D')}}
+
+
+def waiting(late, solid=True):
+    """late = 지연 보고 뒤에 가는 곳. solid = 시계가 단계를 끊는다(실선)."""
+    xml = make('P', '기다리며 배정', ['사람', '시스템'], [n for n in WAIT_N if late == 'E2' or n[1] != 'E2'], [*WAIT_F, ('t2', 'D', late)], (CUT,))
+    return xml.replace('cancelActivity="false"', 'cancelActivity="true"') if solid else xml
+
+
+def test_나란한_길_하나가_끊는_시계로_합류를_비켜_가면_등록_전에_말한다(run):
+    """2026-12-30: 전에는 검사를 지나가고, 시계가 울리면 「부품 교체」를 하지 않은 채 처리 건이 「납기 지연」으로 완료됐다."""
+    out = run(waiting('E2'), WAIT)
+    assert len(said(out, 'J')) == 1 and '울리면' in said(out, 'J')[0] and '「검수」 쪽이 오지 않아' in said(out, 'J')[0] and '점선' in said(out, 'J')[0], said(out)
+    assert not INSIDE.search(said(out, 'J')[0])
+
+
+def test_말한_대로_고치면_통과한다(run):
+    ok(run(waiting('E2', solid=False), WAIT))            # 점선 시계 — 알리기만 하고 본래 길은 그대로
+    ok(run(waiting('A2'), WAIT))                         # 시계가 울린 길도 합류 앞 단계로 다시 온다
+
+
+def test_이어진_갈림_둘을_모두_비켜야_막히는_합류도_말한다(run):
+    n = [('startEvent', 'S', '시작', 0, 0), ('parallelGateway', 'P', '', 0, 1), ('userTask', 'A', '확인', 0, 2), ('exclusiveGateway', 'X1', '괜찮나?', 0, 3), ('userTask', 'A1', '다시 확인', 0, 4), ('exclusiveGateway', 'X2', '이번엔?', 0, 5),
+         ('userTask', 'OKAY', '가동 준비', 0, 6), ('userTask', 'STOP', '중지 보고', 1, 6), ('userTask', 'B', '배정', 1, 2), ('parallelGateway', 'J', '', 0, 7), ('userTask', 'C', '가동', 0, 8), ('endEvent', 'E', '끝', 0, 9), ('endEvent', 'E2', '중지', 1, 7)]
+    f = [('f1', 'S', 'P'), ('f2', 'P', 'A'), ('f3', 'P', 'B'), ('f4', 'A', 'X1'), ('f5', 'X1', 'OKAY'), ('f6', 'X1', 'A1'), ('f7', 'A1', 'X2'), ('f8', 'X2', 'OKAY'), ('f9', 'X2', 'STOP'), ('f10', 'STOP', 'E2'),
+         ('f11', 'OKAY', 'J'), ('f12', 'B', 'J'), ('f13', 'J', 'C'), ('f14', 'C', 'E')]
+    m = {'start': direct(text('memo', '메모')), 'flows': {'f5': eq('va', '예'), 'f8': eq('va1', '예')},
+         'tasks': {k: human(pick('v' + k.lower(), k, '예', '아니요')) for k in ('A', 'A1', 'OKAY', 'STOP', 'B', 'C')}}
+    out = run(make('P', '두 번 묻기', ['사람', '시스템'], n, f, (), {'X1': 'f6', 'X2': 'f9'}), m)
+    assert len(said(out, 'J')) == 1 and '「이번엔?」에서 다른 길로 가면' in said(out, 'J')[0] and '「가동 준비」 쪽이 오지 않아' in said(out, 'J')[0], said(out)
 
 
 def test_더하기로_나눈_길이_저마다_끝나는_것은_괜찮다(run):

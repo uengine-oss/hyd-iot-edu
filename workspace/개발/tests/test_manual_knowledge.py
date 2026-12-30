@@ -6,7 +6,7 @@ from copy import deepcopy
 import pytest
 
 import class_knowledge
-from procsvc import manual_knowledge as mk
+from procsvc import manual_extraction, manual_knowledge as mk, manual_preflight
 
 DOCS = {i['doc']: i for i in class_knowledge.reviewed()}
 HM8 = DOCS['HM-8']['proposal']
@@ -197,7 +197,6 @@ def test_판단이_읽지_않는_입력을_견주는_규칙은_쓸_수_없는_�
 def _apu_validated(tmp_path):
     """다른 설비의 실제 규모 문서(apu_document)를 보관소에 올리고 추출 계약을 지난 제안(인용 좌표가 채워진 것)."""
     import apu_document as apu
-    from procsvc import manual_extraction
     from procsvc.manual_sources import ManualSources
     source = ManualSources(tmp_path / 'm.sqlite3').save('hyd', apu.FILENAME, apu.RAW)
     return manual_extraction.validate_proposal(source, apu.proposal(source['source_id']))
@@ -254,3 +253,24 @@ def test_새_센서의_태그와_구성_요소가_틀리면_까닭과_함께_거
     change(knowledge['sensors'])
     with pytest.raises(ValueError, match=says):
         check(knowledge, p)
+
+
+@pytest.mark.parametrize('value, refused', [(False, False), (True, False), ('false', True), ('예', True), (0, True)])
+def test_참_거짓_입력을_글자나_숫자와_견주는_규칙은_적재_전에_말한다(value, refused):
+    """2026-12-30: AI 가 규칙의 값을 글자 "false" 로 뽑아도 검토를 지나가, 판단이 거꾸로 맞았다. 형식은 그 판단이 읽는 입력(InputData.typeRef)이 정한다."""
+    class Bare(dict):                              # 이 규칙 하나를 보는 데 필요한 것만 든 카탈로그 — 나머지 목록은 비어 있다
+        __missing__ = lambda self, key: []
+        get = lambda self, key, default=None: self[key]
+    table = {'id': 'dt:compliance', 'name': '규정', 'decision': 'dec:compliance', 'inputs': [{'id': 'in:standby-ready', 'variable': 'standby_ready', 'typeRef': 'boolean', 'name': '예비 펌프 가용'}]}
+    said = '예비 펌프가 준비되지 않으면 펌프를 바꾸지 않는다'
+    rule = {'id': 'rule:standby', 'table': 'dt:compliance', 'effect': 'EXCLUDE', 'annotation': said, 'section': '1', 'quote': said,
+            'tests': [{'input': 'in:standby-ready', 'operator': '==', 'value': value, 'unit': None}]}
+    proposal = {'procedures': [], 'knowledge': {'rules': [rule]}, 'sections': [{'ref': '1', 'title': '전환', 'text': said}]}
+    catalog = Bare(decision_tables=[table])
+    found = [i['message'] for i in manual_preflight.validate(proposal, catalog)['issues'] if i['code'] == 'RULE_VALUE_TYPE']
+    assert bool(found) is refused
+    if not refused:
+        return manual_extraction.check_action_values(proposal, catalog)
+    assert 'rule:standby' in found[0] and '「예비 펌프 가용」' in found[0] and '참 · 거짓' in found[0]
+    with pytest.raises(ValueError, match='예비 펌프 가용'):      # 검토 화면에 규칙의 값을 고칠 칸이 없다 — 추출을 낼 때 AI 에게 교정 사유로 돌려보낸다
+        manual_extraction.check_action_values(proposal, catalog)

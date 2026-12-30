@@ -167,6 +167,9 @@ def test_참인_선이_여럿이면_엔진이_고른_선만_칠한다():
     flow = (['ask', 'buy'], [('start', 'ask', {}), ('ask', 'g', {}), ('g', 'buy', {'id': 'big', 'condition': "said != '싸다'", 'properties': {'priority': 2}}), ('g', 'buy', {'id': 'rush', 'condition': "said == '급하다'", 'properties': '{"priority": 1}'}),
                              ('g', 'end', {'properties': {'default': True}}), ('buy', 'end', {})], {'g': 'exclusiveGateway'})
     assert road(drive([('ask', {'said': '급하다'})], *flow)) == {'start>ask', 'ask>g', 'g', 'rush'}
+    # 앞섬이 적혀 있지 않으면 정의에 적힌 차례다(2026-12-30) — id 글자 순이면 화면은 a_late 를, 엔진은 z_first 를 골라 어긋난다
+    plain = (flow[0], [*flow[1][:2], ('g', 'buy', {'id': 'z_first', 'condition': "said != '싸다'"}), ('g', 'buy', {'id': 'a_late', 'condition': "said == '급하다'"}), *flow[1][4:]], flow[2])
+    assert road(drive([('ask', {'said': '급하다'})], *plain)) == {'start>ask', 'ask>g', 'g', 'z_first'}
 
 
 def test_시작_바로_뒤의_갈림과_나란히_갈라졌다_모이는_길도_지나온_만큼만_칠한다():

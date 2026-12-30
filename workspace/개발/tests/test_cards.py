@@ -269,3 +269,14 @@ def test_판단_기록의_규칙_줄은_그_규칙의_설명을_싣는다():
     trace = cards.evaluate(dmn, COOL, facts, {}, [], [], {})['trace']
     assert {t['decision'] for t in trace} == {'dec:action-candidates', 'dec:compliance'} and 'rule:apu-drain-action' in {t['rule'] for t in trace}, trace
     assert [t['annotation'] for t in trace] == [said[t['rule']] for t in trace], trace
+
+
+@pytest.mark.parametrize('want, have, equal, differs', [
+    (False, False, True, False), (False, True, False, True), (True, True, True, False),
+    ('false', True, None, None), ('false', False, None, None), ('true', False, None, None), (False, 'false', None, None), (1, True, None, None), (True, None, None, None),
+])
+def test_참_거짓은_참_거짓하고만_견주고_글자가_섞이면_모름이다(want, have, equal, differs):
+    """2026-12-30: 규칙 값이 글자 "false" 로 적재되면 참으로 읽혀, 「예비 펌프가 준비되지 않았으면 뺀다」가 준비됐을 때 빼고 안 됐을 때 남겼다."""
+    said = lambda op: cards.test_ok({'variable': 'standby_ready', 'operator': op, 'value': want}, {'standby_ready': have})
+    assert (said('=='), said('!=')) == (equal, differs)
+    assert said('<') is None

@@ -147,6 +147,63 @@ def test_흐름_선_properties는_객체만_받고_깨진_값은_선_id를_붙�
         assert engine.sequence_properties(seq) == result
 
 
+# ---------------------------------------------------------------- 조건 둘이 함께 맞을 때 · 비켜 간 합류(2026-12-30)
+@pytest.mark.parametrize('ids', [('Flow_0aa', 'Flow_1bb'), ('Flow_1bb', 'Flow_0aa'), (None, None)])
+def test_맞는_조건이_여럿이면_화살표의_id가_아니라_정의에_적힌_차례로_간다(ids):
+    """전에는 id 글자 순이었다 — bpmn.io 가 그릴 때마다 id 를 새로 지어, 같은 그림이 그릴 때마다 다른 사람의 승인으로 갔다."""
+    first, second = (dict(source='g', target=t, condition=c, **({'id': i} if i else {})) for i, t, c in zip(ids, ('lead', 'boss'), ('won > 100', 'won > 1000')))
+    defn = _defn([_human('ask', outputData=['won']), _human('lead'), _human('boss'), _human('go')],
+                 [dict(source='start', target='ask'), dict(source='ask', target='g'), first, second, dict(source='g', target='go'), *(dict(source=x, target='end') for x in ('lead', 'boss', 'go'))],
+                 gateways=[{'id': 'g', 'type': 'exclusiveGateway'}])
+    assert engine._allowed_targets(defn, 'g', {'won': 5000}) == ['lead']
+    second['properties'] = {'priority': -1}                                  # 정의가 앞섬을 적었으면 그것이 먼저다
+    assert engine._allowed_targets(engine.Definition.from_dict(dict(defn.raw, sequences=[*defn.raw['sequences'][:2], first, second, *defn.raw['sequences'][4:]])), 'g', {'won': 5000}) == ['boss']
+
+
+@pytest.mark.parametrize('a, b, both', [
+    ('won > 100', 'won > 1000', {'won': 1001}), ('won > 100', 'won <= 100', None), ('won > 1', 'won < 2', {'won': 1.5}), ("x == '가'", "x == '나'", None),
+    ("x in ('가', '나')", "x != '가'", {'x': '나'}), ('done == True', 'done == False', None), ('done == True', 'won > 3', {'done': True, 'won': 4}),
+    ('won > 3 and won < 5', 'won == 5', None), ('not won > 3', 'won == 3', {'won': 3}), ("won > 3", "won == '많음'", None), ('a > b', 'a < b', None), ('a > b', 'a > 3', {'a': 4, 'b': 2}),
+])
+def test_조건_둘이_함께_맞는_값을_찾는다(a, b, both):
+    assert engine.both_true(a, b) == both
+    if both:
+        assert engine.eval_condition(a, both) and engine.eval_condition(b, both)
+
+
+def _around():
+    """x 와 y 를 나란히 하고 둘 다 끝나면 after. x 의 끊는 시계가 울리면 told 로 끝난다 — 등록 검사가 거절하는 모양이지만, 그 전에 등록된 판본이 남아 있을 수 있다."""
+    late = {'id': 'late', 'type': 'boundaryEvent', 'eventDefinition': 'timer', 'timer': 'PT10M', 'attachedTo': 'x', 'cancelActivity': True}
+    return _defn([_human('x'), _human('y'), _human('n'), _human('after')],
+                 [dict(source='start', target='split'), dict(source='split', target='x'), dict(source='split', target='y'), dict(source='x', target='join'), dict(source='y', target='join'),
+                  dict(source='join', target='after'), dict(source='after', target='end'), dict(source='late', target='n'), dict(source='n', target='told')],
+                 gateways=[{'id': 'split', 'type': 'parallelGateway'}, {'id': 'join', 'type': 'parallelGateway'}],
+                 events=[{'id': 'start', 'type': 'startEvent'}, {'id': 'end', 'type': 'endEvent'}, {'id': 'told', 'type': 'endEvent'}, late])
+
+
+@pytest.mark.parametrize('order', [('y', 'n'), ('n', 'y')], ids=['합류에 먼저 닿음', '시계 길이 먼저 끝남'])
+def test_끊는_시계로_합류를_비켜_간_옛_판본은_하지_않은_일을_두고_완료라고_하지_않는다(order):
+    defn = _around()
+    inst, rows = _run(defn)
+    rows.update({w['activity_id']: w for w in engine.fire_event(defn, inst, rows['late'], list(rows.values()), now=T0).created})
+    for aid in order:
+        adv = _finish(defn, inst, rows, aid)
+    assert adv.ended == engine.JOIN_UNREACHABLE_END_EVENT and rows['after']['status'] == 'CANCELLED', (adv.ended, inst['end_event'])
+
+
+def test_고르지_않은_갈래_안의_합류는_끝난_곳을_바꾸지_않는다():
+    """합류를 비켜 갔다고 보는 것은 기다리는 길이 하나라도 온 합류뿐이다 — 고르지 않은 갈래의 합류는 두 길이 모두 취소로 남는다."""
+    defn = _defn([_human('ask', outputData=['won']), _human('x'), _human('y'), _human('z')],
+                 [dict(source='start', target='ask'), dict(source='ask', target='g'), dict(source='g', target='split', condition='won > 3'), dict(source='g', target='z'), dict(source='split', target='x'), dict(source='split', target='y'),
+                  dict(source='x', target='join'), dict(source='y', target='join'), dict(source='join', target='end'), dict(source='z', target='other')],
+                 gateways=[{'id': 'g', 'type': 'exclusiveGateway'}, {'id': 'split', 'type': 'parallelGateway'}, {'id': 'join', 'type': 'parallelGateway'}],
+                 events=[{'id': 'start', 'type': 'startEvent'}, {'id': 'end', 'type': 'endEvent'}, {'id': 'other', 'type': 'endEvent'}])
+    inst, rows = _run(defn)
+    engine.submit(defn, inst, rows['ask'], {'won': 1}, now=T0)
+    engine.process_submitted(defn, inst, rows['ask'], list(rows.values()), now=T0)
+    assert _finish(defn, inst, rows, 'z').ended == 'other'
+
+
 # ---------------------------------------------------------------- P1-03 분기 조건과 값의 자료형
 def _gauge():
     return _defn([_human('read', outputData=['reading']), _human('high'), _human('low')],
