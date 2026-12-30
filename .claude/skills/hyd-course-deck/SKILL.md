@@ -5,6 +5,6 @@ description: "HYD 제조 AI 교육과정 이론 덱(덱 MD · PPTX와 그 노트
 
 # 덱 — 입구
 
-`workspace/강의제작/지침/일하는방식.md` · `교재기준.md`와 `workspace/강의제작/지침/덱과실라버스.md`를 끝까지 읽고, `workspace/강의제작/지침/본보기.md` 「덱」에서 같은 종류의 장을 연다. 덱 원고 문법과 빌더 동작은 `references/덱MD-PPTX형식.md`, 빌더는 `scripts/deck2pptx.py`, 아이콘 찾기는 `scripts/find_icon.py`다.
+`workspace/강의제작/지침/일하는방식.md` · `교재기준.md`와 `workspace/강의제작/지침/덱과실라버스.md`를 끝까지 읽는다. 새로 지으면 교재기준 「새 교재를 만드는 방식」을 따르고, 이미 낸 회차를 고치면 `workspace/강의제작/지침/본보기.md` 「덱」에서 같은 종류의 장을 연다. 덱 원고 문법과 빌더 동작은 `references/덱MD-PPTX형식.md`, 빌더는 `scripts/deck2pptx.py`, 아이콘 찾기는 `scripts/find_icon.py`다.
 
-현장(오프라인) 교재는 짓기 전에 사용자에게 물을 것이 있다. 「덱과실라버스」 「현장 교재」를 먼저 읽고, 도구와 파일의 꼴은 `workspace/강의제작/제작도구/현장교재/README.md`를 본다.
+현장(오프라인) 교재는 새로 짓는 판과 이미 쓰는 네 벌의 짓는 법이 다르다. 「덱과실라버스」 「현장 교재」 첫 문단을 먼저 읽고, 도구와 파일의 꼴은 `workspace/강의제작/제작도구/현장교재/README.md`를 본다.
