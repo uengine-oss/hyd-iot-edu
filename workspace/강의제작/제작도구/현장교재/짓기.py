@@ -61,11 +61,12 @@ def 뒤(prs):
     b = sys.modules['deck2pptx']
     prs.core_properties.title, prs.core_properties.comments = 원고.장들[0]['제목'].replace(' / ', ' '), ''          # 파일 정보에 도구 이름이 남지 않게
     for n, sl in enumerate(prs.slides, 1):
+        표지 = 원고.장들[쪽[n] - 1] if 원고.장들[쪽[n] - 1].get('꼴') == '표지' else None          # 첫 장과, 있으면 표지와 짝이 되는 마지막 장
         for sh in sl.shapes:
             if not sh.has_text_frame:
                 continue
             글 = sh.text_frame.text
-            if 쪽[n] == 1 and '\n' not in 원고.장들[0]['부제'] and 글.replace('\v', ' ').startswith(re.sub(r'\*\*', '', 원고.장들[0]['부제'].split(' / ')[0])):
+            if 표지 and '\n' not in 표지['부제'] and 글.replace('\v', ' ').startswith(re.sub(r'\*\*', '', 표지['부제'].split(' / ')[0])):
                 for q in sh.text_frame.paragraphs:
                     q.line_spacing = 1.25
                     for r in q.runs:
@@ -74,7 +75,7 @@ def 뒤(prs):
                 for q in sh.text_frame.paragraphs:
                     for r in q.runs:
                         r.font.name = 'Consolas'
-        if 쪽[n] == 1:
+        if 표지:
             continue
         if 가이드 := 원고.장들[쪽[n] - 1].get('가이드'):
             글 = f'가이드 {가이드}'
