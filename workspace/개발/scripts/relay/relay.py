@@ -3,11 +3,11 @@
 언제: 강의 중계를 새 GCP 프로젝트로 옮기거나 다시 올릴 때, 강사 · 학생 키를 만들 때, 중계가 약속을 지키는지 잴 때.
 
   <py> workspace/개발/scripts/relay/relay.py 올리기 --project <프로젝트 ID>
-  <py> workspace/개발/scripts/relay/relay.py 키 --project <ID> --이름 <별칭> --한도 <달러>   → 작업/_로컬/relay_key_<별칭>.env
+  <py> workspace/개발/scripts/relay/relay.py 키 --project <ID> --이름 <별칭> --한도 <달러> [--임베딩]   → 작업/_로컬/relay_key_<별칭>.env
   <py> workspace/개발/scripts/relay/relay.py 확인 --project <ID>   (또는 --url <주소> --master-env <파일>: 이 PC 에서 띄운 같은 이미지)
 
 먼저: 그 프로젝트의 소유 계정으로 `gcloud auth login`(사용자가 브라우저에서 한다). 모델 회사 키는 그 비밀이 Secret Manager 에 아직 없을 때만
-git 밖 파일에서 읽는다 — `작업/_로컬/anthropic.env`(`ANTHROPIC_API_KEY=…` 한 줄).
+git 밖 파일에서 읽는다 — `작업/_로컬/anthropic.env`(`ANTHROPIC_API_KEY=…` 한 줄) · `openai.env`(`OPENAI_API_KEY=…` 한 줄).
 키를 바꿀 때는 `gcloud secrets versions add <비밀> --data-file=-`로 새 판을 넣고 다시 올린다. 이 도구는 비밀값을 출력하지 않는다 — Secret Manager 와
 `작업/_로컬/` 파일에만 쓴다.
 
@@ -15,13 +15,14 @@ git 밖 파일에서 읽는다 — `작업/_로컬/anthropic.env`(`ANTHROPIC_API
  - process 관문(it/process/procsvc/course_model.py)의 Anthropic 방식 POST /v1/messages(스트리밍) · /v1/messages/count_tokens,
    머리글 x-api-key. 시작 8단계 · 점검(scripts/relay_probe.py)은 GET /v1/models 에 수업 모델이 있는지 본다.
  - 코딩 랩(workspace/강의제작/제작도구/실습시작/lab_llm.py)의 OpenAI 방식 POST <OPENAI_BASE_URL>/chat/completions, Bearer 키.
+ - 임베딩은 OpenAI 방식 POST /embeddings, 모델 이름 embedding. `--임베딩`으로 만든 키만 부를 수 있고 수업 키(coding 하나)는 거절된다.
  - 시스템과 랩이 부르는 모델 이름은 coding 하나이고, 그 뒤의 모델(지금 Claude Haiku 5.5)은 config.yaml 의 한 줄이 정한다.
    키에 없는 모델은 거절(관문이 relay_model 로 가른다). 키마다 비용 한도(가상 키 — Cloud SQL Postgres) — 호출 값은 LiteLLM 가격표로 셈한다.
  - 최소 인스턴스 0 — 첫 요청이 콜드스타트로 느린 것은 의도한 동작이다(CLAUDE.md 4절).
 
 만드는 것(이름은 고정, 다시 돌리면 있는 것은 건너뛴다): Artifact Registry `hyd-relay`, 서비스 계정 `hyd-relay`, Cloud SQL `hyd-relay-db`
-(POSTGRES_15 · db-f1-micro · HDD 10GB), 비밀 `hyd-relay-anthropic-key` · `hyd-relay-master-key` · `hyd-relay-database-url`,
-Cloud Run `hyd-relay`. 지역은 asia-northeast3(서울). 크레딧에서 나가는 것은 주로 Cloud SQL 이고, AI 호출 값은 Anthropic 계정에서 따로 나간다.
+(POSTGRES_15 · db-f1-micro · HDD 10GB), 비밀 `hyd-relay-anthropic-key` · `hyd-relay-openai-key` · `hyd-relay-master-key` · `hyd-relay-database-url`,
+Cloud Run `hyd-relay`. 지역은 asia-northeast3(서울). 크레딧에서 나가는 것은 주로 Cloud SQL 이고, AI 호출 값은 Anthropic · OpenAI 계정에서 따로 나간다.
 """
 from __future__ import annotations
 
@@ -41,11 +42,12 @@ ROOT = HERE.parents[3]
 LOCAL = ROOT / '작업' / '_로컬'
 REGION = 'asia-northeast3'
 REPO, IMAGE, SERVICE, ACCOUNT, DB = 'hyd-relay', 'litellm', 'hyd-relay', 'hyd-relay', 'hyd-relay-db'
-SECRET = {'ANTHROPIC_API_KEY': 'hyd-relay-anthropic-key',
+SECRET = {'ANTHROPIC_API_KEY': 'hyd-relay-anthropic-key', 'OPENAI_API_KEY': 'hyd-relay-openai-key',
           'LITELLM_MASTER_KEY': 'hyd-relay-master-key', 'DATABASE_URL': 'hyd-relay-database-url'}
-KEY_FILES = {'ANTHROPIC_API_KEY': 'anthropic.env'}   # 모델 회사 키 — 그 비밀이 아직 없을 때만 읽는다
+KEY_FILES = {'ANTHROPIC_API_KEY': 'anthropic.env', 'OPENAI_API_KEY': 'openai.env'}   # 모델 회사 키 — 그 비밀이 아직 없을 때만 읽는다
 APIS = ['run.googleapis.com', 'sqladmin.googleapis.com', 'secretmanager.googleapis.com', 'artifactregistry.googleapis.com', 'iam.googleapis.com']
 MODEL = 'coding'   # 시스템과 랩이 부르는 이름(config.yaml)
+EMBED = 'embedding'   # 임베딩을 허락한 키만 부르는 이름(config.yaml)
 # 수업 키로 수업 모델 밖의 비싼 모델을 이름으로 불러 보는 악용 — 중계가 거절해야 한다(확인이 잰다)
 OUTSIDE = 'anthropic/claude-opus-5-5'
 
@@ -228,7 +230,18 @@ def check(url: str, master: str, with_db: bool = True) -> list[tuple[str, bool, 
                         f'{status} 사건 {sorted(set(events))}'))
         status, body = call(url, '/v1/messages/count_tokens', key, {'model': MODEL, 'messages': msg['messages']})
         results.append(('POST /v1/messages/count_tokens', status == 200 and isinstance(body, dict) and int(body.get('input_tokens', 0)) > 0, f'{status} {body}'))
+        ask = {'model': EMBED, 'input': ['소방서장', '관할 소방서장']}
+        wide = make_key(url, master, f'check-embed-{stamp}', 0.5, (MODEL, EMBED)) if with_db else master
+        try:
+            status, body = call(url, '/embeddings', wide, ask)
+            size = [len(d.get('embedding', [])) for d in body.get('data', [])] if isinstance(body, dict) else []
+            results.append((f'POST /embeddings 숫자({EMBED})', status == 200 and len(size) == 2 and min(size) > 100, f'{status} {size or str(body)[:120]}'))
+        finally:
+            if with_db:
+                drop_key(url, master, wide)
         if with_db:
+            status, body = call(url, '/embeddings', key, ask)
+            results.append((f'{MODEL} 만 허락한 키로 {EMBED} 은 거절', status in (400, 401, 403) and 'model' in str(body).lower(), f'{status} {str(body)[:120]}'))
             status, body = call(url, '/v1/messages', key, {**msg, 'model': OUTSIDE})
             results.append((f'{MODEL} 만 허락한 키로 {OUTSIDE} 는 거절', status in (400, 401, 403) and 'model' in str(body).lower(), f'{status} {str(body)[:120]}'))
             broke = make_key(url, master, f'check-budget-{int(time.time())}', 0.0)
@@ -253,6 +266,7 @@ def main(argv=None) -> int:
         if name == '키':
             s.add_argument('--이름', required=True)
             s.add_argument('--한도', type=float, required=True, help='이 키의 비용 한도(달러)')
+            s.add_argument('--임베딩', action='store_true', help=f'{EMBED} 도 부를 수 있는 키')
         if name == '확인':
             s.add_argument('--url')
             s.add_argument('--master-env', help='LITELLM_MASTER_KEY= 줄이 있는 git 밖 파일(이 PC 에서 띄운 같은 이미지를 잴 때)')
@@ -269,8 +283,9 @@ def main(argv=None) -> int:
             url, master = gcp.url(), gcp.secret_value(SECRET['LITELLM_MASTER_KEY'])
         if a.cmd == '키':
             path = LOCAL / f'relay_key_{a.이름}.env'
-            write_env(path, {'LLM_API_KEY': make_key(url, master, a.이름, a.한도)})
-            say(f'키 {a.이름}(한도 ${a.한도:g} · 모델 {MODEL}) → {path}')
+            models = (MODEL, EMBED) if a.임베딩 else (MODEL,)
+            write_env(path, {'LLM_API_KEY': make_key(url, master, a.이름, a.한도, models)})
+            say(f'키 {a.이름}(한도 ${a.한도:g} · 모델 {" · ".join(models)}) → {path}')
             return 0
         results = check(url, master, with_db=not a.db_없음)
         for name, passed, seen in results:

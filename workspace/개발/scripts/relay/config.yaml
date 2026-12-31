@@ -1,13 +1,18 @@
 # 강의 중계(LiteLLM) 설정 — 시스템 안의 모든 AI(process 관문 → 워커 CLI)와 코딩 랩의 수업 모델 호출은 이름 `coding` 하나로 부른다
 # (course_ledger.POLICY['model'], 랩 LLM_MODEL=coding). 그 이름 뒤에 어느 회사의 어느 모델이 서는지는 아래 model 한 줄이 정한다 — 지금은 Claude Haiku 5.5다.
 # 모델을 바꿀 때는 그 줄과 그 회사 키(Secret Manager 비밀, relay.py SECRET)만 바꾸고 relay.py 올리기로 다시 올린다. 시스템과 랩은 이름만 부르므로 고치지 않는다.
-# 비밀값은 여기 두지 않는다 — ANTHROPIC_API_KEY · LITELLM_MASTER_KEY · DATABASE_URL 은 Cloud Run 이 Secret Manager 에서 환경 변수로 넣는다(relay.py).
+# 비밀값은 여기 두지 않는다 — ANTHROPIC_API_KEY · OPENAI_API_KEY · LITELLM_MASTER_KEY · DATABASE_URL 은 Cloud Run 이 Secret Manager 에서 환경 변수로 넣는다(relay.py).
 model_list:
   - model_name: coding
     litellm_params:
       # 생각은 기본으로 켜진다(adaptive, effort medium) — 생각 토큰도 답 상한(max_tokens) 안에서 쓰고 출력 값으로 셈한다
       model: anthropic/claude-haiku-5-5
       api_key: os.environ/ANTHROPIC_API_KEY
+  # 글을 숫자로 바꾸는 모델(임베딩). Claude에는 없어 다른 회사 것을 쓴다. 이 이름은 허락한 키만 부를 수 있다(relay.py 키 --임베딩)
+  - model_name: embedding
+    litellm_params:
+      model: openai/text-embedding-3-small
+      api_key: os.environ/OPENAI_API_KEY
 
 litellm_settings:
   # 코딩 랩(OpenAI 방식)과 워커 CLI(Anthropic 방식)가 보내는 값 가운데 뒤쪽 모델이 받지 않는 것은 버리고 보낸다 — 버리지 않으면 요청 전체가 400 이다
