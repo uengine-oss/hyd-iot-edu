@@ -1,5 +1,5 @@
 """교재 일 하나 = 두 기둥(`일하는방식.md` · `교재기준.md`) 전체 + 그 일 문서 전체를 끝까지 읽어야 그 일의 산출물 · 도구를 고친다. Claude Code 훅이 부른다.
-일 문서는 경로로 고른다(어느 일에 무엇을 읽는지의 지도는 `일하는방식.md` 「어디에 무엇이 있나」): 이론 · 실습 대본은 `강사말`(실습 대본은 + `영상`), 덱 · PPTX · 구성 · 현장 교재 · 실라버스는
+일 문서는 경로로 고른다(어느 일에 무엇을 읽는지의 지도는 `일하는방식.md` 「어디에 무엇이 있나」): 새 이론 교재의 도구와 벌은 `이론교재`, 이론 · 실습 대본은 `강사말`(실습 대본은 + `영상`), 덱 · PPTX · 구성 · 현장 교재 · 실라버스는
 `덱과실라버스`(PPTX 노트와 구성은 `강사말`로도), 영상 도구는 `영상` + `영상_길`, 웹 VS Code 촬영은 거기에 `촬영_웹VSCode`, 그 밖의 촬영은 `촬영_도구실습`을 더한다,
 랩은 `코딩랩`, 학생 ZIP · 사진 · 가이드 도구는 `가이드`, 배포 도구는 `배포`.
 언제: settings.json 훅 — SessionStart(compact) `compact`, PostToolUse(Read · Edit · Write) `read`, PreToolUse(Edit · Write · NotebookEdit · Bash · PowerShell · Agent) `gate`.
@@ -15,8 +15,8 @@ from pathlib import Path
 
 GUIDE = "workspace/강의제작/지침/{}.md"
 BASE = (GUIDE.format("일하는방식"), GUIDE.format("교재기준"))   # 모든 교재 일이 먼저 읽는 두 장 — 둘 다 요구한다
-LINES, DECK, VIDEO, VWAY, VSCODE, TOOLS, LAB, GUIDES, DELIVER = (GUIDE.format(d) for d in
-    ("강사말", "덱과실라버스", "영상", "영상_길", "촬영_웹VSCode", "촬영_도구실습", "코딩랩", "가이드", "배포"))
+THEORY, LINES, DECK, VIDEO, VWAY, VSCODE, TOOLS, LAB, GUIDES, DELIVER = (GUIDE.format(d) for d in
+    ("이론교재", "강사말", "덱과실라버스", "영상", "영상_길", "촬영_웹VSCode", "촬영_도구실습", "코딩랩", "가이드", "배포"))
 PAST = "## 지난 길"   # 기록.md에서 이 줄부터는 끝낸 경위 — 요구하지 않는다
 TASKS = ("작업", "workspace/강의제작/제작도구/근거")   # 작업 폴더의 부모: 이 PC · 클라우드
 TASK_DOC = re.compile(r"^(?:작업|workspace/강의제작/제작도구/근거)/[^/]+/(스펙|기록)\.md$")
@@ -66,6 +66,7 @@ def work_guides(rel, root):
     if re.match(r"workspace/강의제작/제작도구/구성/.*/강조_[^/]*\.json$", rel): return [VIDEO, VWAY]
     if re.match(r"workspace/강의제작/제작도구/(구성|온라인/decks)/", rel): return [DECK_OR_LINES]
     if rel.startswith((".claude/skills/hyd-course-deck/", "workspace/강의제작/제작도구/현장교재/")): return [DECK]
+    if rel.startswith(("workspace/강의제작/제작도구/이론교재/", "작업/_로컬/이론교재/")): return [THEORY]
     if rel.startswith(("workspace/강의제작/제작도구/실습시작/", "workspace/강의제작/제작도구/온라인/labs/")): return [LAB]
     if rel.startswith("workspace/강의제작/제작도구/배포/"): return [DELIVER]
     return []
@@ -293,6 +294,8 @@ def selftest():
         call("gate", ed(".claude/skills/hyd-course-deck/scripts/x.py", "a1"), 2, "덱 스킬은 덱과실라버스")
         for rel in ("workspace/강의제작/산출물/실전반/현장교재/실전반_현장2회.pptx", "workspace/강의제작/제작도구/현장교재/실전반_현장2회/원고.json"):
             says(call("gate", ed(rel, "a1"), 2, "현장 교재"), [DECK], [LINES], "현장 교재는 덱과실라버스")
+        for rel in ("workspace/강의제작/제작도구/이론교재/새틀.py", "작업/_로컬/이론교재/1_온톨로지/이야기.txt"):
+            says(call("gate", ed(rel, "a1"), 2, "새 이론 교재"), [THEORY], [DECK, LINES], "새 이론 교재는 이론교재")
         says(call("gate", ed("workspace/강의제작/제작도구/배포/클래스룸.js", "a1"), 2, "배포 도구"), ["배포.md"], [], "배포 도구는 배포 문서")
         call("read", rd(DELIVER, agent="a1"), 0, "a1 배포 읽기")
         call("gate", ed("workspace/강의제작/제작도구/배포/클래스룸.js", "a1"), 0, "배포 + 두 기둥이면 배포 도구 통과")
