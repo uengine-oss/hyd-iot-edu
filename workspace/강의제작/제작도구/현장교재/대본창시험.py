@@ -19,6 +19,7 @@ import threading
 import time
 import traceback
 import types
+import urllib.request
 from ctypes import wintypes as w
 from pathlib import Path
 u = ctypes.windll.user32
@@ -117,6 +118,9 @@ def 복사시험(파일):
     m.빔.비추기, m.빔.판 = (lambda s: time.sleep(.016)), property(lambda s: a)
     m.u.GetClipboardData.restype, m.k.GlobalLock.restype, m.k.GlobalLock.argtypes = w.HANDLE, ctypes.c_void_p, [ctypes.c_void_p]
     a, 답 = m.대본창(), {}
+    if not any(y['복사'] for x in m.자료['실습'] for y in x['장면']):      # 복사할 것이 없는 수업
+        print('{}')
+        return 0
     속 = lambda 글: m.여기.joinpath(*글).read_text(encoding='utf-8').strip() if isinstance(글, list) else 글      # 키 글처럼 창 옆의 파일에서 읽는 것
     m.여기 = Path(파일).resolve().parent
     모두 = list({str(글): (i, j, n, 이름, 속(글)) for i, x in enumerate(m.자료['실습']) for j, y in enumerate(x['장면']) for n, (이름, 글, _) in enumerate(y['복사'])}.values())
@@ -243,7 +247,36 @@ def 누름시험(m, a):
             답['포털이 켜져 있으면 연다' if 켜짐 else '꺼져 있으면 열지 않고 사진으로 하라고 한다'] = (연것 == ['http://localhost:8088/#/scenario']) if 켜짐 else (not 연것 and '사진을 보면서' in a.참고.cget('text'))
     finally:
         m.webbrowser.open, m.socket.create_connection = 원래열기, 원래잇기
+    켠것[:] = []
+    m.os.startfile = lambda p, arguments='', show_cmd=1: 켠것.append((Path(p).parent.name, Path(p).name, show_cmd))
+    try:
+        (m.여기 / '완성본/공장').mkdir()
+        a.완성본열기()
+        답['켤 것이 없는 완성본이면 알린다'] = not 켠것 and '「완성본」이 없습니다' in a.참고.cget('text')
+        (m.여기 / '완성본/공장/열기.bat').write_text('')
+        a.완성본열기()
+        답['완성본을 작업 표시줄에 켠다'] = 켠것 == [('공장', '열기.bat', 7)]
+    finally:
+        m.os.startfile = 원래
     첫실습 = next(n for n, x in enumerate(m.자료['실습']) if x['장'])
+    if 가이드 := m.자료['실습'][첫실습]['가이드파일']:
+        (m.여기 / 가이드).write_text('가이드 글', encoding='utf-8')
+        j, 연것[:] = next(j for j, y in enumerate(m.자료['실습'][첫실습]['장면']) if y['앵커']), []
+        try:
+            m.webbrowser.open = 연것.append
+            a.열기(첫실습, j)
+            a.가이드()
+        finally:
+            m.webbrowser.open = 원래열기
+        with urllib.request.urlopen(연것[0]) as r:
+            답['「가이드」가 옆의 파일을 그 단계로 연다'] = r.read().decode('utf-8').startswith('가이드 글<script>') and 연것[0].endswith(m.자료['실습'][첫실습]['장면'][j]['앵커'])
+        어디 = lambda: json.loads(urllib.request.urlopen(연것[0].rsplit('/', 1)[0] + '/where').read())
+        본것, 마지막 = [], m.자료['실습'][첫실습]['장면'][j]['보일곳']
+        for n, y in enumerate(m.자료['실습'][첫실습]['장면']):
+            a.장면(n)
+            마지막 = y['보일곳'] or 마지막
+            본것.append(어디() == 마지막)
+        답['장면을 넘기면 열어 둔 가이드가 갈 곳이 바뀐다'] = all(본것)
     a.기억['어디까지'] = {}
     if 첫실습 and m.자료['실습'][-1]['장']:      # 준비가 맨 앞인 창 — 보다가 닫고 다시 켜면 F9가 첫 실습을 연다
         a.열기(0, 1)

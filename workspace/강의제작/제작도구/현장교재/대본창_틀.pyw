@@ -10,6 +10,7 @@ F9 다음 · F8 이전 · F6 복사(부탁 글, 명령) · F7 빔에 내 화면 
 이 파일은 `실습대본.py`가 대본과 사진을 채워 만든다. 고칠 때는 대본 원고나 `대본창_틀.pyw`를 고쳐 다시 만든다."""
 import atexit
 import ctypes
+import http.server
 import json
 import os
 import queue
@@ -27,8 +28,9 @@ from base64 import b64decode
 from ctypes import wintypes as w
 from pathlib import Path
 from tkinter import messagebox
+from urllib.parse import quote
 
-자료 = None      # {'제목', '판', '실습': [{'번호', '이름', '안내', '주소', '빔', '장면': [...]}], '사진': {이름: PNG base64}} — 실습대본.py가 채운다
+자료 = None      # {'제목', '판', '실습': [{'번호', '이름', '안내', '주소', '가이드파일', '끝말', '빔', '장면': [...]}], '사진': {이름: PNG base64}} — 실습대본.py가 채운다
 기억자리 = Path.home() / '.현장실습대본창.json'
 여기 = Path(__file__).resolve().parent if '__file__' in globals() else Path()      # 교재와 실습 폴더, 학생에게 줄 키가 이 창 옆에 있다
 
@@ -275,6 +277,29 @@ def 숨은창으로(창):
     return h
 
 
+# 열어 둔 가이드가 대본을 따라온다. 뒤에 있는 탭은 브라우저가 시계를 늦추니, 앞으로 나올 때 바로 한 번 더 묻는다
+따라가기 = '''<script>{ let 앞 = ''; const 가기 = async () => {
+  const 글 = await (await fetch('/where')).text(); if (글 === 앞) return; 앞 = 글; const [무엇, 몇] = JSON.parse(글), e = document.querySelectorAll(무엇)[몇]; if (!e) return;
+  for (let d = e; d; d = d.parentElement) if (d.tagName === 'DETAILS') d.open = true;
+  e.scrollIntoView({ behavior: 'instant', block: 몇 || 무엇 === 'figure' ? 'center' : 'start' }); };      // 가이드는 천천히 굴러가게 돼 있어, 그대로 두면 먼 자리로 가는 동안 엉뚱한 사진이 빔에 보인다
+setInterval(() => 가기().catch(() => 0), 500); document.addEventListener('visibilitychange', () => document.hidden || 가기().catch(() => 0)); 가기(); }</script>'''
+
+
+class 가이드문(http.server.BaseHTTPRequestHandler):
+    """이 창 옆에 둔 가이드 한 파일만, 이 PC 안에서만 보여 준다. 열어 둔 탭은 하나면 된다 — 장면을 넘기면 그 장면의 단계나 사진으로 스스로 옮겨 간다."""
+    def do_GET(s):
+        글, 꼴 = (json.dumps(s.server.곳).encode(), 'application/json') if s.path == '/where' else (s.server.파일.read_bytes() + 따라가기.encode(), 'text/html; charset=utf-8')
+        s.send_response(200)
+        s.send_header('Content-Type', 꼴)
+        s.send_header('Cache-Control', 'no-store')
+        s.send_header('Content-Length', str(len(글)))
+        s.end_headers()
+        s.wfile.write(글)
+
+    def log_message(s, *_):      # 콘솔 없이 켠 창에는 적을 곳이 없어 오류가 난다
+        pass
+
+
 class 대본창(tk.Tk):
     def __init__(s):
         s.쓰던창 = u.GetForegroundWindow()
@@ -291,6 +316,7 @@ class 대본창(tk.Tk):
         except (OSError, ValueError):
             pass
         s.i, s.j, s.복사차례, s.바퀴, s.원함, s.감춤, s.목차중, s.되돌릴, s.탈 = None, 0, 0, 0, False, False, False, None, ''
+        s.문 = None      # 가이드를 처음 열 때 만든다
         s.빠름 = False      # 적어 두지 않는다 — 다음에 켤 때는 늘 다 보인다
         s.확장하기()
         s.내, s.일터 = 마우스화면()
@@ -786,6 +812,8 @@ class 대본창(tk.Tk):
         장 = 실습['장면'][j]
         s.복사차례 = 0
         s.참고.configure(fg='#7a4b00', bg='#fff3d6')
+        if s.문 and 장['보일곳']:
+            s.문.곳 = 장['보일곳']
         s.쓰기(장['제목'], f'{j + 1} / {len(실습["장면"])}', 장['참고'])
         if 장['막힘'] and s.하던 is not None:
             s.누를줄('◀ F8 하던 장면으로 돌아가기', s.이전, '줄')
@@ -814,7 +842,7 @@ class 대본창(tk.Tk):
             s.글.insert('end', 무엇 + '\n', '누름')
             s.글.insert('end', 어떻게 + '\n', '풀이')
         if 장['끝']:
-            s.글.insert('end', '\nF9를 누르면 빔에서 내 화면이 빠집니다. 이론 강사에게 자리를 넘기고, 빔 선을 옮겨 꽂았으면 돌려줍니다.\n', '작게')
+            s.글.insert('end', f'\nF9를 누르면 빔에서 내 화면이 빠집니다. {실습["끝말"]}\n', '작게')
         if 장['이어서']:
             s.글.insert('end', f'\nF9를 누르면 바로 {자료["실습"][s.i + 1]["이름"]}로 이어집니다. ' + ('빔은 켜져 있습니다.' if 실습['빔'] else '옆 모니터가 빔처럼 바뀝니다.') + '\n', '작게')
         if 장['정리로']:
@@ -949,6 +977,14 @@ class 대본창(tk.Tk):
             return s.알림('포털이 켜져 있지 않습니다. 사진을 보면서 적힌 말을 그대로 읽으세요.', 빨강)
         webbrowser.open('http://localhost:8088/#/scenario')
 
+    def 완성본열기(s):
+        """이 창 옆 `완성본/`에 담아 둔 것을 켠다. 켜는 검은 창은 작업 표시줄에만 둔다. 한 번 더 누르면 처음 모습으로 하나 더 열린다."""
+        파일 = next(여기.glob('완성본/*/열기.bat'), None)
+        if 파일 is None:
+            return s.알림('이 창이 있는 폴더에 「완성본」이 없습니다. 폴더를 통째로 옮겼는지 보세요.', 빨강)
+        os.startfile(파일, show_cmd=7)
+        s.알림('켰습니다. 10초쯤 뒤에 브라우저에 나타납니다. 멈춘 것처럼 보여도 기다리세요.')
+
     def 키넣기(s):
         """내가 방금 받아서 푼 실습 폴더마다 키를 넣는다. ‘수업용’의 같은 이름 폴더에 미리 넣어 둔 .env를 그대로 옮기니 키가 화면에 나오지 않는다."""
         원본들, 넣음 = list(여기.glob('수업용/*/.env')), []
@@ -965,7 +1001,13 @@ class 대본창(tk.Tk):
     def 가이드(s):
         if s.i is not None:
             실습, 장 = 자료['실습'][s.i], 자료['실습'][s.i]['장면'][s.j]
-            if 장['주소'] or 실습['주소']:
+            if 실습['가이드파일']:
+                if s.문 is None:
+                    s.문 = http.server.ThreadingHTTPServer(('127.0.0.1', 0), 가이드문)
+                    s.문.파일, s.문.곳 = 여기 / 실습['가이드파일'], 장['보일곳'] or ['body', 0]
+                    threading.Thread(target=s.문.serve_forever, daemon=True).start()
+                webbrowser.open(f'http://127.0.0.1:{s.문.server_port}/{quote(실습["가이드파일"])}{장["앵커"]}')
+            elif 장['주소'] or 실습['주소']:
                 webbrowser.open(장['주소'] or 실습['주소'] + 장['앵커'])
 
     def 사진바꾸기(s):

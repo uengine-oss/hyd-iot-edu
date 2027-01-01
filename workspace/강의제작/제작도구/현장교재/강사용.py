@@ -33,6 +33,24 @@ def 받기(번호):
         raise
 
 
+def 가이드읽기(s, 어디):
+    """가이드 쪽의 글에서 (제목, 준비물 첫 문단, [(장 이름, [(단계 번호, 앵커, 이름)])]). 웹에 낸 것과 한 파일로 주는 것이 같은 틀이다."""
+    nav = re.search(r'(?s)<nav aria-label="목차">(.*?)</nav>', s)
+    준비 = re.search(r'(?s)<h2>준비물</h2><p>(.*?)</p>', s)
+    if not nav or not 준비:
+        raise SystemExit(f'멈춤: 가이드 {어디}의 목차나 준비물을 찾지 못했다 — 가이드 틀이 바뀌었는지 본다')
+    장들 = []
+    for b, 앵커, n, 이름 in re.findall(r'(?s)<b>(.*?)</b>|<a href="#(s\d+)"><i>(\d+)</i><span>(.*?)</span></a>', nav[1]):
+        if b:
+            장들.append((글만(b), []))
+        else:
+            장들[-1][1].append((n, 앵커, 글만(이름)))
+    장들 = [x for x in 장들 if x[1]]
+    if not 장들:
+        raise SystemExit(f'멈춤: 가이드 {어디}에서 단계를 하나도 읽지 못했다')
+    return 글만(re.search(r'(?s)<h1>(.*?)</h1>', s)[1]), 글만(준비[1]), 장들
+
+
 def 가이드(번호, 반):
     """(주소, 제목, 준비물 첫 문단, [(장 이름, [(단계 번호, 앵커, 이름)])])"""
     쪽 = 번호 + '-plus' if 반 == '실전반' else 번호
@@ -42,20 +60,7 @@ def 가이드(번호, 반):
         s = 받기(쪽)
     if s is None:
         raise SystemExit(f'멈춤: 가이드 {번호}가 웹에 없다({웹}{번호})')
-    nav = re.search(r'(?s)<nav aria-label="목차">(.*?)</nav>', s)
-    준비 = re.search(r'(?s)<h2>준비물</h2><p>(.*?)</p>', s)
-    if not nav or not 준비:
-        raise SystemExit(f'멈춤: 가이드 {쪽}의 목차나 준비물을 찾지 못했다 — 가이드 틀이 바뀌었는지 본다')
-    장들 = []
-    for b, 앵커, n, 이름 in re.findall(r'(?s)<b>(.*?)</b>|<a href="#(s\d+)"><i>(\d+)</i><span>(.*?)</span></a>', nav[1]):
-        if b:
-            장들.append((글만(b), []))
-        else:
-            장들[-1][1].append((n, 앵커, 글만(이름)))
-    장들 = [x for x in 장들 if x[1]]
-    if not 장들:
-        raise SystemExit(f'멈춤: 가이드 {쪽}에서 단계를 하나도 읽지 못했다')
-    return 웹 + 쪽, 글만(re.search(r'(?s)<h1>(.*?)</h1>', s)[1]), 글만(준비[1]), 장들
+    return 웹 + 쪽, *가이드읽기(s, 쪽)
 
 
 def 파일주소(반, 종류, 번호):
