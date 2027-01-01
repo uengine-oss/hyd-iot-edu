@@ -123,6 +123,13 @@ def 복사시험(파일):
         return 0
     속 = lambda 글: m.여기.joinpath(*글).read_text(encoding='utf-8').strip() if isinstance(글, list) else 글      # 키 글처럼 창 옆의 파일에서 읽는 것
     m.여기 = Path(파일).resolve().parent
+    없음, 없는글 = [], [(i, j, n) for i, x in enumerate(m.자료['실습']) for j, y in enumerate(x['장면']) for n, (_, 글, _) in enumerate(y['복사']) if isinstance(글, list) and not m.여기.joinpath(*글).is_file()]
+    for i, j, n in 없는글:      # 키 없이 지은 판 — 빈 글이나 {키}라는 글자를 복사하지 않고 없다고 알려야 한다
+        a.열기(i, j)
+        a.복사차례 = n
+        a.복사()
+        없음.append('없습니다' in a.참고.cget('text') and '복사됨' not in a.복사단추.cget('text'))
+        m.자료['실습'][i]['장면'][j]['복사'][n][1] = '없는 글'
     모두 = list({str(글): (i, j, n, 이름, 속(글)) for i, x in enumerate(m.자료['실습']) for j, y in enumerate(x['장면']) for n, (이름, 글, _) in enumerate(y['복사'])}.values())
     것들 = [x for x in 모두 if isinstance(m.자료['실습'][x[0]]['장면'][x[1]]['복사'][x[2]][1], list)]
     것들 += [x for x in 모두 if x not in 것들][:12]
@@ -148,7 +155,7 @@ def 복사시험(파일):
     a.after(200, 누르기)
     a.after(20000, lambda: (print('복사 시험이 20초 안에 끝나지 않았다', file=sys.stderr, flush=True), os._exit(5)))
     a.mainloop()
-    print(json.dumps({f'{이름[:20]} · {n}': 됨 for n, ((이름, _), 됨) in enumerate(답.items())}, ensure_ascii=False))
+    print(json.dumps({f'{이름[:20]} · {n}': 됨 for n, ((이름, _), 됨) in enumerate(답.items())} | ({f'키 없이 지어 없는 글 {len(없음)}개는 없다고 알린다': all(없음)} if 없음 else {}), ensure_ascii=False))
     return 0
 
 
